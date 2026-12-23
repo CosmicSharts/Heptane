@@ -1,0 +1,12 @@
+#!/bin/bash
+. /usr/lib/heptane/env
+quiet
+clear() { systemctl --user stop graphical-session.target heptane-kwin.service; systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY XAUTHORITY HEPTANE_RESTARTED HEPTANE_BASIC KWIN_COMPOSE KWIN_EFFECTS_FORCE_ANIMATIONS XDG_CONFIG_DIRS; }
+start() {
+  clear
+  dbus-update-activation-environment --systemd $(compgen -e | grep -vxE '_|SHLVL|PWD|OLDPWD')
+  systemctl --user start --wait heptane-shell.service
+}
+render
+start || if ((SECONDS < 20)); then basic; start; fi
+clear

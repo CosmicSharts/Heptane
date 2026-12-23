@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C.UTF-8
+[ -e /etc/heptane/first-run ]
+IFS= read -r name; IFS= read -r host; IFS= read -r zone; IFS= read -r secret || true; IFS= read -r hint || true
+name=${name//[:,=]/}
+[[ $host =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,62}$ && $zone =~ ^[A-Za-z0-9_+/-]+$ && -f /usr/share/zoneinfo/$zone ]]
+login=$(iconv -f UTF-8 -t ASCII//TRANSLIT <<< "${name%% *}" 2> /dev/null | tr A-Z a-z | tr -cd a-z0-9 | sed 's/^[0-9]*//' | cut -c1-30)
+login=${login:-user} n=
+while getent passwd "$login$n" > /dev/null || getent group "$login$n" > /dev/null; do n=$((n + 1)); done
+login=$login$n
+groups=$(for g in adm sudo cdrom dip plugdev lpadmin netdev scanner; do getent group $g > /dev/null && echo $g; done | paste -sd,)
+useradd -m -s /bin/bash -c "$name" -G "$groups" "$login"
+rm /etc/heptane/first-run
+if [ -n "$secret" ]; then chpasswd <<< "$login:$secret"; else passwd -dq "$login"; fi
+[ -z "$hint" ] || busctl call org.freedesktop.Accounts "/org/freedesktop/Accounts/User$(id -u "$login")" org.freedesktop.Accounts.User SetPasswordHint s "$hint"
+hostnamectl set-hostname "$host"
+printf '127.0.0.1 localhost\n127.0.1.1 %s\n::1 localhost ip6-localhost ip6-loopback\n' "$host" > /etc/hosts
+timedatectl set-timezone "$zone"
+rm -f /etc/sudoers.d/heptane-first-run /usr/bin/heptane-setup /usr/lib/heptane/first-run
+echo "$login"

@@ -1,0 +1,14 @@
+[org.gnome.desktop.interface]
+gtk-theme='Heptane'
+icon-theme='Heptane'
+cursor-theme='Heptane-Cursors'
+cursor-size=24
+font-name='Segoe UI 9'
+document-font-name='Segoe UI 9'
+monospace-font-name='Consolas 10'
+enable-animations=false
+overlay-scrolling=false
+
+[org.gnome.desktop.wm.preferences]
+button-layout='icon:minimize,maximize,close'
+titlebar-font='Segoe UI 9'

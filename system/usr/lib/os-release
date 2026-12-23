@@ -1,0 +1,9 @@
+PRETTY_NAME="Heptane 1.0 Professional"
+NAME="Heptane"
+VERSION="1.0 Professional"
+VERSION_ID="26.04"
+VERSION_CODENAME=resolute
+ID=ubuntu
+ID_LIKE=debian
+UBUNTU_CODENAME=resolute
+LOGO=heptane

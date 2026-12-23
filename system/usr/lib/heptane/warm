@@ -1,0 +1,12 @@
+#!/bin/bash
+[ "$(awk '/MemAvailable/{print $2}' /proc/meminfo)" -gt 2000000 ] || exit 0
+{ kreadconfig6 --file heptanerc --group Start --key Default | tr , '\n'
+  kreadconfig6 --file heptanerc --group Taskbar --key Pinned | tr , '\n'
+  sed -n '/^\[Used\]/,/^\[/s/=/ /p' ~/.config/heptanerc 2> /dev/null | sort -k2 -rn | head -6 | cut -d' ' -f1
+} | sort -u | while read -r id; do
+  e=$(sed -n 's/^Exec=\([^ ]*\).*/\1/p' "/usr/share/applications/$id" 2> /dev/null | head -1)
+  p=$(readlink -f "$(command -v "$e")") || continue
+  case $p in */libreoffice/*) echo "${p%/*}"/lib{merged,sw,sc,sd,vclplug_kf6}lo.so | tr ' ' '\n';; */firefox*) echo "${p%/*}/libxul.so" "${p%/*}/omni.ja" | tr ' ' '\n';; esac
+  echo "$p"; ldd "$p" 2> /dev/null | awk '$3 ~ /^\//{print $3}'
+done | sort -u | xargs -r -d '\n' cat > /dev/null 2>&1
+exit 0

@@ -1,0 +1,6 @@
+[Unit]
+Description=Heptane session
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target xdg-desktop-autostart.target heptane-warm.service
+After=graphical-session-pre.target
+Before=xdg-desktop-autostart.target

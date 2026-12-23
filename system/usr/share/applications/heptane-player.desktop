@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Media Player
+Exec=heptane-player %U
+Icon=heptane-player
+Categories=Heptane-Top;
+MimeType=audio/mpeg;audio/mp4;audio/x-m4a;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/x-wav;audio/vnd.wave;audio/x-ms-wma;audio/aac;audio/x-mpegurl;video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/vnd.avi;video/x-ms-wmv;video/mpeg;video/ogg;video/x-flv;video/3gpp;video/mp2t;
+Keywords=music;video;dvd;

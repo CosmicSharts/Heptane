@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Install Heptane
+Exec=heptane-setup
+Icon=heptane
+Categories=Heptane-Top;

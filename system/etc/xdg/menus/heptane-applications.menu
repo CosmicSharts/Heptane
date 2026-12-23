@@ -1,0 +1,50 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN" "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<Menu>
+  <Name>Applications</Name>
+  <DefaultAppDirs/>
+  <DefaultDirectoryDirs/>
+  <DefaultMergeDirs/>
+  <Include><Category>Heptane-Top</Category><Filename>firefox.desktop</Filename><Filename>thunderbird.desktop</Filename></Include>
+  <Menu>
+    <Name>Accessories</Name><Directory>heptane-accessories.directory</Directory>
+    <Include>
+      <Category>Heptane-Accessories</Category>
+      <Filename>org.kde.konsole.desktop</Filename><Filename>org.kde.kolourpaint.desktop</Filename><Filename>simple-scan.desktop</Filename><Filename>org.remmina.Remmina.desktop</Filename>
+      <And><Category>Utility</Category><Not><Category>System</Category></Not></And>
+    </Include>
+    <Exclude><Filename>org.kde.spectacle.desktop</Filename><Filename>gcr-prompter.desktop</Filename></Exclude>
+    <Menu>
+      <Name>Ease of Access</Name><Directory>heptane-ease.directory</Directory>
+      <Include><Category>Heptane-Ease</Category></Include>
+    </Menu>
+    <Menu>
+      <Name>System Tools</Name><Directory>heptane-system.directory</Directory>
+      <Include><Category>Heptane-System</Category><Filename>org.gnome.DiskUtility.desktop</Filename><Filename>gparted.desktop</Filename><Filename>synaptic.desktop</Filename><Filename>org.kde.kcharselect.desktop</Filename></Include>
+    </Menu>
+  </Menu>
+  <Menu>
+    <Name>Games</Name><Directory>heptane-games.directory</Directory>
+    <Include><Category>Game</Category></Include>
+  </Menu>
+  <Menu>
+    <Name>Office</Name><Directory>heptane-office.directory</Directory>
+    <Include><Category>Office</Category><Filename>dev.rattlecraft.studio.desktop</Filename></Include>
+  </Menu>
+  <Menu>
+    <Name>Internet</Name><Directory>heptane-internet.directory</Directory><OnlyUnallocated/>
+    <Include><And><Category>Network</Category><Not><Category>Settings</Category></Not></And></Include>
+  </Menu>
+  <Menu>
+    <Name>Media</Name><Directory>heptane-media.directory</Directory><OnlyUnallocated/>
+    <Include><Category>Graphics</Category><Category>AudioVideo</Category></Include>
+  </Menu>
+  <Menu>
+    <Name>Development</Name><Directory>heptane-development.directory</Directory><OnlyUnallocated/>
+    <Include><Category>Development</Category></Include>
+  </Menu>
+  <Menu>
+    <Name>Other</Name><Directory>heptane-other.directory</Directory><OnlyUnallocated/>
+    <Include><And><Not><Category>Settings</Category><Category>System</Category><Category>X-KDE-More</Category><Category>Core</Category></Not></And></Include>
+  </Menu>
+  <Layout><Merge type="files"/><Merge type="menus"/></Layout>
+</Menu>

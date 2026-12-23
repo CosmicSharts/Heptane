@@ -1,0 +1,16 @@
+[Desktop Entry]
+Name=Remote Desktop Connection
+Type=Application
+Exec=remmina-file-wrapper %U
+TryExec=remmina-file-wrapper
+Icon=org.remmina.Remmina
+Terminal=false
+StartupWMClass=org.remmina.Remmina
+MimeType=x-scheme-handler/rdp;x-scheme-handler/spice;x-scheme-handler/vnc;x-scheme-handler/ssh;x-scheme-handler/remmina;application/x-remmina;
+Categories=Heptane-Accessories;Network;
+Keywords=mstsc;rdp;vnc;ssh;remmina;
+Actions=Profile;
+
+[Desktop Action Profile]
+Name=Create a New Connection Profile
+Exec=/usr/bin/remmina --new

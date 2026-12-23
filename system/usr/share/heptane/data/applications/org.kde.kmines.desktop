@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Minesweeper
+Type=Application
+Exec=kmines -qwindowtitle %c
+Icon=kmines
+StartupNotify=true
+Categories=Game;LogicGame;
+Keywords=mines;kmines;

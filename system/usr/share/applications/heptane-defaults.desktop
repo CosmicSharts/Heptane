@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Default Programs
+Exec=heptane control defaults
+Icon=preferences-desktop-default-applications
+Categories=Heptane-Top;

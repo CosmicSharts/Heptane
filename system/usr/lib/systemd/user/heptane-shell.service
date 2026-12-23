@@ -1,0 +1,15 @@
+[Unit]
+Description=Heptane shell
+Requires=heptane-kwin.service
+After=heptane-kwin.service
+
+[Service]
+BusName=org.heptane.Shell
+ExecStart=/usr/bin/heptane-shell
+ExecStartPost=-/usr/bin/systemctl --user set-environment HEPTANE_RESTARTED=1
+Environment=QT_WAYLAND_RECONNECT=0
+Slice=session.slice
+Restart=on-failure
+RestartMode=direct
+RestartSec=200ms
+TimeoutStopSec=5

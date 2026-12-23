@@ -1,0 +1,19 @@
+[Desktop Entry]
+Name=Thunderbird
+Type=Application
+Exec=thunderbird %u
+Icon=thunderbird
+Terminal=false
+StartupNotify=true
+MimeType=x-scheme-handler/mailto;application/x-xpinstall;x-scheme-handler/webcal;x-scheme-handler/mid;message/rfc822;
+Categories=Network;Email;
+Keywords=mail;email;outlook;calendar;contacts;
+Actions=Compose;Contacts;
+
+[Desktop Action Compose]
+Name=Compose New Message
+Exec=thunderbird -compose
+
+[Desktop Action Contacts]
+Name=Contacts
+Exec=thunderbird -addressbook

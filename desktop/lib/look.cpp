@@ -1,0 +1,463 @@
+#include "look.h"
+#include <KConfigGroup>
+#include <KSharedConfig>
+
+namespace look {
+
+const Tint tints[16] = {
+    {"Sky", 0x6b74b8fc}, {"Twilight", 0xa80046ad}, {"Sea", 0x8032cdcd}, {"Leaf", 0x6614a600},
+    {"Lime", 0x6697d937}, {"Sun", 0x54fadc0e}, {"Pumpkin", 0x80ff9c00}, {"Ruby", 0xa8ce0f0f},
+    {"Fuchsia", 0x66ff0099}, {"Blush", 0x70fcc7f8}, {"Violet", 0x856e3ba1}, {"Lavender", 0x528d5a94},
+    {"Taupe", 0x6698844c}, {"Chocolate", 0xa84f1b1b}, {"Slate", 0x80555555}, {"Frost", 0x54fcfcfc},
+};
+
+static KConfigGroup glassGroup() {
+    auto c = KSharedConfig::openConfig(QStringLiteral("heptanerc"));
+    c->reparseConfiguration();
+    return c->group(QStringLiteral("Glass"));
+}
+
+Glass Glass::load() {
+    auto g = glassGroup();
+    Glass s;
+    s.color = g.readEntry("Color", s.color);
+    s.intensity = g.readEntry("Intensity", s.intensity);
+    s.transparent = g.readEntry("Transparent", true) && !qEnvironmentVariableIsSet("HEPTANE_BASIC");
+    return s;
+}
+
+void Glass::save() const {
+    auto g = glassGroup();
+    g.writeEntry("Color", color);
+    g.writeEntry("Intensity", intensity);
+    g.writeEntry("Transparent", transparent);
+    g.sync();
+}
+
+QColor Glass::flat(qreal lift) const {
+    const qreal k = 0.25 + intensity * 0.75;
+    auto mix = [&](qreal c, qreal base) { return std::clamp(c * k + base * (1 - k) + lift, 0.0, 1.0); };
+    return QColor::fromRgbF(mix(color.redF(), 0.86), mix(color.greenF(), 0.89), mix(color.blueF(), 0.93));
+}
+
+QPalette palette() {
+    QPalette p;
+    auto all = [&](QPalette::ColorRole r, QRgb c) { p.setColor(r, QColor::fromRgb(c)); };
+    all(QPalette::Window, 0xf0f0f0), all(QPalette::WindowText, 0), all(QPalette::Base, 0xffffff);
+    all(QPalette::AlternateBase, 0xf5f8fc), all(QPalette::Text, 0), all(QPalette::Button, 0xf0f0f0);
+    all(QPalette::ButtonText, 0), all(QPalette::BrightText, 0xffffff), all(QPalette::Highlight, 0x3399ff);
+    all(QPalette::HighlightedText, 0xffffff), all(QPalette::Link, 0x0066cc), all(QPalette::LinkVisited, 0x0066cc);
+    all(QPalette::ToolTipBase, 0xffffff), all(QPalette::ToolTipText, 0x575757), all(QPalette::PlaceholderText, 0x6d6d6d);
+    all(QPalette::Light, 0xffffff), all(QPalette::Midlight, 0xe3e3e3), all(QPalette::Mid, 0xc8c8c8);
+    all(QPalette::Dark, 0xa0a0a0), all(QPalette::Shadow, 0x696969);
+    for (auto r : {QPalette::WindowText, QPalette::Text, QPalette::ButtonText})
+        p.setColor(QPalette::Disabled, r, QColor(0x6d6d6d));
+    p.setColor(QPalette::Disabled, QPalette::Highlight, QColor(0xd9d9d9));
+    p.setColor(QPalette::Disabled, QPalette::Base, QColor(0xf0f0f0));
+    return p;
+}
+
+QFont font(qreal pt, QFont::Weight weight) {
+    QFont f(QStringLiteral("Segoe UI"));
+    f.setPointSizeF(pt);
+    f.setWeight(weight);
+    return f;
+}
+
+QLinearGradient vertical(const QRectF &r, Stops stops) {
+    QLinearGradient g(r.topLeft(), r.bottomLeft());
+    for (auto [at, c] : stops) g.setColorAt(at, QColor::fromRgba(c));
+    return g;
+}
+
+QLinearGradient halves(const QRectF &r, QRgb a, QRgb b, QRgb c, QRgb d) {
+    return vertical(r, {{0, a}, {0.499, b}, {0.5, c}, {1, d}});
+}
+
+void panel(QPainter *p, const QRectF &r, qreal radius, const QBrush &fill, QRgb border, QRgb inner) {
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing);
+    const QRectF b = r.adjusted(.5, .5, -.5, -.5);
+    p->setPen(Qt::NoPen);
+    p->setBrush(fill);
+    p->drawRoundedRect(b, radius, radius);
+    p->setBrush(Qt::NoBrush);
+    if (inner) {
+        p->setPen(QColor::fromRgba(inner));
+        p->drawRoundedRect(b.adjusted(1, 1, -1, -1), std::max(radius - 1, 0.5), std::max(radius - 1, 0.5));
+    }
+    if (border) {
+        p->setPen(QColor::fromRgba(border));
+        p->drawRoundedRect(b, radius, radius);
+    }
+    p->restore();
+}
+
+void button(QPainter *p, const QRect &r, State s) {
+    switch (s) {
+    case Disabled: panel(p, r, 2.5, QColor(0xf4f4f4), 0xffadb2b5, 0xfffcfcfc); break;
+    case Hot: panel(p, r, 2.5, halves(r, 0xffeaf6fd, 0xffd9f0fc, 0xffbee6fd, 0xffa7d9f5), 0xff3c7fb1, 0xfffafdfe); break;
+    case Pressed:
+        panel(p, r, 2.5, halves(r, 0xffe5f4fc, 0xffc4e5f6, 0xff98d1ef, 0xff68b3db), 0xff2c628b, 0x609eb0ba);
+        break;
+    case Focused: panel(p, r, 2.5, halves(r, 0xfff2f2f2, 0xffebebeb, 0xffdddddd, 0xffcfcfcf), 0xff3c7fb1, 0xff48d1f3); break;
+    default: panel(p, r, 2.5, halves(r, 0xfff2f2f2, 0xffebebeb, 0xffdddddd, 0xffcfcfcf), 0xff707070, 0xfffcfcfc);
+    }
+}
+
+void item(QPainter *p, const QRect &r, bool selected, bool hot, bool active) {
+    if (selected && !active) panel(p, r, 2.5, vertical(r, {{0, 0xfff8f8f8}, {1, 0xffe5e5e5}}), 0xffd9d9d9, 0xfffafafb);
+    else if (selected && hot) panel(p, r, 2.5, vertical(r, {{0, 0xffdcebfd}, {1, 0xffc2dcfd}}), 0xff7da2ce, 0xffebf4fd);
+    else if (selected) panel(p, r, 2.5, vertical(r, {{0, 0xffebf4fe}, {1, 0xffcfe4fe}}), 0xff84acdd, 0xfff2f8fe);
+    else if (hot) panel(p, r, 2.5, vertical(r, {{0, 0xfffafbfd}, {1, 0xffebf3fd}}), 0xffb8d6fb, 0xfffcfdfe);
+}
+
+void menuItem(QPainter *p, const QRect &r, bool enabled) {
+    if (enabled) panel(p, r, 2.5, vertical(r, {{0, 0x20a8d8f8}, {1, 0x5090c8f6}}), 0xffaecff7, 0xa0ffffff);
+    else panel(p, r, 2.5, vertical(r, {{0, 0x10000000}, {1, 0x18000000}}), 0x40000000, 0x80ffffff);
+}
+
+void commandBar(QPainter *p, const QRect &r) {
+    p->fillRect(r, halves(r, 0xfffafcff, 0xffe6f0fa, 0xffdce6f4, 0xffdde9f7));
+    p->fillRect(r.left(), r.bottom() - 2, r.width(), 1, QColor(0xe4effb));
+    p->fillRect(r.left(), r.bottom() - 1, r.width(), 1, QColor(0xcddaea));
+    p->fillRect(r.left(), r.bottom(), r.width(), 1, QColor(0xa0afc3));
+}
+
+void barButton(QPainter *p, const QRect &r, State s) {
+    if (s == Hot) panel(p, r, 2.5, halves(r, 0xfff8fbfe, 0xffedf2fa, 0xffd7e4f4, 0xffc1d2e8), 0xffbbcadb, 0xccffffff);
+    if (s == Pressed) panel(p, r, 2.5, halves(r, 0xffc9d4e4, 0xffb7c9e0, 0xffafc3dd, 0xffcee0f5), 0xffbbcadb, 0x40597092);
+}
+
+void plate(QPainter *p, const QRect &r, qreal fill, qreal sheen, qreal edge) {
+    const QRectF in = QRectF(r).adjusted(1, 1, -1, -1);
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing);
+    p->setPen(Qt::NoPen);
+    p->setBrush(QColor::fromRgbF(1, 1, 1, fill));
+    p->drawRoundedRect(in, 2, 2);
+    QRadialGradient g(in.topLeft() + QPointF(in.width() * .18, 0), std::max(in.width() * .8, in.height() * 1.25));
+    g.setColorAt(0, QColor::fromRgbF(1, 1, 1, sheen)), g.setColorAt(.45, QColor::fromRgbF(1, 1, 1, sheen * .42)), g.setColorAt(1, QColor(255, 255, 255, 0));
+    p->setBrush(g);
+    p->drawRoundedRect(in, 2, 2);
+    p->setBrush(Qt::NoBrush);
+    p->setPen(QColor::fromRgbF(1, 1, 1, edge));
+    p->drawRoundedRect(QRectF(r).adjusted(1.5, 1.5, -1.5, -1.5), 2, 2);
+    p->setPen(QColor(0, 0, 0, 125));
+    p->drawRoundedRect(QRectF(r).adjusted(.5, .5, -.5, -.5), 2.5, 2.5);
+    p->restore();
+}
+
+void glassButton(QPainter *p, const QRect &r, State s) {
+    if (s == Pressed) return panel(p, r, 2.5, vertical(r, {{0, 0x48000000}, {1, 0x18000000}}), 0x90000000, 0x50ffffff);
+    panel(p, r, 2.5, vertical(r, {{0, s == Hot ? 0x60ffffff : 0x38ffffff}, {1, s == Hot ? 0x20ffffff : 0x0cffffff}}), 0x80000000, s == Hot ? 0xa0ffffff : 0x60ffffff);
+    if (s != Hot) return;
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing);
+    QRadialGradient g(r.center().x() + .5, r.bottom() + 2, std::max(r.width(), r.height()) * .6);
+    g.setColorAt(0, QColor(220, 246, 255, 190)), g.setColorAt(1, QColor(200, 236, 255, 0));
+    p->setPen(Qt::NoPen);
+    p->setBrush(g);
+    p->drawRoundedRect(QRectF(r).adjusted(1, 1, -1, -1), 2, 2);
+    p->restore();
+}
+
+void arrow(QPainter *p, QPointF c, qreal w, Qt::ArrowType dir, const QColor &ink) {
+    const qreal h = w / 2;
+    QPolygonF t;
+    switch (dir) {
+    case Qt::DownArrow: t << QPointF(-h, -h / 2) << QPointF(h, -h / 2) << QPointF(0, h / 2); break;
+    case Qt::UpArrow: t << QPointF(-h, h / 2) << QPointF(h, h / 2) << QPointF(0, -h / 2); break;
+    case Qt::LeftArrow: t << QPointF(h / 2, -h) << QPointF(h / 2, h) << QPointF(-h / 2, 0); break;
+    default: t << QPointF(-h / 2, -h) << QPointF(-h / 2, h) << QPointF(h / 2, 0);
+    }
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing);
+    p->setPen(Qt::NoPen);
+    p->setBrush(ink);
+    p->drawPolygon(t.translated(c));
+    p->restore();
+}
+
+QImage blurred(QImage img, int radius) {
+    if (radius < 1 || img.isNull()) return img;
+    img = std::move(img).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    const int n = radius | 1, half = n / 2;
+    auto pass = [&](int lines, int length, auto at) {
+        std::vector<QRgb> src(length);
+        for (int l = 0; l < lines; ++l) {
+            for (int i = 0; i < length; ++i) src[i] = at(l, i);
+            int s[4] = {};
+            auto add = [&](int i, int sign) {
+                if (i < 0 || i >= length) return;
+                for (int k = 0; k < 4; ++k) s[k] += sign * int(src[i] >> (k * 8) & 255);
+            };
+            for (int i = -half; i <= half; ++i) add(i, 1);
+            for (int i = 0; i < length; ++i) {
+                at(l, i) = QRgb(s[0] / n | s[1] / n << 8 | s[2] / n << 16 | uint(s[3] / n) << 24);
+                add(i - half, -1);
+                add(i + half + 1, 1);
+            }
+        }
+    };
+    auto *bits = reinterpret_cast<QRgb *>(img.bits());
+    const int stride = img.bytesPerLine() / 4;
+    for (int k = 0; k < 3; ++k) {
+        pass(img.height(), img.width(), [&](int y, int x) -> QRgb & { return bits[y * stride + x]; });
+        pass(img.width(), img.height(), [&](int x, int y) -> QRgb & { return bits[y * stride + x]; });
+    }
+    return img;
+}
+
+QImage shadow(int size, int radius, qreal strength) {
+    const int side = size * 2 + radius * 2 + 9;
+    QImage img(side, side, QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::transparent);
+    QPainter p(&img);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor::fromRgbF(0, 0, 0, strength));
+    p.drawRoundedRect(QRectF(size, size, side - 2 * size, side - 2 * size), radius, radius);
+    p.end();
+    return blurred(img, size * 2 / 3);
+}
+
+void halo(QPainter *p, const QRect &r, int flags, const QString &text, const QFont &f, const QColor &ink, const QColor &glow, int radius) {
+    struct Key {
+        QString text, font;
+        QSize size;
+        int flags, radius;
+        QRgb glow;
+        qreal dpr;
+        bool operator==(const Key &) const = default;
+    };
+    struct Hash {
+        size_t operator()(const Key &k) const { return qHashMulti(0, k.text, k.font, k.size, k.flags, k.radius, k.glow, k.dpr); }
+    };
+    static std::unordered_map<Key, QImage, Hash> cache;
+    const qreal dpr = p->device()->devicePixelRatio();
+    const QRect box = r.adjusted(-radius * 2, -radius, radius * 2, radius);
+    const Key key{text, f.key(), box.size(), flags, radius, glow.rgba(), dpr};
+    auto it = cache.find(key);
+    if (it == cache.end()) {
+        QImage img(box.size() * dpr, QImage::Format_ARGB32_Premultiplied);
+        img.setDevicePixelRatio(dpr);
+        img.fill(Qt::transparent);
+        QPainter q(&img);
+        QRect used;
+        const QRect inside(radius * 2, radius, r.width(), r.height());
+        q.setFont(f);
+        q.drawText(inside, flags | Qt::TextDontPrint, text, &used);
+        q.setPen(Qt::NoPen);
+        q.setBrush(glow);
+        q.setRenderHint(QPainter::Antialiasing);
+        const QRect pad = used.adjusted(-radius / 2, 1, radius / 2, -1);
+        q.drawRoundedRect(pad, pad.height() / 2.0, pad.height() / 2.0);
+        q.end();
+        img = blurred(img, int(radius * dpr));
+        img.setDevicePixelRatio(dpr);
+        if (cache.size() > 64) cache.clear();
+        it = cache.emplace(key, img).first;
+    }
+    if (!text.isEmpty()) p->drawImage(box.topLeft(), it->second);
+    p->setFont(f);
+    p->setPen(ink);
+    p->drawText(r, flags, text);
+}
+
+QColor dominant(const QPixmap &icon) {
+    const QImage img = icon.toImage().scaled(24, 24, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_ARGB32);
+    qreal r = 0, g = 0, b = 0, w = 0;
+    for (int y = 0; y < img.height(); ++y)
+        for (int x = 0; x < img.width(); ++x) {
+            const QColor c = img.pixelColor(x, y);
+            const qreal k = c.alphaF() * (0.04 + c.saturationF() * c.valueF());
+            r += c.redF() * k, g += c.greenF() * k, b += c.blueF() * k, w += k;
+        }
+    if (w < 0.01) return QColor(180, 210, 240);
+    QColor c = QColor::fromRgbF(std::min(r / w, 1.0), std::min(g / w, 1.0), std::min(b / w, 1.0));
+    return QColor::fromHsvF(std::max(c.hueF(), 0.f), std::min(c.saturationF() * 1.1f, 1.f), 1);
+}
+
+QPixmap pixmap(const QIcon &icon, int size, const QWidget *on) {
+    return icon.pixmap(QSize(size, size), on ? on->devicePixelRatioF() : qApp->devicePixelRatio());
+}
+
+QIcon icon(const QString &name, const QString &fallback) {
+    if (name.startsWith(u'/')) return QIcon(name);
+    return QIcon::fromTheme(name, fallback.isEmpty() ? QIcon() : QIcon::fromTheme(fallback));
+}
+
+qreal Fade::value(const QObject *key, int part, bool on, QWidget *widget, int ms) {
+    struct Track { qreal from; bool on; QElapsedTimer clock; };
+    static QHash<std::pair<const QObject *, int>, Track> tracks;
+    static QSet<const QObject *> watched;
+    auto now = [&](const Track &t) {
+        const qreal k = std::min(1.0, t.clock.elapsed() / qreal(ms));
+        return t.from + ((t.on ? 1 : 0) - t.from) * k;
+    };
+    auto it = tracks.find({key, part});
+    if (it == tracks.end()) {
+        if (!on) return 0;
+        if (!watched.contains(key)) {
+            watched.insert(key);
+            QObject::connect(key, &QObject::destroyed, [key] {
+                watched.remove(key);
+                tracks.removeIf([&](auto t) { return t.key().first == key; });
+            });
+        }
+        it = tracks.insert({key, part}, Track{0, false, {}});
+        it->clock.start();
+    }
+    if (it->on != on) {
+        it->from = now(*it);
+        it->on = on;
+        it->clock.restart();
+    }
+    const qreal v = now(*it);
+    if (it->clock.elapsed() < ms) QTimer::singleShot(16, widget, [widget] { widget->update(); });
+    else if (!on) tracks.erase(it);
+    return v;
+}
+
+QPixmap picture(const QString &file, QSize fill, qreal dpr) {
+    QImageReader r(file);
+    r.setScaledSize(r.size().scaled(fill * dpr, Qt::KeepAspectRatioByExpanding));
+    r.setScaledClipRect(QRect(QPoint((r.scaledSize().width() - int(fill.width() * dpr)) / 2, (r.scaledSize().height() - int(fill.height() * dpr)) / 2), fill * dpr));
+    QPixmap p = QPixmap::fromImageReader(&r);
+    p.setDevicePixelRatio(dpr);
+    return p;
+}
+
+void ring(QPainter *p, const QRectF &r, int step) {
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing);
+    QConicalGradient g(r.center(), -step * 20);
+    g.setColorAt(0, QColor(255, 255, 255, 250)), g.setColorAt(.25, QColor(150, 215, 255, 210)), g.setColorAt(.75, QColor(90, 170, 240, 60)), g.setColorAt(1, QColor(255, 255, 255, 20));
+    p->setPen(QPen(g, r.width() * .17));
+    p->drawEllipse(r.adjusted(r.width() * .1, r.width() * .1, -r.width() * .1, -r.width() * .1));
+    p->restore();
+}
+
+void month(QPainter *p, QPoint at, QDate month, QDate today, QPoint hover) {
+    const QLocale loc;
+    const int first = loc.firstDayOfWeek();
+    auto cell = [&](int c, int r) { return QRect(at.x() + c * 23, at.y() + 28 + r * 15, 23, 15); };
+    p->setPen(Qt::black);
+    p->drawText(QRect(at, QSize(161, 18)), Qt::AlignCenter, loc.toString(month, QStringLiteral("MMMM, yyyy")));
+    arrow(p, at + QPointF(7, 9.5), 7, Qt::LeftArrow, Qt::black), arrow(p, at + QPointF(154, 9.5), 7, Qt::RightArrow, Qt::black);
+    for (int c = 0; c < 7; ++c) p->drawText(cell(c, 0), Qt::AlignCenter, loc.dayName((first + c - 1) % 7 + 1, QLocale::ShortFormat).left(2));
+    QDate d(month.year(), month.month(), 1);
+    d = d.addDays(-((d.dayOfWeek() - first + 7) % 7));
+    for (int i = 0; i < 42; ++i, d = d.addDays(1)) {
+        const QRect g = cell(i % 7, 1 + i / 7);
+        if (d == today) panel(p, g.adjusted(1, 0, -1, 1), 1, QColor(0xeaf3fd), 0xff0066cc);
+        else if (g.contains(hover)) item(p, g, false, true);
+        p->setPen(d.month() != month.month() ? QColor(0x9a9a9a) : d == today ? QColor(0x0066cc) : QColor(Qt::black));
+        p->drawText(g, Qt::AlignCenter, QString::number(d.day()));
+    }
+}
+
+void clock(QPainter *p, QPointF c, qreal r, QTime t) {
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing);
+    p->translate(c);
+    QLinearGradient rim(0, -r - 4, 0, r + 4);
+    rim.setColorAt(0, QColor(0xb7c3cc)), rim.setColorAt(.5, QColor(0x7e8b95)), rim.setColorAt(1, QColor(0xd6dee4));
+    p->setPen(Qt::NoPen);
+    p->setBrush(rim);
+    p->drawEllipse(QPointF(0, 0), r + 3, r + 3);
+    p->setBrush(QColor(0xf4f8fa));
+    p->drawEllipse(QPointF(0, 0), r + 1, r + 1);
+    QLinearGradient glass(-r * .6, -r, r * .5, r);
+    glass.setColorAt(0, QColor(0xe9f0f4)), glass.setColorAt(.5, QColor(0xd4e0e6)), glass.setColorAt(1, QColor(0xf7fafb));
+    p->setBrush(glass);
+    p->drawEllipse(QPointF(0, 0), r, r);
+    QPainterPath shine;
+    shine.addEllipse(QPointF(0, 0), r - 1, r - 1);
+    QPainterPath cut;
+    cut.addEllipse(QPointF(r * .55, r * .95), r * 1.35, r * 1.15);
+    p->setBrush(QColor(255, 255, 255, 110));
+    p->drawPath(shine.subtracted(cut));
+    for (int i = 0; i < 60; ++i) {
+        p->save();
+        p->rotate(i * 6);
+        p->setPen(QPen(QColor(i % 5 ? 0x9fb0ba : 0x4c6673), i % 5 ? .8 : 1.6));
+        p->drawLine(QPointF(0, -r + 4), QPointF(0, -r + (i % 5 ? 6 : 9)));
+        p->restore();
+    }
+    auto hand = [&](qreal angle, qreal length, qreal width, QColor ink) {
+        p->save();
+        p->rotate(angle);
+        p->setPen(QPen(ink, width, Qt::SolidLine, Qt::RoundCap));
+        p->drawLine(QPointF(0, r * .1), QPointF(0, -length));
+        p->restore();
+    };
+    hand((t.hour() % 12 + t.minute() / 60.0) * 30, r * .5, 3, QColor(0x2b434e));
+    hand((t.minute() + t.second() / 60.0) * 6, r * .78, 2, QColor(0x2b434e));
+    hand(t.second() * 6, r * .84, .9, QColor(0x5b7886));
+    p->setPen(Qt::NoPen);
+    p->setBrush(QColor(0x2b434e));
+    p->drawEllipse(QPointF(0, 0), 2.6, 2.6);
+    p->restore();
+}
+
+QPushButton *glassy(const QString &text, QWidget *parent) {
+    class Glassy : public QPushButton {
+    public:
+        using QPushButton::QPushButton;
+
+    protected:
+        void paintEvent(QPaintEvent *) override {
+            QPainter p(this);
+            const bool on = underMouse() || hasFocus();
+            panel(&p, rect(), 4, halves(rect(), on ? 0x90ffffff : 0x60ffffff, on ? 0x50ffffff : 0x28ffffff, isDown() ? 0x40000000 : 0x0cffffff, on ? 0x60a0e8ff : 0x30ffffff), 0xc0082838, 0x90ffffff);
+            p.setPen(Qt::white);
+            p.setFont(look::font(10));
+            p.drawText(rect(), Qt::AlignCenter, this->text());
+        }
+        void enterEvent(QEnterEvent *) override { update(); }
+        void leaveEvent(QEvent *) override { update(); }
+    };
+    auto *b = new Glassy(text, parent);
+    b->setFixedSize(93, 28);
+    b->setCursor(Qt::PointingHandCursor);
+    return b;
+}
+
+QMessageBox::StandardButton ask(QWidget *on, const QString &title, const QString &head, const QList<QPair<QString, QMessageBox::StandardButton>> &buttons, const QString &note) {
+    QDialog d(on);
+    d.setWindowTitle(title);
+    auto *v = new QVBoxLayout(&d);
+    v->setContentsMargins(0, 0, 0, 0), v->setSpacing(0);
+    auto *top = new QWidget;
+    top->setAutoFillBackground(true), top->setBackgroundRole(QPalette::Base);
+    auto *t = new QVBoxLayout(top);
+    t->setContentsMargins(11, 12, 24, 18);
+    auto *h = new QLabel(head);
+    h->setFont(look::font(12));
+    h->setStyleSheet(QStringLiteral("color:#003399"));
+    h->setWordWrap(true), h->setMinimumWidth(330);
+    t->addWidget(h);
+    if (!note.isEmpty()) {
+        auto *n = new QLabel(note);
+        n->setWordWrap(true);
+        t->addWidget(n);
+    }
+    v->addWidget(top, 1);
+    auto *row = new QHBoxLayout;
+    row->setContentsMargins(11, 10, 11, 10), row->setSpacing(7);
+    row->addStretch();
+    auto said = QMessageBox::Cancel;
+    for (const auto &[text, code] : buttons) {
+        auto *b = new QPushButton(text);
+        QObject::connect(b, &QPushButton::clicked, &d, [&d, &said, code] { said = code, d.accept(); });
+        row->addWidget(b);
+    }
+    v->addLayout(row);
+    d.layout()->setSizeConstraint(QLayout::SetFixedSize);
+    d.exec();
+    return said;
+}
+
+}

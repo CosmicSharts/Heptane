@@ -1,0 +1,6 @@
+[Plugins]
+glassEnabled=false
+heptane_fxEnabled=false
+
+[TabBoxAlternative]
+LayoutName=heptane

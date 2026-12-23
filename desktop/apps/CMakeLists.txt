@@ -1,0 +1,11 @@
+add_executable(heptane-apps main.cpp taskmgr.cpp notepad.cpp calc.cpp photos.cpp)
+target_link_libraries(heptane-apps PRIVATE look Qt6::Widgets Qt6::DBus Qt6::PrintSupport Qt6::Concurrent)
+install(TARGETS heptane-apps DESTINATION bin)
+foreach(name taskmgr notepad calc photos)
+  install(CODE "file(CREATE_LINK heptane-apps \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin/heptane-${name} SYMBOLIC)")
+endforeach()
+
+pkg_check_modules(TAG REQUIRED IMPORTED_TARGET taglib)
+add_executable(heptane-player player.cpp)
+target_link_libraries(heptane-player PRIVATE look Qt6::Widgets Qt6::DBus Qt6::Concurrent Qt6::OpenGLWidgets PkgConfig::MPV PkgConfig::TAG)
+install(TARGETS heptane-player DESTINATION bin)

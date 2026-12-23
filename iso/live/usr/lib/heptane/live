@@ -1,0 +1,9 @@
+#!/bin/bash
+useradd -m -s /bin/bash -c User -G adm,sudo,plugdev,lpadmin,netdev user
+passwd -dq user
+echo 'user ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/live && chmod 440 /etc/sudoers.d/live
+install -d -o user -g user /run/heptane /home/user/.config /home/user/Desktop
+printf '[Power]\nDisplayOff=0\nSleep=0\nLock=false\n' > /home/user/.config/heptanerc
+install -m 755 /usr/share/applications/heptane-setup.desktop /home/user/Desktop/
+chown -R user: /home/user
+printf '\n[initial_session]\ncommand = "/usr/lib/heptane/setup-session"\nuser = "user"\n' >> /etc/heptane/logon.toml

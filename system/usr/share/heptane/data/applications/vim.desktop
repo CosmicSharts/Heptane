@@ -1,0 +1,9 @@
+[Desktop Entry]
+NoDisplay=true
+Name=Vim
+Type=Application
+Exec=vim %F
+TryExec=vim
+Icon=gvim
+Terminal=true
+StartupNotify=false

@@ -1,0 +1,8 @@
+[Desktop Entry]
+NoDisplay=true
+Name=Advanced Network Configuration
+Type=Application
+Exec=nm-connection-editor
+Icon=preferences-system-network
+Terminal=false
+StartupNotify=true

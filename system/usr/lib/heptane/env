@@ -1,0 +1,10 @@
+export XDG_CURRENT_DESKTOP=Heptane:KDE XDG_SESSION_DESKTOP=heptane DESKTOP_SESSION=heptane XDG_SESSION_TYPE=wayland XDG_MENU_PREFIX=heptane-
+export XDG_DATA_DIRS=/usr/share/heptane/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
+export KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 KDE_APPLICATIONS_AS_SCOPE=1
+export QT_QPA_PLATFORMTHEME=heptane QT_NO_XDG_DESKTOP_PORTAL=1 QT_WAYLAND_RECONNECT=1
+export SAL_USE_VCLPLUGIN=qt6 GTK_USE_PORTAL=1 GTK_OVERLAY_SCROLLING=0 XCURSOR_THEME=Heptane-Cursors XCURSOR_SIZE=24
+set -a; . /etc/default/keyboard; XKB_DEFAULT_MODEL=$XKBMODEL XKB_DEFAULT_LAYOUT=$XKBLAYOUT XKB_DEFAULT_VARIANT=$XKBVARIANT XKB_DEFAULT_OPTIONS=$XKBOPTIONS; set +a
+quiet() { exec &> >(exec systemd-cat -t heptane); }
+gpu() { compgen -G '/dev/dri/renderD*' > /dev/null; }
+basic() { unset KWIN_EFFECTS_FORCE_ANIMATIONS; export HEPTANE_BASIC=1 KWIN_COMPOSE=Q XDG_CONFIG_DIRS=/usr/share/heptane/basic:/etc/xdg; }
+render() { gpu || if (($(nproc) < 4)); then basic; else export KWIN_COMPOSE=O2 KWIN_EFFECTS_FORCE_ANIMATIONS=1; fi; }

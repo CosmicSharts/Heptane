@@ -1,0 +1,12 @@
+#!/bin/bash
+. /usr/lib/heptane/env
+quiet
+run() { exec kwin_wayland --no-lockscreen --no-global-shortcuts --no-kactivities --exit-with-session "$1"; }
+if [ -e /etc/heptane/first-run ]; then
+  render
+  export XDG_CONFIG_DIRS=/usr/share/heptane/setup:${XDG_CONFIG_DIRS:-/etc/xdg}
+  run '/usr/bin/heptane-setup --first-run'
+fi
+export XDG_CONFIG_DIRS=/usr/share/heptane/logon:/etc/xdg
+gpu || export KWIN_COMPOSE=Q
+run /usr/bin/heptane-logon

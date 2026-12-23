@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Character Map
+Type=Application
+Exec=kcharselect --qwindowtitle %c
+Icon=accessories-character-map
+StartupNotify=true
+Categories=Heptane-System;
+Keywords=charmap;symbols;unicode;characters;kcharselect;

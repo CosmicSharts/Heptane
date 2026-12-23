@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Solitaire
+Type=Application
+Exec=kpat -qwindowtitle %c %u
+Icon=kpat
+MimeType=application/vnd.kde.kpatience.savedstate;
+Categories=Game;CardGame;
+Keywords=cards;patience;freecell;spider;klondike;kpat;

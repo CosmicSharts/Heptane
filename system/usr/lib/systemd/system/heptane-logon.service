@@ -1,0 +1,18 @@
+[Unit]
+Description=Heptane logon
+After=systemd-user-sessions.service systemd-logind.service dbus.socket getty@tty1.service plymouth-start.service
+Wants=systemd-logind.service
+Conflicts=getty@tty1.service plymouth-quit.service
+
+[Service]
+ExecStartPre=-/usr/bin/plymouth quit --retain-splash
+ExecStart=/usr/sbin/greetd --config /etc/heptane/logon.toml
+IgnoreSIGPIPE=no
+SendSIGHUP=yes
+KeyringMode=shared
+TimeoutStopSec=5
+Restart=always
+RestartSec=200ms
+
+[Install]
+Alias=display-manager.service

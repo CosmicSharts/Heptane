@@ -1,0 +1,11 @@
+#!/bin/sh
+c() { exec busctl --user call org.heptane.Shell /Shell org.heptane.Shell "$@" >/dev/null; }
+case $1 in
+  explore) c Explore s "$2";;
+  control) c Control s "$2";;
+  install) c Install s "$2";;
+  run) c Run;;
+  snip) c Snip;;
+  notes) c Note;;
+  magnify) exec busctl --user call org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component invokeShortcut s view_zoom_in >/dev/null;;
+esac

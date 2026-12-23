@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Magnifier
+Exec=heptane magnify
+Icon=zoom-in
+Categories=Heptane-Ease;

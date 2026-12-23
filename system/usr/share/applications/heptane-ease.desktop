@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Ease of Access Center
+Exec=heptane control ease
+Icon=preferences-desktop-accessibility
+Categories=Heptane-Ease;

@@ -1,0 +1,9 @@
+[Unit]
+Description=Heptane window manager
+PartOf=graphical-session.target
+
+[Service]
+BusName=org.kde.KWinWrapper
+ExecStart=/usr/bin/kwin_wayland_wrapper --drm --xwayland
+Slice=session.slice
+TimeoutStopSec=5

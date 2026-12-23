@@ -1,0 +1,13 @@
+[Plugins]
+heptaneEnabled=false
+peekEnabled=false
+windowviewEnabled=false
+overviewEnabled=false
+tileseditorEnabled=false
+zoomEnabled=false
+
+[ElectricBorders]
+Top=None
+
+[Windows]
+Placement=Centered

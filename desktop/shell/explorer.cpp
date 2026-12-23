@@ -1,0 +1,1694 @@
+#include "explorer.h"
+#include <KDesktopFile>
+#include <KDirLister>
+#include <KDirModel>
+#include <KFilePreviewGenerator>
+#include <KIO/PreviewJob>
+#include <KWindowEffects>
+#include <QtConcurrent>
+
+static const QColor Ink(0x1e395b), Quiet(0x6d6d6d);
+
+Tiles::Tiles(QWidget *parent, QSize c, int i) : QAbstractScrollArea(parent), cell(c), icon(i) {
+    setFrameShape(QFrame::NoFrame);
+    viewport()->setMouseTracking(true);
+    setFocusPolicy(Qt::StrongFocus);
+    verticalScrollBar()->setSingleStep(24);
+    connect(verticalScrollBar(), &QScrollBar::valueChanged, viewport(), qOverload<>(&QWidget::update));
+}
+
+void Tiles::set(QList<Group> g) {
+    groups = std::move(g);
+    now = hot = -1;
+    layoutTiles();
+}
+
+const Tiles::Tile *Tiles::current() const { return now >= 0 && now < flat.size() ? &flat[now].second : nullptr; }
+
+void Tiles::layoutTiles() {
+    flat.clear(), heads.clear();
+    int y = 8;
+    const int w = viewport()->width(), cols = std::max(1, (w - 20) / cell.width());
+    for (const auto &g : std::as_const(groups)) {
+        if (g.tiles.isEmpty()) continue;
+        if (!g.title.isEmpty()) heads << qMakePair(QRect(12, y, w - 24, 26), QStringLiteral("%1 (%2)").arg(g.title).arg(g.tiles.size())), y += 32;
+        for (int i = 0; i < g.tiles.size(); ++i) flat << qMakePair(QRect(QPoint(14 + i % cols * cell.width(), y + i / cols * cell.height()), cell - QSize(4, 4)), g.tiles[i]);
+        y += (int(g.tiles.size()) + cols - 1) / cols * cell.height() + 10;
+    }
+    tall = y;
+    verticalScrollBar()->setPageStep(viewport()->height());
+    verticalScrollBar()->setRange(0, std::max(0, tall - viewport()->height()));
+    viewport()->update();
+}
+
+void Tiles::resizeEvent(QResizeEvent *) { layoutTiles(); }
+
+int Tiles::at(QPoint p) const {
+    p.ry() += verticalScrollBar()->value();
+    for (int i = 0; i < flat.size(); ++i) if (flat[i].first.contains(p)) return i;
+    return -1;
+}
+
+void Tiles::paintEvent(QPaintEvent *e) {
+    QPainter p(viewport());
+    p.fillRect(e->rect(), back);
+    p.translate(0, -verticalScrollBar()->value());
+    p.setRenderHint(QPainter::Antialiasing);
+    for (const auto &[r, t] : std::as_const(heads)) {
+        p.setFont(look::font(9));
+        p.setPen(QColor(0x1e3287));
+        p.drawText(r, Qt::AlignVCenter, t);
+        const int x = r.left() + p.fontMetrics().horizontalAdvance(t) + 10;
+        p.setRenderHint(QPainter::Antialiasing, false);
+        p.fillRect(x, r.center().y() + 1, r.right() - x, 1, QColor(0xdadada));
+        p.setRenderHint(QPainter::Antialiasing);
+    }
+    p.setFont(look::font());
+    for (int i = 0; i < flat.size(); ++i) {
+        const auto &[r, t] = flat[i];
+        look::item(&p, r, i == now, i == hot, isActiveWindow());
+        if (captions) {
+            p.drawPixmap(r.center().x() - icon / 2, r.top() + 6, look::pixmap(t.icon, icon, this));
+            p.setPen(Qt::black);
+            p.drawText(r.adjusted(3, icon + 10, -3, -2), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, t.title);
+            continue;
+        }
+        p.drawPixmap(r.left() + 5, r.center().y() - icon / 2, look::pixmap(t.icon, icon, this));
+        const QRect b(r.left() + icon + 13, r.top(), r.width() - icon - 18, r.height());
+        const int lines = 1 + (t.used >= 0) + !t.note.isEmpty() + !t.extra.isEmpty();
+        int y = r.center().y() - (lines * 15 + (t.used >= 0 ? 3 : 0)) / 2 + 1;
+        auto line = [&](const QString &s, const QColor &c) {
+            p.setPen(c);
+            p.drawText(QRect(b.left(), y, b.width(), 15), Qt::AlignVCenter, p.fontMetrics().elidedText(s, Qt::ElideRight, b.width()));
+            y += 15;
+        };
+        line(t.title, Qt::black);
+        if (t.used >= 0) {
+            const QRect g(b.left(), y + 1, std::min(b.width() - 6, 180), 14);
+            p.setRenderHint(QPainter::Antialiasing, false);
+            p.fillRect(g, QColor(0xb2b2b2));
+            p.fillRect(g.adjusted(1, 1, -1, -1), look::vertical(g, {{0, 0xfff3f3f3}, {.5, 0xffdedede}, {.51, 0xffcfcfcf}, {1, 0xffe6e6e6}}));
+            QRect f = g.adjusted(1, 1, -1, -1);
+            f.setWidth(int(f.width() * t.used));
+            p.fillRect(f, t.used > .9 ? look::vertical(g, {{0, 0xfff4a8a0}, {.5, 0xffe05a50}, {.51, 0xffda2618}, {1, 0xffe8584a}}) : look::vertical(g, {{0, 0xff9adcee}, {.5, 0xff4bbbd8}, {.51, 0xff26a0c5}, {1, 0xff52c0dc}}));
+            p.setRenderHint(QPainter::Antialiasing);
+            y += 18;
+        }
+        if (!t.note.isEmpty()) line(t.note, Quiet);
+        if (!t.extra.isEmpty()) line(t.extra, Quiet);
+    }
+}
+
+void Tiles::mouseMoveEvent(QMouseEvent *e) {
+    const int i = at(e->position().toPoint());
+    if (i != hot) hot = i, viewport()->update();
+    viewport()->setCursor(singleClick && hot >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
+}
+
+void Tiles::mousePressEvent(QMouseEvent *e) {
+    now = at(e->position().toPoint());
+    viewport()->update();
+    Q_EMIT selectionChanged();
+}
+
+void Tiles::mouseReleaseEvent(QMouseEvent *e) {
+    if (now < 0 || now >= flat.size()) return;
+    const Tile t = flat[now].second;
+    if (e->button() == Qt::RightButton && t.menu) {
+        auto *m = new QMenu(this);
+        t.menu(m);
+        showMenu(m, viewport(), e->position().toPoint());
+    } else if (e->button() == Qt::LeftButton && singleClick && t.open) t.open();
+}
+
+void Tiles::mouseDoubleClickEvent(QMouseEvent *e) {
+    if (e->button() != Qt::LeftButton || singleClick || now < 0) return;
+    if (const Tile t = flat[now].second; t.open) t.open();
+}
+
+void Tiles::leaveEvent(QEvent *) { hot = -1, viewport()->update(); }
+
+void Tiles::keyPressEvent(QKeyEvent *e) {
+    const int cols = std::max(1, (viewport()->width() - 20) / cell.width());
+    int to = now;
+    switch (e->key()) {
+    case Qt::Key_Right: ++to; break;
+    case Qt::Key_Left: --to; break;
+    case Qt::Key_Down: to += cols; break;
+    case Qt::Key_Up: to -= cols; break;
+    case Qt::Key_Return: if (const auto *t = current(); t && t->open) return t->open(); return;
+    default: return QAbstractScrollArea::keyPressEvent(e);
+    }
+    if (flat.isEmpty()) return;
+    now = std::clamp<int>(to, 0, flat.size() - 1);
+    viewport()->update();
+    Q_EMIT selectionChanged();
+}
+
+class BarButton : public QToolButton {
+public:
+    explicit BarButton(QWidget *parent) : QToolButton(parent) {
+        setFont(look::font());
+        setFocusPolicy(Qt::NoFocus);
+        setIconSize({16, 16});
+    }
+    bool drops = false;
+    QSize sizeHint() const override {
+        const int t = text().isEmpty() ? 0 : fontMetrics().horizontalAdvance(text());
+        return {t + (icon().isNull() ? 0 : 16 + (t ? 6 : 0)) + (drops ? 14 : 0) + 16, 25};
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override {
+        QPainter p(this);
+        const qreal f = look::Fade::value(this, 0, underMouse() && isEnabled(), this, 140);
+        if (isDown() || property("open").toBool() || isChecked()) look::barButton(&p, rect(), look::Pressed);
+        else if (f > 0) p.setOpacity(f), look::barButton(&p, rect(), look::Hot), p.setOpacity(1);
+        int x = 8;
+        if (!icon().isNull()) p.drawPixmap(x, (height() - 16) / 2, look::pixmap(icon(), 16, this)), x += 22;
+        p.setPen(isEnabled() ? Ink : QColor(0xa0a8b4));
+        p.drawText(QRect(x, 0, width(), height()), Qt::AlignVCenter, text());
+        if (drops) look::arrow(&p, {width() - 11.0, height() / 2.0 + .5}, 7, Qt::DownArrow, isEnabled() ? Ink : QColor(0xa0a8b4));
+    }
+};
+
+CommandBar::CommandBar(QWidget *parent) : QWidget(parent) {
+    setFixedHeight(32);
+    auto *l = new QHBoxLayout(this);
+    l->setContentsMargins(6, 2, 8, 4);
+    l->setSpacing(0);
+    left = new QHBoxLayout, right = new QHBoxLayout;
+    left->setSpacing(0), right->setSpacing(1);
+    l->addLayout(left), l->addStretch(1), l->addLayout(right);
+}
+
+void CommandBar::paintEvent(QPaintEvent *) {
+    QPainter p(this);
+    look::commandBar(&p, rect());
+}
+
+void CommandBar::clear() {
+    for (auto *l : {left, right})
+        while (auto *i = l->takeAt(0)) {
+            if (i->widget()) i->widget()->hide(), i->widget()->deleteLater();
+            delete i;
+        }
+}
+
+QToolButton *CommandBar::add(const QString &text, std::function<void()> go, const QIcon &icon, bool r) {
+    auto *b = new BarButton(this);
+    b->setText(text), b->setIcon(icon);
+    (r ? right : left)->addWidget(b);
+    connect(b, &QToolButton::clicked, this, [go] { go(); });
+    return b;
+}
+
+QToolButton *CommandBar::addMenu(const QString &text, std::function<void(QMenu *)> fill, const QIcon &icon, bool r) {
+    auto *b = new BarButton(this);
+    b->setText(text), b->setIcon(icon), b->drops = true;
+    (r ? right : left)->addWidget(b);
+    connect(b, &QToolButton::pressed, this, [=] {
+        auto *m = new QMenu(b);
+        fill(m);
+        b->setProperty("open", true);
+        connect(m, &QMenu::aboutToHide, b, [b] { b->setProperty("open", false), b->setDown(false), b->update(); });
+        showMenu(m, b, {0, b->height()});
+    });
+    return b;
+}
+
+class Address : public QWidget {
+public:
+    std::function<void(const QUrl &)> go;
+    std::function<void()> refresh;
+    qreal progress = -1;
+
+    explicit Address(QWidget *parent) : QWidget(parent) {
+        setMouseTracking(true);
+        edit = new QLineEdit(this);
+        edit->setFrame(false);
+        edit->setFont(look::font());
+        edit->setStyleSheet(QStringLiteral("QLineEdit{border:0;background:white;padding:0 2px}"));
+        edit->hide();
+        connect(edit, &QLineEdit::returnPressed, this, [this] {
+            const QUrl u = files::parse(edit->text(), url);
+            leave();
+            if (u.isLocalFile() && QFileInfo(u.toLocalFile()).isFile()) return open(u);
+            if (u.isLocalFile() ? QFileInfo::exists(u.toLocalFile()) : u.isValid() && u.scheme() != u"http" && u.scheme() != u"https") return go(u);
+            if (u.scheme().startsWith(u"http")) return open(u);
+            QMessageBox::critical(window(), tr("Explorer"), tr("Heptane can't find '%1'. Check the spelling and try again.").arg(edit->text()));
+        });
+        edit->installEventFilter(this);
+    }
+    void set(const QUrl &u) {
+        url = u;
+        crumbs = files::crumbs(u);
+        icon = files::iconFor(u);
+        leave();
+        measure();
+        update();
+    }
+    void type() {
+        edit->setText(files::shown(url));
+        edit->setGeometry(24, 2, width() - 24 - 46, height() - 4);
+        edit->show();
+        edit->setFocus();
+        edit->selectAll();
+        update();
+    }
+
+protected:
+    enum { Root = -2, History = -3, Reload = -4 };
+    struct Zone { QRect r; int crumb; bool arrow; };
+
+    void measure() {
+        zones.clear();
+        const QFontMetrics fm(look::font());
+        const int end = width() - 48;
+        int first = 0;
+        QList<int> widths;
+        int total = 24 + 16;
+        for (const auto &c : std::as_const(crumbs)) widths << fm.horizontalAdvance(files::label(c)) + 10, total += widths.last() + 16;
+        while (first < crumbs.size() - 1 && total > end) total -= widths[first++] + 16;
+        int x = 24;
+        zones << Zone{{x, 1, 16, height() - 2}, Root, true};
+        x += 16;
+        for (int i = first; i < crumbs.size(); ++i) {
+            const int w = std::min(widths[i], std::max(20, end - x - 16));
+            zones << Zone{{x, 1, w, height() - 2}, i, false};
+            x += w;
+            zones << Zone{{x, 1, 16, height() - 2}, i, true};
+            x += 16;
+        }
+        zones << Zone{{width() - 46, 1, 18, height() - 2}, History, true} << Zone{{width() - 26, 1, 25, height() - 2}, Reload, false};
+    }
+    void resizeEvent(QResizeEvent *) override {
+        measure();
+        if (edit->isVisible()) edit->setGeometry(24, 2, width() - 70, height() - 4);
+    }
+    void paintEvent(QPaintEvent *) override {
+        QPainter p(this);
+        const bool lit = underMouse() || edit->isVisible();
+        p.fillRect(rect(), QColor(255, 255, 255, lit ? 255 : 208));
+        if (progress >= 0) {
+            QRect g(1, 1, int((width() - 2) * std::min(progress, 1.0)), height() - 2);
+            p.fillRect(g, look::vertical(g, {{0, 0xffc8f4c8}, {.5, 0xff8ce28c}, {.51, 0xff66d466}, {1, 0xffa6eca6}}));
+        }
+        p.setPen(QColor(0x5a, 0x6c, 0x80, 200));
+        p.drawRect(rect().adjusted(0, 0, -1, -1));
+        p.drawPixmap(4, (height() - 16) / 2, look::pixmap(icon, 16, this));
+        p.setFont(look::font());
+        for (int i = 0; i < zones.size(); ++i) {
+            const auto &z = zones[i];
+            const bool typing = edit->isVisible();
+            if (typing && z.crumb >= Root) continue;
+            const bool mate = hot >= 0 && hot < zones.size() && z.crumb >= 0 && zones[hot].crumb == z.crumb;
+            if (i == hot || mate || i == menuAt) {
+                const QRect r = z.r.adjusted(0, 0, 0, 0);
+                const bool main = i == hot || i == menuAt;
+                p.fillRect(r, main ? look::halves(r, 0xffeaf6fd, 0xffd7effc, 0xffbde6fd, 0xffa6d9f4) : look::halves(r, 0xfff2f2f2, 0xffebebeb, 0xffdddddd, 0xffcfcfcf));
+                p.setPen(QColor(main ? 0x3c7fb1 : 0x8e8f8f));
+                p.drawRect(r.adjusted(0, -1, -1, 0));
+            }
+            if (z.crumb == Reload) {
+                p.fillRect(z.r.left() - 1, 1, 1, height() - 2, QColor(0xb6c4d4));
+                p.drawPixmap(z.r.center() - QPoint(7, 7), look::pixmap(look::icon(QStringLiteral("view-refresh")), 16, this));
+            } else if (z.arrow) look::arrow(&p, QRectF(z.r).center(), z.crumb == History ? 7 : 6, z.crumb == History || i == menuAt ? Qt::DownArrow : Qt::RightArrow, Qt::black);
+            else p.setPen(Qt::black), p.drawText(z.r.adjusted(5, 0, -4, 0), Qt::AlignVCenter, p.fontMetrics().elidedText(files::label(crumbs[z.crumb]), Qt::ElideRight, z.r.width() - 8));
+        }
+    }
+    void mouseMoveEvent(QMouseEvent *e) override {
+        int now = -1;
+        for (int i = 0; i < zones.size(); ++i) if (zones[i].r.contains(e->position().toPoint())) now = i;
+        if (now != hot) hot = now, update();
+    }
+    void leaveEvent(QEvent *) override { hot = -1, update(); }
+    void mousePressEvent(QMouseEvent *e) override {
+        mouseMoveEvent(e);
+        if (hot < 0) return type();
+        const Zone z = zones[hot];
+        if (!z.arrow) return;
+        auto *m = new QMenu(this);
+        auto item = [&](const QUrl &u, bool bold = false) {
+            auto *a = m->addAction(files::iconFor(u), files::label(u), this, [this, u] { go(u); });
+            if (bold) m->setDefaultAction(a);
+        };
+        if (z.crumb == Root)
+            for (const auto &u : {QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation)), QUrl("libraries:/"), QUrl::fromLocalFile(QDir::homePath()), QUrl("computer:/"), QUrl("network:/"), QUrl("control:/"), QUrl("trash:/")}) item(u);
+        else if (z.crumb == History)
+            for (const auto &s : settings("Explorer").readEntry("Typed", QStringList())) item(QUrl(s));
+        else {
+            const QUrl u = crumbs[z.crumb], next = crumbs.value(z.crumb + 1);
+            if (u.scheme() == u"computer") {
+                for (const auto &d : files::drives()) m->addAction(look::icon(d.icon()), d.title(), this, [this, d] { files::openDrive(d, go); });
+            } else if (u.isLocalFile())
+                for (const auto &i : QDir(u.toLocalFile()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::LocaleAware | QDir::IgnoreCase).mid(0, 400)) item(QUrl::fromLocalFile(i.filePath()), i.filePath() == next.toLocalFile());
+            else if (u.scheme() == u"control")
+                for (const auto &c : controlPages()) m->addAction(look::icon(QLatin1String(c.icon)), tr(c.name), this, [id = QString::fromLatin1(c.id)] { ::control(id); });
+        }
+        if (m->isEmpty()) return delete m;
+        menuAt = hot;
+        connect(m, &QMenu::aboutToHide, this, [this] { menuAt = -1, update(); });
+        showMenu(m, this, z.r.bottomLeft() + QPoint(-20, 2));
+        update();
+    }
+    void mouseReleaseEvent(QMouseEvent *) override {
+        if (hot < 0 || zones[hot].arrow) return;
+        if (zones[hot].crumb == Reload) refresh();
+        else go(crumbs[zones[hot].crumb]);
+    }
+    bool eventFilter(QObject *, QEvent *e) override {
+        if (e->type() == QEvent::FocusOut && static_cast<QFocusEvent *>(e)->reason() != Qt::PopupFocusReason) leave();
+        if (e->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(e)->key() == Qt::Key_Escape) return leave(), true;
+        return false;
+    }
+
+private:
+    void leave() { edit->hide(), update(); }
+    QUrl url;
+    QList<QUrl> crumbs;
+    QList<Zone> zones;
+    QIcon icon;
+    QLineEdit *edit;
+    int hot = -1, menuAt = -1;
+};
+
+class Strip : public QWidget {
+public:
+    explicit Strip(Explorer *e) : QWidget(e), owner(e) {
+        setFixedHeight(Explorer::StripHeight);
+        setMouseTracking(true);
+        address = new Address(this);
+        address->go = [e](const QUrl &u) { e->go(u); };
+        address->refresh = [e] { e->reload(); };
+        search = new QLineEdit(this);
+        search->setFont(look::font());
+        search->addAction(look::icon(QStringLiteral("edit-find")), QLineEdit::TrailingPosition);
+    }
+    Address *address;
+    QLineEdit *search;
+
+protected:
+    QRect orb(int i) const { return {5 + i * 28, 3, 27, 27}; }
+    void resizeEvent(QResizeEvent *) override {
+        const int s = std::clamp(width() / 4, 120, 240);
+        search->setGeometry(width() - s - 6, 5, s, 23);
+        address->setGeometry(80, 5, width() - s - 80 - 14, 23);
+    }
+    void paintEvent(QPaintEvent *) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const bool can[2] = {owner->at > 0, owner->at + 1 < owner->back.size()};
+        QPainterPath bed;
+        bed.addRoundedRect(QRectF(orb(0)).united(orb(1)).adjusted(-1, -1, 1, 1), 14.5, 14.5);
+        p.fillPath(bed, QColor(20, 40, 70, 60));
+        for (int i = 0; i < 2; ++i) {
+            const QRectF r = QRectF(orb(i)).adjusted(1, 1, -1, -1);
+            const qreal f = look::Fade::value(this, i, hot == i && can[i], this, 160);
+            QPainterPath c;
+            c.addEllipse(r);
+            if (can[i]) {
+                p.fillPath(c, look::vertical(r, {{0, 0xffa9c8ea}, {.49, 0xff4d86c4}, {.5, 0xff164f9c}, {1, 0xff3f9be0}}));
+                if (f > 0) p.setOpacity(f), p.fillPath(c, look::vertical(r, {{0, 0xffd3ecff}, {.49, 0xff64b0ea}, {.5, 0xff1f76cc}, {1, 0xff7ee0ff}})), p.setOpacity(1);
+                if (down == i) p.fillPath(c, QColor(0, 20, 60, 90));
+            } else p.fillPath(c, look::vertical(r, {{0, 0x70ffffff}, {.5, 0x38ffffff}, {.51, 0x18ffffff}, {1, 0x40ffffff}}));
+            p.setPen(QPen(QColor(255, 255, 255, can[i] ? 190 : 120), 1));
+            p.drawEllipse(r.adjusted(.8, .8, -.8, -.8));
+            p.setPen(QPen(QColor(16, 36, 70, can[i] ? 220 : 110), 1));
+            p.drawEllipse(r);
+            const QPointF m = r.center();
+            const qreal d = i ? -1 : 1;
+            QPainterPath a;
+            a.addPolygon(QPolygonF{{m.x() - 6.5 * d, m.y()}, {m.x() - .4 * d, m.y() - 6}, {m.x() + 1.9 * d, m.y() - 3.7}, {m.x() - .3 * d, m.y() - 1.6}, {m.x() + 6.3 * d, m.y() - 1.6}, {m.x() + 6.3 * d, m.y() + 1.6}, {m.x() - .3 * d, m.y() + 1.6}, {m.x() + 1.9 * d, m.y() + 3.7}, {m.x() - .4 * d, m.y() + 6}});
+            p.setPen(Qt::NoPen);
+            if (can[i]) p.fillPath(a.translated(0, 1), QColor(0, 20, 60, 120));
+            p.fillPath(a, QColor(255, 255, 255, can[i] ? 255 : 150));
+        }
+        if (hot == 2) look::panel(&p, {62, 5, 15, 23}, 2.5, QColor(255, 255, 255, 90), 0x60203040);
+        look::arrow(&p, {69.5, 17}, 7, Qt::DownArrow, QColor(20, 30, 50, owner->back.size() > 1 ? 230 : 90));
+    }
+    void mouseMoveEvent(QMouseEvent *e) override {
+        const QPoint q = e->position().toPoint();
+        const int now = orb(0).contains(q) ? 0 : orb(1).contains(q) ? 1 : QRect(62, 4, 15, 25).contains(q) ? 2 : -1;
+        if (now != hot) hot = now, update();
+    }
+    void leaveEvent(QEvent *) override { hot = -1, update(); }
+    void mousePressEvent(QMouseEvent *e) override {
+        mouseMoveEvent(e);
+        down = hot;
+        if (hot < 0) return QWidget::mousePressEvent(e);
+        if (hot == 2 || e->button() == Qt::RightButton) {
+            auto *m = new QMenu(this);
+            for (int i = int(owner->back.size()) - 1; i >= 0; --i) {
+                auto *a = m->addAction(files::label(owner->back[i]), owner, [this, i] { owner->at = i; owner->go(owner->back[i], false); });
+                if (i == owner->at) a->setCheckable(true), a->setChecked(true);
+            }
+            showMenu(m, this, {4, height() - 2});
+        }
+        update();
+    }
+    void mouseReleaseEvent(QMouseEvent *e) override {
+        if (down == hot && hot >= 0 && hot < 2 && e->button() == Qt::LeftButton) step(hot ? 1 : -1);
+        down = -1;
+        update();
+    }
+
+public:
+    void step(int d) {
+        const int to = owner->at + d;
+        if (to < 0 || to >= owner->back.size()) return;
+        owner->at = to;
+        owner->go(owner->back[to], false);
+    }
+
+private:
+    Explorer *owner;
+    int hot = -1, down = -1;
+};
+
+class Nav : public QTreeWidget {
+public:
+    std::function<void(const QUrl &)> go;
+    std::function<void(const QUrl &, QPoint)> context;
+
+    explicit Nav(QWidget *parent) : QTreeWidget(parent) {
+        setHeaderHidden(true);
+        setFrameShape(QFrame::NoFrame);
+        setIndentation(12);
+        setIconSize({16, 16});
+        setMouseTracking(true);
+        setRootIsDecorated(true);
+        setFont(look::font());
+        setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+        setAcceptDrops(true);
+        setAnimated(false);
+        setExpandsOnDoubleClick(false);
+        connect(this, &QTreeWidget::itemExpanded, this, &Nav::grow);
+        connect(this, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem *i) { visit(i); });
+        fill();
+    }
+    void fill() {
+        clear();
+        auto root = [&](const QString &t, const QString &icon, const QUrl &u, bool open = true) {
+            auto *i = new QTreeWidgetItem(this, {t});
+            i->setIcon(0, look::icon(icon));
+            i->setData(0, Qt::UserRole, u);
+            i->setData(0, Qt::UserRole + 1, true);
+            i->setExpanded(open);
+            return i;
+        };
+        auto leaf = [&](QTreeWidgetItem *p, const QString &t, const QIcon &icon, const QUrl &u, bool lazy) {
+            auto *i = new QTreeWidgetItem(p, {t});
+            i->setIcon(0, icon);
+            i->setData(0, Qt::UserRole, u);
+            if (lazy) i->setChildIndicatorPolicy(QTreeWidgetItem::ShowIndicator);
+            return i;
+        };
+        const auto home = [](QStandardPaths::StandardLocation l) { return QUrl::fromLocalFile(QStandardPaths::writableLocation(l)); };
+        auto *fav = root(tr("Favorites"), QStringLiteral("favorites"), {});
+        for (auto l : {QStandardPaths::DesktopLocation, QStandardPaths::DownloadLocation}) leaf(fav, files::label(home(l)), files::iconFor(home(l)), home(l), false);
+        for (const auto &s : settings("Explorer").readEntry("Favorites", QStringList())) leaf(fav, files::label(QUrl(s)), files::iconFor(QUrl(s)), QUrl(s), false);
+        auto *lib = root(tr("Libraries"), QStringLiteral("library"), QUrl(QStringLiteral("libraries:/")));
+        for (auto l : {QStandardPaths::DocumentsLocation, QStandardPaths::MusicLocation, QStandardPaths::PicturesLocation, QStandardPaths::MoviesLocation}) leaf(lib, files::label(home(l)), files::iconFor(home(l)), home(l), true);
+        computer = root(tr("Computer"), QStringLiteral("computer"), QUrl(QStringLiteral("computer:/")));
+        refreshDrives();
+        auto *net = root(tr("Network"), QStringLiteral("network-workgroup"), QUrl(QStringLiteral("network:/")), false);
+        net->setChildIndicatorPolicy(QTreeWidgetItem::DontShowIndicatorWhenChildless);
+        for (int i = 0; i < topLevelItemCount(); ++i) topLevelItem(i)->setExpanded(topLevelItem(i) != net);
+    }
+    void refreshDrives() {
+        qDeleteAll(computer->takeChildren());
+        for (const auto &d : files::drives()) {
+            auto *i = new QTreeWidgetItem(computer, {d.title()});
+            i->setIcon(0, look::icon(d.icon()));
+            i->setData(0, Qt::UserRole, d.mounted ? QUrl::fromLocalFile(d.path) : QUrl());
+            i->setData(0, Qt::UserRole + 2, d.udi);
+            if (d.mounted) i->setChildIndicatorPolicy(QTreeWidgetItem::ShowIndicator);
+        }
+    }
+    void mark(const QUrl &u) {
+        setCurrentItem(nullptr);
+        for (QTreeWidgetItemIterator it(this); *it; ++it)
+            if ((*it)->data(0, Qt::UserRole).toUrl().matches(u, QUrl::StripTrailingSlash)) return setCurrentItem(*it);
+    }
+
+protected:
+    void grow(QTreeWidgetItem *i) {
+        const QUrl u = i->data(0, Qt::UserRole).toUrl();
+        if (i->childCount() || !u.isLocalFile()) return;
+        const bool all = settings("Explorer").readEntry("Hidden", false);
+        for (const auto &d : QDir(u.toLocalFile()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | (all ? QDir::Hidden : QDir::Filters()), QDir::Name | QDir::LocaleAware | QDir::IgnoreCase)) {
+            const QUrl c = QUrl::fromLocalFile(d.filePath());
+            auto *n = new QTreeWidgetItem(i, {files::label(c)});
+            n->setIcon(0, files::iconFor(c));
+            n->setData(0, Qt::UserRole, c);
+            bool deep = false;
+            for (QDirIterator it(d.filePath(), QDir::Dirs | QDir::NoDotAndDotDot); it.hasNext() && !deep;) it.next(), deep = true;
+            if (deep) n->setChildIndicatorPolicy(QTreeWidgetItem::ShowIndicator);
+        }
+        if (!i->childCount()) i->setChildIndicatorPolicy(QTreeWidgetItem::DontShowIndicator);
+    }
+    void visit(QTreeWidgetItem *i) {
+        const QUrl u = i->data(0, Qt::UserRole).toUrl();
+        const QString udi = i->data(0, Qt::UserRole + 2).toString();
+        if (!udi.isEmpty() && u.isEmpty())
+            for (const auto &d : files::drives()) if (d.udi == udi) return files::openDrive(d, go);
+        if (!u.isEmpty()) go(u);
+        else i->setExpanded(!i->isExpanded());
+    }
+    void drawRow(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &x) const override {
+        const bool selected = selectionModel()->isSelected(x), over = o.rect.contains(viewport()->mapFromGlobal(QCursor::pos())) && underMouse(), root = x.data(Qt::UserRole + 1).toBool();
+        QRect r = o.rect;
+        if (root) r.setTop(r.bottom() - 21);
+        look::item(p, r.adjusted(2, 0, -2, 0), selected, over, hasFocus() || true);
+        int depth = 0;
+        for (auto i = x.parent(); i.isValid(); i = i.parent()) ++depth;
+        const int left = 6 + depth * indentation();
+        const auto *it = itemFromIndex(x);
+        const qreal f = look::Fade::value(this, 0, underMouse(), viewport(), 300);
+        if (f > 0 && (it->childCount() || it->childIndicatorPolicy() == QTreeWidgetItem::ShowIndicator)) {
+            p->save();
+            p->setOpacity(f);
+            p->setRenderHint(QPainter::Antialiasing);
+            const QPointF c(left + 5, r.center().y() + .5);
+            const bool hotArrow = over && std::abs(viewport()->mapFromGlobal(QCursor::pos()).x() - c.x()) < 8;
+            p->setPen(QPen(QColor(hotArrow ? 0x27c7f7 : isExpanded(x) ? 0x262626 : 0x989898), 1));
+            p->setBrush(isExpanded(x) ? QBrush(QColor(hotArrow ? 0x82dffb : 0x595959)) : QBrush(Qt::white));
+            if (isExpanded(x)) p->drawPolygon(QPolygonF{{c.x() + 2.5, c.y() - 3.5}, {c.x() + 2.5, c.y() + 2.5}, {c.x() - 3.5, c.y() + 2.5}});
+            else p->drawPolygon(QPolygonF{{c.x() - 2, c.y() - 4}, {c.x() + 2.4, c.y()}, {c.x() - 2, c.y() + 4}});
+            p->restore();
+        }
+        p->drawPixmap(left + 14, r.center().y() - 7, look::pixmap(x.data(Qt::DecorationRole).value<QIcon>(), 16, this));
+        p->setPen(root ? QColor(Ink) : QColor(Qt::black));
+        p->setFont(font());
+        p->drawText(QRect(left + 35, r.top(), r.right() - left - 37, r.height()), Qt::AlignVCenter, p->fontMetrics().elidedText(x.data().toString(), Qt::ElideRight, r.right() - left - 38));
+    }
+    void drawBranches(QPainter *, const QRect &, const QModelIndex &) const override {}
+    QSize sizeHintFor(const QModelIndex &x) const { return {100, x.data(Qt::UserRole + 1).toBool() ? 32 : 22}; }
+    class Height : public QStyledItemDelegate {
+    public:
+        using QStyledItemDelegate::QStyledItemDelegate;
+        QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &x) const override { return {80, x.data(Qt::UserRole + 1).toBool() ? 32 : 22}; }
+    };
+    void showEvent(QShowEvent *e) override {
+        if (!dynamic_cast<Height *>(itemDelegate())) setItemDelegate(new Height(this));
+        QTreeWidget::showEvent(e);
+    }
+    void mousePressEvent(QMouseEvent *e) override {
+        auto *i = itemAt(e->position().toPoint());
+        if (!i) return;
+        int depth = 0;
+        for (auto *p = i->parent(); p; p = p->parent()) ++depth;
+        if (e->button() == Qt::RightButton) {
+            if (const QUrl u = i->data(0, Qt::UserRole).toUrl(); !u.isEmpty()) context(u, e->globalPosition().toPoint());
+            return;
+        }
+        if (std::abs(e->position().x() - (11 + depth * indentation())) < 9) return i->setExpanded(!i->isExpanded());
+        QTreeWidget::mousePressEvent(e);
+    }
+    void mouseDoubleClickEvent(QMouseEvent *e) override {
+        if (auto *i = itemAt(e->position().toPoint())) i->setExpanded(!i->isExpanded());
+    }
+    void mouseMoveEvent(QMouseEvent *) override { viewport()->update(); }
+    void enterEvent(QEnterEvent *) override { viewport()->update(); }
+    void leaveEvent(QEvent *) override { viewport()->update(); }
+    void dragEnterEvent(QDragEnterEvent *e) override { if (e->mimeData()->hasUrls()) e->accept(); }
+    void dragMoveEvent(QDragMoveEvent *e) override {
+        auto *i = itemAt(e->position().toPoint());
+        const QUrl u = i ? i->data(0, Qt::UserRole).toUrl() : QUrl();
+        if (!u.isLocalFile()) return e->ignore();
+        setCurrentItem(i);
+        e->setDropAction(files::guess(e->mimeData()->urls(), u, e->modifiers()));
+        e->accept();
+    }
+    void dropEvent(QDropEvent *e) override {
+        auto *i = itemAt(e->position().toPoint());
+        if (const QUrl u = i ? i->data(0, Qt::UserRole).toUrl() : QUrl(); u.isLocalFile()) files::transfer(e->mimeData()->urls(), u, files::guess(e->mimeData()->urls(), u, e->modifiers()), window());
+    }
+
+private:
+    QTreeWidgetItem *computer = nullptr;
+};
+
+class Cell : public QStyledItemDelegate {
+public:
+    Explorer::Mode mode = Explorer::Details;
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    static int iconSize(Explorer::Mode m) {
+        static constexpr int s[] = {256, 96, 48, 16, 16, 16, 48, 32};
+        return s[m];
+    }
+    QSize cell(int width) const {
+        switch (mode) {
+        case Explorer::Huge: return {272, 306};
+        case Explorer::Large: return {114, 146};
+        case Explorer::Medium: return {76, 98};
+        case Explorer::Small: return {220, 22};
+        case Explorer::List: return {230, 22};
+        case Explorer::Tile: return {256, 60};
+        default: return {std::max(200, width), 52};
+        }
+    }
+    QSize sizeHint(const QStyleOptionViewItem &o, const QModelIndex &) const override {
+        if (mode == Explorer::Details) return {100, 22};
+        const auto *v = qobject_cast<const QListView *>(o.widget);
+        return cell(v ? v->viewport()->width() - 4 : 400);
+    }
+
+    void paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &x) const override {
+        const auto *v = qobject_cast<const QAbstractItemView *>(o.widget);
+        const auto f = x.data(KDirModel::FileItemRole).value<KFileItem>();
+        const bool selected = o.state & QStyle::State_Selected, hot = o.state & QStyle::State_MouseOver, lively = v && v->window()->isActiveWindow();
+        p->save();
+        p->setFont(look::font());
+        p->setPen(x.column() && mode == Explorer::Details ? Quiet : QColor(Qt::black));
+        if (mode == Explorer::Details) {
+            const QRect r = o.rect.adjusted(6, 0, -4, 0);
+            if (x.column() == KDirModel::Name) {
+                draw(p, x, f, QRect(r.left() - 2, r.center().y() - 7, 16, 16), 16, v);
+                p->drawText(r.adjusted(18, 0, 0, 0), Qt::AlignVCenter, p->fontMetrics().elidedText(name(x), Qt::ElideRight, r.width() - 18));
+            } else {
+                const bool size = x.column() == KDirModel::Size;
+                const QString t = size ? f.isDir() ? QString() : files::kilobytes(qint64(f.size())) : x.column() == KDirModel::ModifiedTime ? brief(f.time(KFileItem::ModificationTime)) : x.column() == KDirModel::Type ? files::type(f) : x.data().toString();
+                p->drawText(r, Qt::AlignVCenter | (size ? Qt::AlignRight : Qt::AlignLeft), p->fontMetrics().elidedText(t, Qt::ElideRight, r.width()));
+            }
+            p->restore();
+            return;
+        }
+        const int s = iconSize(mode);
+        const QRect r = o.rect.adjusted(1, 1, -1, -1);
+        look::item(p, r, selected, hot, lively);
+        if (mode <= Explorer::Medium) {
+            draw(p, x, f, QRect(r.center().x() - s / 2 + 1, r.top() + 4, s, s), s, v);
+            const QRect t(r.left() + 3, r.top() + s + 6, r.width() - 6, r.height() - s - 7);
+            QTextLayout l(name(x), look::font());
+            QTextOption opt(Qt::AlignHCenter);
+            opt.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+            l.setTextOption(opt);
+            l.beginLayout();
+            const int most = std::max(1, t.height() / 15);
+            const QString text = l.text();
+            for (int k = 0; k < most; ++k) {
+                auto line = l.createLine();
+                if (!line.isValid()) break;
+                line.setLineWidth(t.width());
+                const bool last = k == most - 1 && line.textStart() + line.textLength() < text.size();
+                p->drawText(QRect(t.left(), t.top() + k * 15, t.width(), 15), Qt::AlignCenter, last ? p->fontMetrics().elidedText(text.mid(line.textStart()), Qt::ElideRight, t.width()) : text.mid(line.textStart(), line.textLength()).trimmed());
+            }
+            l.endLayout();
+        } else if (mode == Explorer::Small || mode == Explorer::List) {
+            draw(p, x, f, QRect(r.left() + 3, r.center().y() - 7, 16, 16), 16, v);
+            p->drawText(r.adjusted(23, 0, -3, 0), Qt::AlignVCenter, p->fontMetrics().elidedText(name(x), Qt::ElideRight, r.width() - 26));
+        } else {
+            draw(p, x, f, QRect(r.left() + 5, r.center().y() - s / 2 + 1, s, s), s, v);
+            const QRect t(r.left() + s + 13, r.top(), r.width() - s - 18, r.height());
+            const bool wide = mode == Explorer::Content;
+            const int half = wide ? t.width() * 6 / 10 : t.width();
+            const bool three = !wide && !f.isDir();
+            int y = r.center().y() - (three ? 22 : 14);
+            auto line = [&](const QString &str, const QColor &c, int left = 0, int width = 0) {
+                p->setPen(c);
+                p->drawText(QRect(t.left() + left, y, width ? width : half, 15), Qt::AlignVCenter, p->fontMetrics().elidedText(str, Qt::ElideRight, width ? width : half));
+            };
+            line(name(x), Qt::black);
+            if (wide) line(tr("Date modified: %1").arg(brief(f.time(KFileItem::ModificationTime))), Quiet, half + 10, t.width() - half - 10);
+            y += 15;
+            line(x.data(Qt::UserRole + 40).toString().isEmpty() ? files::type(f) : x.data(Qt::UserRole + 40).toString(), Quiet);
+            if (wide && !f.isDir()) line(tr("Size: %1").arg(files::bytes(qint64(f.size()))), Quiet, half + 10, t.width() - half - 10);
+            y += 15;
+            if (three) line(files::bytes(qint64(f.size())), Quiet);
+        }
+        p->restore();
+    }
+
+    static QString name(const QModelIndex &x) { return x.siblingAtColumn(0).data().toString(); }
+
+    QWidget *createEditor(QWidget *parent, const QStyleOptionViewItem &, const QModelIndex &) const override {
+        auto *e = new QLineEdit(parent);
+        e->setFrame(false);
+        e->setFont(look::font());
+        if (mode <= Explorer::Medium) e->setAlignment(Qt::AlignCenter);
+        e->setStyleSheet(QStringLiteral("QLineEdit{background:white;border:1px solid black;padding:0}"));
+        return e;
+    }
+    void setEditorData(QWidget *w, const QModelIndex &x) const override {
+        auto *e = static_cast<QLineEdit *>(w);
+        const auto f = x.data(KDirModel::FileItemRole).value<KFileItem>();
+        e->setText(f.name());
+        const int dot = f.isDir() ? -1 : f.name().size() - QFileInfo(f.name()).completeSuffix().size() - 1;
+        QTimer::singleShot(0, e, [=] { e->setSelection(0, dot > 0 ? dot : f.name().size()); });
+    }
+    void setModelData(QWidget *w, QAbstractItemModel *, const QModelIndex &x) const override { files::rename(x.data(KDirModel::FileItemRole).value<KFileItem>().url(), static_cast<QLineEdit *>(w)->text().trimmed(), w->window()); }
+    void updateEditorGeometry(QWidget *w, const QStyleOptionViewItem &o, const QModelIndex &) const override {
+        const int s = iconSize(mode);
+        if (mode <= Explorer::Medium) w->setGeometry(o.rect.left() + 1, o.rect.top() + s + 6, o.rect.width() - 2, 19);
+        else if (mode <= Explorer::Details) w->setGeometry(o.rect.left() + 21, o.rect.top() + 1, o.rect.width() - 24, 20);
+        else w->setGeometry(o.rect.left() + s + 12, o.rect.center().y() - 16, o.rect.width() - s - 16, 19);
+    }
+
+private:
+    static void draw(QPainter *p, const QModelIndex &x, const KFileItem &f, const QRect &at, int s, const QWidget *w) {
+        QIcon icon = x.siblingAtColumn(0).data(Qt::DecorationRole).value<QIcon>();
+        if (icon.isNull() || (s <= 16 && f.isDir())) icon = f.isDir() ? files::iconFor(f.url()) : look::icon(f.iconName(), QStringLiteral("text-x-generic"));
+        const QPixmap m = look::pixmap(icon, s, w);
+        const QSizeF z = m.deviceIndependentSize();
+        if (f.isHidden()) p->setOpacity(.5);
+        const QRectF to(at.center().x() - z.width() / 2 + .5, at.bottom() + 1 - z.height() - (at.height() - z.height()) / (s > 32 ? 2 : 2), z.width(), z.height());
+        p->drawPixmap(to.topLeft(), m);
+        if (icon.name().isEmpty() && s >= 48 && !f.isDir()) p->setPen(QColor(0, 0, 0, 60)), p->drawRect(to.adjusted(-.5, -.5, -.5, -.5)), p->setPen(Qt::black);
+        if (f.isDesktopFile() || f.isLink()) p->drawPixmap(at.left(), at.bottom() - std::min(s / 2, 16) + 1, look::pixmap(look::icon(QStringLiteral("emblem-symbolic-link")), std::min(s / 2, 16), w));
+        p->setOpacity(1);
+    }
+};
+
+class Rows : public QTreeView {
+public:
+    using QTreeView::QTreeView;
+
+protected:
+    void drawRow(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &x) const override {
+        const int c = header()->sortIndicatorSection();
+        p->fillRect(header()->sectionViewportPosition(c), o.rect.top(), header()->sectionSize(c), o.rect.height(), QColor(0xf7f8fa));
+        const bool over = underMouse() && o.rect.contains(viewport()->mapFromGlobal(QCursor::pos()));
+        look::item(p, QRect(1, o.rect.top(), std::min(viewport()->width(), header()->length()) - 2, o.rect.height()), selectionModel()->isSelected(x.siblingAtColumn(0)), over, isActiveWindow());
+        QTreeView::drawRow(p, o, x);
+    }
+    void mouseMoveEvent(QMouseEvent *e) override {
+        QTreeView::mouseMoveEvent(e);
+        viewport()->update();
+    }
+    void leaveEvent(QEvent *e) override { QTreeView::leaveEvent(e), viewport()->update(); }
+};
+
+QVariant Sorted::headerData(int s, Qt::Orientation o, int role) const {
+    return role == Qt::DisplayRole && s == KDirModel::ModifiedTime ? QVariant(Explorer::tr("Date modified")) : KDirSortFilterProxyModel::headerData(s, o, role);
+}
+
+class Foot : public QWidget {
+public:
+    using QWidget::QWidget;
+    QPixmap picture;
+    QString title, kind;
+    QList<QPair<QString, QString>> facts;
+
+protected:
+    void paintEvent(QPaintEvent *) override {
+        QPainter p(this);
+        p.fillRect(rect(), look::vertical(rect(), {{0, 0xfff1f5fb}, {1, 0xffe3ecf7}}));
+        p.fillRect(0, 0, width(), 1, QColor(0xccd9ea));
+        p.fillRect(0, 1, width(), 1, Qt::white);
+        const QSizeF s = picture.deviceIndependentSize();
+        p.drawPixmap(QPointF(12 + (48 - s.width()) / 2, (height() - s.height()) / 2), picture);
+        p.setFont(look::font());
+        const int rows = std::max(1, (height() - 14) / 18);
+        int x = 74, y = 10, i = 0;
+        const int first = std::clamp(std::max(p.fontMetrics().horizontalAdvance(title), p.fontMetrics().horizontalAdvance(kind)) + 2, 120, 260);
+        p.setPen(Qt::black);
+        p.drawText(QRect(x, y, first, 18), Qt::AlignVCenter, p.fontMetrics().elidedText(title, Qt::ElideRight, first));
+        p.setPen(QColor(0x5a6779));
+        p.drawText(QRect(x, y + 18, first, 18), Qt::AlignVCenter, p.fontMetrics().elidedText(kind, Qt::ElideRight, first));
+        x += first + 20;
+        while (i < facts.size() && x < width()) {
+            int a = 0, b = 0;
+            for (int k = 0; k < rows && i + k < facts.size(); ++k) a = std::max(a, p.fontMetrics().horizontalAdvance(facts[i + k].first)), b = std::max(b, p.fontMetrics().horizontalAdvance(facts[i + k].second));
+            for (int k = 0; k < rows && i < facts.size(); ++k, ++i) {
+                p.setPen(QColor(0x5a6779));
+                p.drawText(QRect(x, y + k * 18, a, 18), Qt::AlignVCenter | Qt::AlignRight, facts[i].first);
+                p.setPen(Qt::black);
+                p.drawText(QRect(x + a + 5, y + k * 18, b + 4, 18), Qt::AlignVCenter, facts[i].second);
+            }
+            x += a + b + 30;
+        }
+    }
+};
+
+Explorer::Explorer(const QUrl &start) {
+    setAttribute(Qt::WA_DeleteOnClose);
+    setAttribute(Qt::WA_TranslucentBackground);
+    resize(settings("Explorer").readEntry("Size", QSize(880, 560)));
+    auto *v = new QVBoxLayout(this);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(0);
+    strip = new Strip(this);
+    bar = new CommandBar(this);
+    split = new QSplitter(this);
+    split->setHandleWidth(5);
+    split->setChildrenCollapsible(false);
+    nav = new Nav(split);
+    nav->go = [this](const QUrl &u) { go(u); };
+    nav->context = [this](const QUrl &u, QPoint at) {
+        auto *m = new QMenu(this);
+        files::itemMenu(m, {KFileItem(u)}, this, [=, this] { go(u); }, [] {});
+        showMenu(m, this, mapFromGlobal(at));
+    };
+    stack = new QStackedWidget(split);
+    side = new QWidget(split);
+    foot = new Foot(this);
+    foot->setFixedHeight(56);
+    split->addWidget(nav), split->addWidget(stack), split->addWidget(side);
+    split->setStretchFactor(1, 1);
+    split->setSizes({194, 700, 260});
+    v->addWidget(strip), v->addWidget(bar), v->addWidget(split, 1), v->addWidget(foot);
+
+    auto *sl = new QVBoxLayout(side);
+    side->setAutoFillBackground(true);
+    side->setBackgroundRole(QPalette::Base);
+    sidePicture = new QLabel;
+    sidePicture->setAlignment(Qt::AlignCenter);
+    sidePicture->setWordWrap(true);
+    sidePicture->setMinimumWidth(160);
+    sideText = new QPlainTextEdit;
+    sideText->setReadOnly(true);
+    sideText->setFrameShape(QFrame::NoFrame);
+    sl->addWidget(sidePicture, 1), sl->addWidget(sideText, 1);
+    side->setVisible(settings("Explorer").readEntry("PreviewPane", false));
+
+    listPage = new QWidget;
+    auto *lp = new QVBoxLayout(listPage);
+    lp->setContentsMargins(0, 0, 0, 0);
+    lp->setSpacing(0);
+    listPage->setAutoFillBackground(true);
+    listPage->setBackgroundRole(QPalette::Base);
+    library = new QWidget;
+    auto *ll = new QVBoxLayout(library);
+    ll->setContentsMargins(16, 8, 16, 8);
+    ll->setSpacing(1);
+    libraryName = new QLabel;
+    libraryName->setFont(look::font(12));
+    libraryName->setStyleSheet(QStringLiteral("color:#003399"));
+    libraryNote = new QLabel;
+    ll->addWidget(libraryName), ll->addWidget(libraryNote);
+    lp->addWidget(library);
+
+    model = new KDirModel(this);
+    lister = model->dirLister();
+    lister->setAutoErrorHandlingEnabled(false);
+    sorted = new Sorted(this);
+    sorted->setSourceModel(model);
+    sorted->setSortFoldersFirst(true);
+    sorted->setDynamicSortFilter(true);
+    results = new QStandardItemModel(this);
+    list = new QListView;
+    tree = new Rows;
+    for (QAbstractItemView *w : std::initializer_list<QAbstractItemView *>{list, tree}) {
+        w->setFrameShape(QFrame::NoFrame);
+        w->setItemDelegate(new Cell(w));
+        w->setSelectionMode(QAbstractItemView::ExtendedSelection);
+        w->setEditTriggers(QAbstractItemView::EditKeyPressed);
+        w->setContextMenuPolicy(Qt::CustomContextMenu);
+        w->setDragEnabled(true);
+        w->setAcceptDrops(true);
+        w->setDragDropMode(QAbstractItemView::DragDrop);
+        w->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+        w->setMouseTracking(true);
+        w->viewport()->setAttribute(Qt::WA_Hover);
+        w->installEventFilter(this);
+        w->viewport()->installEventFilter(this);
+        w->verticalScrollBar()->setSingleStep(24);
+        connect(w, &QWidget::customContextMenuRequested, this, [=, this](QPoint p) { contextMenu(w->viewport()->mapToGlobal(p)); });
+        connect(w, &QAbstractItemView::doubleClicked, this, [this](const QModelIndex &x) { openItems({item(x)}); });
+        lp->addWidget(w, 1);
+    }
+    list->setUniformItemSizes(true);
+    list->setResizeMode(QListView::Adjust);
+    list->setMovement(QListView::Static);
+    tree->setRootIsDecorated(false);
+    tree->setItemsExpandable(false);
+    tree->setUniformRowHeights(true);
+    tree->setSortingEnabled(true);
+    tree->setAllColumnsShowFocus(true);
+    tree->header()->setStretchLastSection(false);
+    tree->header()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+
+    empty = new QLabel(tr("This folder is empty."), listPage);
+    empty->setAlignment(Qt::AlignHCenter);
+    empty->setStyleSheet(QStringLiteral("color:#6d6d6d"));
+    empty->setAttribute(Qt::WA_TransparentForMouseEvents);
+    empty->hide();
+    stack->addWidget(listPage);
+    tiles = new Tiles;
+    stack->addWidget(tiles);
+    connect(tiles, &Tiles::selectionChanged, this, [this] { commands(); footer.start(); });
+
+    list->setModel(sorted), tree->setModel(sorted);
+    tree->header()->moveSection(tree->header()->visualIndex(KDirModel::ModifiedTime), 1);
+    tree->header()->moveSection(tree->header()->visualIndex(KDirModel::Type), 2);
+    for (int c : {KDirModel::Permissions, KDirModel::Owner, KDirModel::Group}) tree->hideColumn(c);
+    tree->setColumnWidth(KDirModel::Name, 260), tree->setColumnWidth(KDirModel::ModifiedTime, 140), tree->setColumnWidth(KDirModel::Type, 130), tree->setColumnWidth(KDirModel::Size, 90);
+    tree->sortByColumn(KDirModel::Name, Qt::AscendingOrder);
+    thumbs = new KFilePreviewGenerator(list);
+
+    footer.setSingleShot(true), footer.setInterval(30);
+    connect(&footer, &QTimer::timeout, this, [this] { details(); preview(); });
+    auto arrived = [this] {
+        empty->setVisible(!searching && sorted->rowCount() == 0);
+        footer.start();
+        if (!pending.isEmpty()) made(pending);
+    };
+    static const auto creep = [](Strip *s) { return s->address; };
+    auto *spin = new QTimer(this);
+    spin->setInterval(60);
+    connect(spin, &QTimer::timeout, this, [this] { creep(strip)->progress += (1 - creep(strip)->progress) * .04; creep(strip)->update(); });
+    connect(lister, &KCoreDirLister::started, this, [=, this] { strip->address->progress = 0, QTimer::singleShot(350, spin, [=, this] { if (!lister->isFinished()) spin->start(); }); });
+    connect(lister, &KCoreDirLister::completed, this, [=, this] { spin->stop(), strip->address->progress = -1, strip->address->update(), arrived(); });
+    connect(lister, &KCoreDirLister::canceled, this, [=, this] { spin->stop(), strip->address->progress = -1, strip->address->update(); });
+    connect(lister, &KCoreDirLister::itemsAdded, this, arrived);
+    connect(lister, &KCoreDirLister::itemsDeleted, this, arrived);
+    connect(lister, &KCoreDirLister::redirection, this, [this](const QUrl &, const QUrl &to) { url = to; strip->address->set(to); });
+    connect(lister, &KCoreDirLister::jobError, this, [this](KIO::Job *j) {
+        empty->setText(j->error() == KIO::ERR_ACCESS_DENIED || j->error() == KIO::ERR_CANNOT_ENTER_DIRECTORY ? tr("You don't currently have permission to access this folder.") : j->errorString());
+        empty->show();
+    });
+
+    typing.setSingleShot(true), typing.setInterval(160);
+    connect(strip->search, &QLineEdit::textChanged, &typing, qOverload<>(&QTimer::start));
+    connect(&typing, &QTimer::timeout, this, [this] { search(strip->search->text().trimmed()); });
+
+    auto key = [this](const char *s, auto fn) { connect(new QShortcut(QKeySequence(QLatin1String(s)), this), &QShortcut::activated, this, fn); };
+    const auto pick = [this] { return selected().urlList(); };
+    key("Alt+Left", [this] { strip->step(-1); });
+    key("Backspace", [this] { strip->step(-1); });
+    key("Alt+Right", [this] { strip->step(1); });
+    key("Alt+Up", [this] { if (const auto c = files::crumbs(url); c.size() > 1) go(c[c.size() - 2]); });
+    key("F5", [this] { reload(); });
+    key("Alt+D", [this] { strip->address->type(); });
+    key("F4", [this] { strip->address->type(); });
+    key("Ctrl+E", [this] { strip->search->setFocus(); });
+    key("Ctrl+F", [this] { strip->search->setFocus(); });
+    key("F3", [this] { strip->search->setFocus(); });
+    key("Ctrl+N", [this] { explore(url); });
+    key("Ctrl+W", [this] { close(); });
+    key("F2", [this] { rename(); });
+    key("F11", [this] { setWindowState(windowState() ^ Qt::WindowFullScreen); });
+    key("Ctrl+A", [this] { if (files()) view()->selectAll(); });
+    key("Ctrl+C", [=, this] { files::clip(pick(), false); });
+    key("Ctrl+X", [=, this] { files::clip(pick(), true); });
+    key("Ctrl+V", [this] { if (url.isLocalFile()) files::paste(url, this); });
+    key("Ctrl+Z", [this] { files::undo(this); });
+    key("Delete", [=, this] { files::trash(pick(), this); });
+    key("Ctrl+D", [=, this] { files::trash(pick(), this); });
+    key("Shift+Delete", [=, this] { files::erase(pick(), this); });
+    key("Alt+Return", [=, this] { files::properties(selected().isEmpty() ? QList<QUrl>{url} : pick(), this); });
+    key("Ctrl+Shift+N", [this] {
+        QMenu m;
+        files::newMenu(&m, url, this, [this](const QUrl &u) { made(u); });
+        if (url.isLocalFile()) m.actions().first()->trigger();
+    });
+    for (int i = 0; i < 8; ++i) key(qPrintable(QStringLiteral("Ctrl+Shift+%1").arg(i + 1)), [=, this] { setMode(Mode(i)); });
+    key("Alt+P", [this] { settings("Explorer").writeEntry("PreviewPane", !side->isVisible()), side->setVisible(!side->isVisible()), commands(), preview(); });
+    if (start.isValid()) go(start);
+}
+
+void Explorer::choose(const Choice &c) {
+    choice = std::make_unique<Choice>(c);
+    foot->deleteLater();
+    foot = new QWidget;
+    foot->setAutoFillBackground(true);
+    layout()->addWidget(foot);
+    auto *g = new QGridLayout(foot);
+    g->setContentsMargins(12, 12, 12, 12);
+    g->setHorizontalSpacing(8);
+    name = new QLineEdit(c.name);
+    kinds = new QComboBox;
+    kinds->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    kinds->setMinimumContentsLength(24);
+    for (const auto &f : c.filters) kinds->addItem(f.globs.isEmpty() ? f.name : QStringLiteral("%1 (%2)").arg(f.name.section(u'(', 0, 0).trimmed(), f.globs.mid(0, 4).join(QStringLiteral("; "))));
+    kinds->setCurrentIndex(c.filter);
+    kinds->setVisible(!c.filters.isEmpty());
+    connect(kinds, &QComboBox::activated, this, &Explorer::narrow);
+    auto *ok = new QPushButton(c.kind == Choice::Save ? tr("Save") : c.kind == Choice::Folder ? tr("Select Folder") : tr("Open")), *no = new QPushButton(tr("Cancel"));
+    ok->setDefault(true);
+    connect(ok, &QPushButton::clicked, this, &Explorer::accept);
+    connect(name, &QLineEdit::returnPressed, this, &Explorer::accept);
+    connect(no, &QPushButton::clicked, this, &QWidget::close);
+    auto *l = new QLabel(c.kind == Choice::Folder ? tr("Folder:") : tr("File name:"));
+    l->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    l->setMinimumWidth(100);
+    g->addWidget(l, 0, 0), g->addWidget(name, 0, 1);
+    auto *row = new QHBoxLayout;
+    row->addWidget(ok), row->addWidget(no);
+    if (c.kind == Choice::Save) {
+        auto *t = new QLabel(tr("Save as type:"));
+        t->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        t->setVisible(!c.filters.isEmpty());
+        g->addWidget(t, 1, 0), g->addWidget(kinds, 1, 1);
+        g->addLayout(row, 2, 1, Qt::AlignRight);
+    } else g->addWidget(kinds, 0, 2), g->addLayout(row, 1, 1, 1, 2, Qt::AlignRight);
+    g->setColumnStretch(1, 1);
+    tree->setSelectionMode(c.multiple ? QAbstractItemView::ExtendedSelection : QAbstractItemView::SingleSelection);
+    list->setSelectionMode(tree->selectionMode());
+    if (c.kind == Choice::Folder) lister->setDirOnlyMode(true);
+    narrow(c.filter);
+    resize(settings("Explorer").readEntry("DialogSize", QSize(800, 520)));
+    connect(new QShortcut(Qt::Key_Escape, this), &QShortcut::activated, this, &QWidget::close);
+    QTimer::singleShot(50, name, [this] {
+        name->setFocus();
+        name->setSelection(0, int(QFileInfo(name->text()).completeBaseName().size()));
+    });
+}
+
+void Explorer::narrow(int i) {
+    if (i < 0 || i >= choice->filters.size()) return;
+    choice->filter = i;
+    const auto &f = choice->filters[i];
+    lister->setNameFilter(f.globs.join(u' '));
+    lister->setMimeFilter(f.globs.isEmpty() ? f.mimes : QStringList());
+    if (choice->kind == Choice::Save && name && !f.globs.isEmpty() && f.globs.first().startsWith(QLatin1String("*.")) && !name->text().isEmpty()) {
+        const QString ext = QFileInfo(name->text()).suffix();
+        const bool known = std::ranges::any_of(choice->filters, [&](const auto &x) { return x.globs.contains(QStringLiteral("*.") + ext); });
+        if (known) name->setText(name->text().chopped(ext.size()) + f.globs.first().mid(2));
+    }
+    if (url.isValid()) lister->emitChanges();
+}
+
+void Explorer::accept() {
+    QList<QUrl> urls;
+    const QString text = name->text().trimmed();
+    const auto l = selected();
+    if (choice->kind == Choice::Folder) urls << (l.size() == 1 && l.first().isDir() ? l.first().url() : url);
+    else if (l.size() > 1) urls = l.urlList();
+    else {
+        if (text.isEmpty()) return;
+        const QUrl u = files::parse(text, url);
+        if (QFileInfo(u.toLocalFile()).isDir()) return name->clear(), go(u);
+        urls << u;
+        QString p = u.toLocalFile();
+        if (choice->kind == Choice::Save) {
+            const auto globs = choice->filters.isEmpty() ? QStringList() : choice->filters[choice->filter].globs;
+            if (QFileInfo(p).suffix().isEmpty() && !globs.isEmpty() && globs.first().startsWith(QLatin1String("*.")) && !globs.first().mid(2).contains(u'*')) p += globs.first().mid(1), urls = {QUrl::fromLocalFile(p)};
+            if (QFile::exists(p) && !confirm(this, tr("Confirm Save As"), tr("%1 already exists.\nDo you want to replace it?").arg(QFileInfo(p).fileName()))) return;
+        } else if (!QFile::exists(p)) return void(QMessageBox::warning(this, choice->title.isEmpty() ? tr("Open") : choice->title, tr("%1\nFile not found.\nCheck the file name and try again.").arg(text)));
+    }
+    const auto c = std::move(choice);
+    c->done(urls, c->filter);
+    close();
+}
+
+void Explorer::closeEvent(QCloseEvent *e) {
+    if (choice) std::exchange(choice, nullptr)->done({}, 0);
+    QWidget::closeEvent(e);
+}
+
+bool Explorer::files() const { return stack->currentWidget() == listPage; }
+QAbstractItemView *Explorer::view() const { return mode == Details ? static_cast<QAbstractItemView *>(tree) : list; }
+KFileItem Explorer::item(const QModelIndex &i) const { return i.siblingAtColumn(0).data(KDirModel::FileItemRole).value<KFileItem>(); }
+
+KFileItemList Explorer::selected() const {
+    KFileItemList l;
+    if (files() && view()->selectionModel())
+        for (const auto &i : view()->selectionModel()->selectedIndexes()) if (i.column() == 0) l << item(i);
+    return l;
+}
+
+void Explorer::go(const QUrl &to, bool remember) {
+    QUrl u = to.adjusted(QUrl::StripTrailingSlash | QUrl::NormalizePathSegments);
+    if (u.scheme() == u"control" && u.path().size() > 1 && controlDialog(u.path().mid(1))) return;
+    if (u.isLocalFile() && !QFileInfo(u.toLocalFile()).isDir()) return open(u);
+    if (remember && u != url) {
+        back.resize(at + 1);
+        back << u;
+        ++at;
+    }
+    place(u);
+}
+
+void Explorer::reload() {
+    if (files() && !searching) lister->openUrl(url, KDirLister::Reload);
+    else place(url);
+    nav->refreshDrives();
+}
+
+void Explorer::place(const QUrl &u) {
+    url = u;
+    if (hunt) *hunt = true;
+    searching = false;
+    typing.stop();
+    {
+        QSignalBlocker b(strip->search);
+        strip->search->clear();
+    }
+    strip->search->setPlaceholderText(tr("Search %1").arg(files::label(u)));
+    strip->address->set(u);
+    strip->update();
+    if (choice) setWindowTitle((choice->title.isEmpty() ? tr("Open") : choice->title) + QChar(0x200c));
+    else setWindowTitle((u.scheme() == u"control" && u.path().size() > 1 ? [&] {
+        for (const auto &c : controlPages()) if (u.path().mid(1) == QLatin1String(c.id)) return tr(c.name);
+        return tr("Control Panel");
+    }() : files::label(u)) + QChar(0x200b));
+    setWindowIcon(files::iconFor(u));
+    const bool panel = u.scheme() == u"control";
+    nav->setVisible(!panel), bar->setVisible(!panel), foot->setVisible(choice || (!panel && settings("Explorer").readEntry("DetailsPane", true)));
+    side->setVisible(!panel && settings("Explorer").readEntry("PreviewPane", false));
+    if (control) control->deleteLater(), control = nullptr;
+    if (panel) {
+        control = controlPage(u.path().mid(1), this);
+        stack->addWidget(control);
+        stack->setCurrentWidget(control);
+        control->setFocus();
+        return;
+    }
+    nav->mark(u);
+    if (u.scheme() == u"computer" || u.scheme() == u"libraries" || u.scheme() == u"games") {
+        showTiles();
+        stack->setCurrentWidget(tiles);
+        commands(), details();
+        return;
+    }
+    stack->setCurrentWidget(listPage);
+    empty->setText(tr("This folder is empty."));
+    empty->hide();
+    const QString p = u.toLocalFile();
+    QString lib;
+    for (auto l : {QStandardPaths::DocumentsLocation, QStandardPaths::MusicLocation, QStandardPaths::PicturesLocation, QStandardPaths::MoviesLocation})
+        if (p == QStandardPaths::writableLocation(l)) lib = files::label(u);
+    library->setVisible(!lib.isEmpty());
+    libraryName->setText(tr("%1 library").arg(lib));
+    libraryNote->setText(tr("Includes: <span style='color:#0066cc'>1 location</span>"));
+    lister->setShowHiddenFiles(settings("Explorer").readEntry("Hidden", false));
+    model->openUrl(u);
+    const bool pictures = p.startsWith(QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)) || p.startsWith(QStandardPaths::writableLocation(QStandardPaths::MoviesLocation));
+    setMode(Mode(settings("Explorer").readEntry("View:" + u.toString(), int(pictures ? Large : Details))), false);
+    commands();
+    view()->setFocus();
+}
+
+void Explorer::showTiles() {
+    using T = Tiles::Tile;
+    QList<Tiles::Group> g;
+    if (url.scheme() == u"computer") {
+        QList<T> fixed, movable;
+        for (const auto &d : files::drives()) {
+            T t{.title = d.title(), .icon = look::icon(d.icon()), .data = d.udi, .open = [=, this] { files::openDrive(d, [this](const QUrl &u) { go(u); }); }};
+            if (d.size > 0) t.used = qreal(d.size - d.free) / d.size, t.note = tr("%1 free of %2").arg(files::bytes(d.free), files::bytes(d.size));
+            t.menu = [=, this](QMenu *m) {
+                m->setDefaultAction(m->addAction(tr("Open"), t.open));
+                m->addAction(tr("Open in new window"), [=] { files::openDrive(d, [](const QUrl &u) { explore(u); }); });
+                m->addSeparator();
+                if (d.kind != Drive::Fixed) m->addAction(tr("Eject"), this, [=, this] { files::eject(d); QTimer::singleShot(900, this, &Explorer::reload); });
+                else m->addAction(tr("Disk management"), [] { launch(QStringLiteral("org.gnome.DiskUtility.desktop")); });
+                m->addSeparator();
+                if (d.mounted) m->addAction(tr("Properties"), this, [=, this] { files::properties({QUrl::fromLocalFile(d.path)}, this); });
+            };
+            (d.kind == Drive::Fixed ? fixed : movable) << t;
+        }
+        g = {{tr("Hard Disk Drives"), fixed}, {tr("Devices with Removable Storage"), movable}};
+    } else if (url.scheme() == u"libraries") {
+        QList<T> l;
+        for (auto s : {QStandardPaths::DocumentsLocation, QStandardPaths::MusicLocation, QStandardPaths::PicturesLocation, QStandardPaths::MoviesLocation}) {
+            const QUrl u = QUrl::fromLocalFile(QStandardPaths::writableLocation(s));
+            l << T{.title = files::label(u), .note = tr("Library"), .icon = files::iconFor(u), .open = [=, this] { go(u); }};
+        }
+        g = {{QString(), l}};
+    } else {
+        QList<T> l;
+        for (const auto &s : KService::allServices())
+            if (!s->noDisplay() && s->categories().contains(QStringLiteral("Game"))) l << T{.title = s->name(), .icon = look::icon(s->icon()), .open = [s] { launch(s); }};
+        std::ranges::sort(l, {}, &T::title);
+        g = {{tr("Games"), l}};
+    }
+    tiles->set(g);
+}
+
+void Explorer::setMode(Mode m, bool remember) {
+    const auto keep = selected();
+    mode = m;
+    if (remember) {
+        auto g = settings("Explorer");
+        g.writeEntry("View:" + url.toString(), int(m));
+        g.sync();
+    }
+    tree->setVisible(m == Details), list->setVisible(m != Details);
+    static_cast<Cell *>(list->itemDelegate())->mode = m;
+    static_cast<Cell *>(tree->itemDelegate())->mode = Details;
+    if (m != Details) {
+        const int s = Cell::iconSize(m);
+        list->setIconSize({s, s});
+        list->setViewMode(m == List || m == Content ? QListView::ListMode : QListView::IconMode);
+        list->setFlow(m == List || m == Content ? QListView::TopToBottom : QListView::LeftToRight);
+        list->setWrapping(m != Content);
+        list->setMovement(QListView::Static);
+        list->setDragEnabled(true);
+        list->setGridSize({});
+        list->setSpacing(m <= Medium ? 2 : 0);
+        list->setUniformItemSizes(true);
+        list->setSelectionRectVisible(true);
+        thumbs->setPreviewShown(s > 16);
+        thumbs->updateIcons();
+    }
+    QAbstractItemModel *want = searching ? static_cast<QAbstractItemModel *>(results) : sorted;
+    if (view()->model() != want) view()->setModel(want);
+    disconnect(picks, nullptr, this, nullptr);
+    picks = view()->selectionModel();
+    connect(picks, &QItemSelectionModel::selectionChanged, this, [this] { commands(); footer.start(); });
+    if (remember) commands();
+    empty->raise();
+}
+
+void Explorer::openItems(const KFileItemList &l, bool fresh) {
+    if (l.size() == 1) {
+        const KFileItem i = l.first();
+        if (i.isNull()) return;
+        if (i.isDir()) return fresh && !choice ? explore(i.url()) : go(i.url());
+        if (choice) return accept();
+        if (url.scheme() == u"trash") return files::properties({i.url()}, this);
+        if (files::archive(i) && settings("Explorer").readEntry("Extract", true)) return files::extract(i.url(), this);
+        if (i.isDesktopFile() && i.isLocalFile()) {
+            KDesktopFile f(i.localPath());
+            if (f.readType() == u"Link")
+                if (const QUrl u(f.readUrl()); u.isLocalFile() && QFileInfo(u.toLocalFile()).isDir()) return go(u);
+        }
+    }
+    if (choice) return accept();
+    for (const auto &i : l) i.isDir() ? explore(i.url()) : open(i.url());
+}
+
+void Explorer::commands() {
+    bar->clear();
+    bar->addMenu(tr("Organize"), [this](QMenu *m) { organize(m); });
+    const auto l = selected();
+    if (url.scheme() == u"computer") {
+        bar->add(tr("System properties"), [] { ::control(QStringLiteral("system")); });
+        bar->add(tr("Uninstall or change a program"), [] { ::control(QStringLiteral("programs")); });
+        bar->add(tr("Open Control Panel"), [] { ::control(); });
+    } else if (url.scheme() == u"trash") {
+        if (l.isEmpty()) {
+            bar->add(tr("Empty the Recycle Bin"), [this] { files::emptyTrash(this); });
+            bar->add(tr("Restore all items"), [this] {
+                QList<QUrl> all;
+                for (const auto &i : lister->items()) all << i.url();
+                files::restore(all, this);
+            });
+        } else bar->add(l.size() == 1 ? tr("Restore this item") : tr("Restore the selected items"), [this] { files::restore(selected().urlList(), this); });
+    } else if (files()) {
+        if (l.isEmpty() || choice) {
+        } else if (l.size() == 1 && l.first().isDir()) bar->add(tr("Open"), [this] { openItems(selected()); }, look::icon(QStringLiteral("folder-open")));
+        else {
+            bar->add(files::archive(l.first()) ? tr("Extract all files") : tr("Open"), [this] { files::archive(selected().value(0)) ? files::extract(selected().first().url(), this) : openItems(selected()); });
+            if (!l.first().isDir()) bar->add(tr("E-mail"), [this] { command(QStringLiteral("xdg-email --attach \"%1\"").arg(selected().value(0).localPath())); });
+        }
+        if (url.isLocalFile()) bar->add(tr("New folder"), [this] {
+            QMenu m;
+            files::newMenu(&m, url, this, [this](const QUrl &u) { made(u); });
+            m.actions().first()->trigger();
+        });
+    }
+    if (files() || url.scheme() == u"computer" || url.scheme() == u"libraries") {
+        bar->addMenu({}, [this](QMenu *m) { viewMenu(m); }, look::icon(mode <= Large ? QStringLiteral("view-list-icons") : mode == Details ? QStringLiteral("view-list-details") : mode == List ? QStringLiteral("view-list-text") : QStringLiteral("view-list-icons")), true)->setToolTip(tr("Change your view."));
+        auto *b = bar->add({}, [this] {
+            const bool on = !side->isVisible();
+            auto g = settings("Explorer");
+            g.writeEntry("PreviewPane", on);
+            g.sync();
+            side->setVisible(on);
+            commands(), preview();
+        }, look::icon(QStringLiteral("view-right-close")), true);
+        b->setToolTip(side->isVisible() ? tr("Hide the preview pane.") : tr("Show the preview pane."));
+        b->setCheckable(true), b->setChecked(side->isVisible());
+    }
+}
+
+void Explorer::organize(QMenu *m) {
+    const auto urls = selected().urlList();
+    const bool any = !urls.isEmpty();
+    m->addAction(look::icon(QStringLiteral("edit-cut")), tr("Cut"), this, [=] { files::clip(urls, true); })->setEnabled(any);
+    m->addAction(look::icon(QStringLiteral("edit-copy")), tr("Copy"), this, [=] { files::clip(urls, false); })->setEnabled(any);
+    m->addAction(look::icon(QStringLiteral("edit-paste")), tr("Paste"), this, [this] { files::paste(url, this); })->setEnabled(url.isLocalFile() && files::canPaste());
+    m->addAction(look::icon(QStringLiteral("edit-undo")), tr("Undo"), this, [this] { files::undo(this); });
+    m->addSeparator();
+    m->addAction(tr("Select all"), this, [this] { view()->selectAll(); })->setEnabled(files());
+    m->addSeparator();
+    auto *l = m->addMenu(look::icon(QStringLiteral("view-split-left-right")), tr("Layout"));
+    auto pane = [&](const QString &t, const char *k, bool d, QWidget *w) {
+        auto *a = l->addAction(t);
+        a->setCheckable(true), a->setChecked(settings("Explorer").readEntry(k, d));
+        connect(a, &QAction::toggled, this, [=, this](bool on) {
+            auto g = settings("Explorer");
+            g.writeEntry(k, on);
+            g.sync();
+            w->setVisible(on);
+            preview();
+        });
+    };
+    pane(tr("Details pane"), "DetailsPane", true, foot);
+    pane(tr("Preview pane"), "PreviewPane", false, side);
+    pane(tr("Navigation pane"), "NavPane", true, nav);
+    m->addAction(tr("Folder and search options"), [] { ::control(QStringLiteral("folders")); });
+    m->addSeparator();
+    m->addAction(look::icon(QStringLiteral("edit-delete")), tr("Delete"), this, [=, this] { files::trash(urls, this); })->setEnabled(any);
+    m->addAction(tr("Rename"), this, &Explorer::rename)->setEnabled(any);
+    m->addAction(look::icon(QStringLiteral("document-properties")), tr("Properties"), this, [=, this] { files::properties(any ? urls : QList<QUrl>{url}, this); });
+    m->addSeparator();
+    m->addAction(look::icon(QStringLiteral("window-close")), tr("Close"), this, &QWidget::close);
+}
+
+class Slide : public QWidget {
+public:
+    Slide(QWidget *parent, int now, std::function<void(int)> f) : QWidget(parent), at(now), pick(std::move(f)) { setMouseTracking(true), setFixedSize(162, 8 * 25 + 10); }
+
+protected:
+    QRect row(int i) const { return {30, 5 + i * 25, width() - 34, 24}; }
+    void paintEvent(QPaintEvent *) override {
+        static const char *names[] = {"Extra Large Icons", "Large Icons", "Medium Icons", "Small Icons", "List", "Details", "Tiles", "Content"};
+        static const char *icons[] = {"view-list-icons", "view-list-icons", "view-list-icons", "view-list-icons", "view-list-text", "view-list-details", "view-list-tree", "view-list-text"};
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setFont(look::font());
+        for (int i = 0; i < 8; ++i) {
+            if (i == hot) look::menuItem(&p, row(i));
+            p.drawPixmap(row(i).left() + 5, row(i).top() + 4, look::pixmap(look::icon(QLatin1String(icons[i])), 16, this));
+            p.setPen(Qt::black);
+            p.drawText(row(i).adjusted(28, 0, 0, 0), Qt::AlignVCenter, Explorer::tr(names[i]));
+        }
+        look::panel(&p, QRectF(13, 14, 5, height() - 28), 2, QColor(0xe7eaea), 0xffb8bcc0);
+        const QRectF t(7, row(at).center().y() - 5, 17, 11);
+        look::panel(&p, t, 2.5, look::halves(t, 0xfff2f2f2, 0xffebebeb, 0xffdddddd, 0xffcfcfcf), hot >= 0 || dragging ? 0xff3c7fb1 : 0xff707070, 0xfffcfcfc);
+    }
+    void mouseMoveEvent(QMouseEvent *e) override {
+        const int i = std::clamp(int(e->position().y() - 5) / 25, 0, 7);
+        if (dragging && i != at) at = i, pick(i);
+        hot = e->position().x() > 28 ? i : -1;
+        update();
+    }
+    void mousePressEvent(QMouseEvent *e) override { dragging = e->position().x() <= 28, mouseMoveEvent(e); }
+    void mouseReleaseEvent(QMouseEvent *) override {
+        if (!dragging && hot >= 0) pick(hot);
+        dragging = false;
+        for (auto *w = parentWidget(); w; w = w->parentWidget()) if (auto *m = qobject_cast<QMenu *>(w)) return void(m->close());
+    }
+
+private:
+    int at, hot = -1;
+    bool dragging = false;
+    std::function<void(int)> pick;
+};
+
+void Explorer::viewMenu(QMenu *m) {
+    auto *a = new QWidgetAction(m);
+    a->setDefaultWidget(new Slide(m, mode, [this](int i) { setMode(Mode(i)); }));
+    m->addAction(a);
+}
+
+void Explorer::sortMenu(QMenu *m) {
+    auto *keys = new QActionGroup(m), *ways = new QActionGroup(m);
+    auto *h = tree->header();
+    for (auto [t, c] : {std::pair{tr("Name"), int(KDirModel::Name)}, {tr("Date modified"), int(KDirModel::ModifiedTime)}, {tr("Type"), int(KDirModel::Type)}, {tr("Size"), int(KDirModel::Size)}}) {
+        auto *a = m->addAction(t, this, [=, this] { tree->sortByColumn(c, h->sortIndicatorOrder()); });
+        a->setCheckable(true), a->setChecked(h->sortIndicatorSection() == c), keys->addAction(a);
+    }
+    m->addSeparator();
+    for (auto [t, o] : {std::pair{tr("Ascending"), Qt::AscendingOrder}, {tr("Descending"), Qt::DescendingOrder}}) {
+        auto *a = m->addAction(t, this, [=, this] { tree->sortByColumn(h->sortIndicatorSection(), o); });
+        a->setCheckable(true), a->setChecked(h->sortIndicatorOrder() == o), ways->addAction(a);
+    }
+}
+
+void Explorer::contextMenu(QPoint at) {
+    auto *m = new QMenu(this);
+    const auto l = selected();
+    if (!l.isEmpty()) files::itemMenu(m, l, this, [=, this] { openItems(l); }, [this] { rename(); });
+    else {
+        auto *v = m->addMenu(tr("View"));
+        static const char *names[] = {"Extra large icons", "Large icons", "Medium icons", "Small icons", "List", "Details", "Tiles", "Content"};
+        auto *g = new QActionGroup(v);
+        for (int i = 0; i < 8; ++i) {
+            auto *a = v->addAction(tr(names[i]), this, [=, this] { setMode(Mode(i)); });
+            a->setCheckable(true), a->setChecked(i == mode), g->addAction(a);
+        }
+        sortMenu(m->addMenu(tr("Sort by")));
+        m->addAction(tr("Refresh"), this, &Explorer::reload);
+        if (url.isLocalFile()) {
+            m->addSeparator();
+            m->addAction(tr("Paste"), this, [this] { files::paste(url, this); })->setEnabled(files::canPaste());
+            m->addAction(tr("Paste shortcut"), this, [this] { files::paste(url, this, true); })->setEnabled(files::canPaste());
+            m->addSeparator();
+            m->addAction(tr("Open command window here"), this, [this] { command(QStringLiteral("konsole --workdir \"%1\"").arg(url.toLocalFile())); });
+            m->addSeparator();
+            files::newMenu(m->addMenu(tr("New")), url, this, [this](const QUrl &u) { made(u); });
+        }
+        if (url.scheme() == u"trash") m->addAction(tr("Empty Recycle Bin"), this, [this] { files::emptyTrash(this); });
+        m->addSeparator();
+        m->addAction(tr("Properties"), this, [this] { files::properties({url}, this); });
+    }
+    showMenu(m, this, mapFromGlobal(at));
+}
+
+void Explorer::rename() {
+    if (files() && view()->currentIndex().isValid() && !selected().isEmpty()) view()->edit(view()->currentIndex().siblingAtColumn(0));
+}
+
+void Explorer::made(const QUrl &u) {
+    const auto i = sorted->mapFromSource(model->indexForUrl(u));
+    if (!i.isValid()) return void(pending = u);
+    pending.clear();
+    view()->setCurrentIndex(i);
+    view()->scrollTo(i);
+    QTimer::singleShot(0, this, &Explorer::rename);
+}
+
+void Explorer::details() {
+    if (choice) {
+        const auto l = selected();
+        if (l.size() == 1 && l.first().isDir() == (choice->kind == Choice::Folder)) name->setText(l.first().name());
+        else if (l.size() > 1) {
+            QStringList n;
+            for (const auto &i : l) n << u'"' + i.name() + u'"';
+            name->setText(n.join(u' '));
+        } else if (choice->kind == Choice::Folder && l.isEmpty()) name->setText(files::label(url));
+        return;
+    }
+    auto *f = static_cast<Foot *>(foot);
+    f->facts.clear();
+    const auto when = [](const QDateTime &t) { return brief(t); };
+    if (!files()) {
+        const auto *t = tiles->current();
+        f->picture = look::pixmap(t ? t->icon : files::iconFor(url), 48, this);
+        f->title = t ? t->title : url.scheme() == u"computer" ? QSysInfo::machineHostName().toUpper() : files::label(url);
+        f->kind = t ? t->note : url.scheme() == u"computer" ? tr("Workgroup: WORKGROUP") : QString();
+        if (!t && url.scheme() == u"computer") {
+            static const auto facts = [] {
+                QString cpu;
+                QFile c(QStringLiteral("/proc/cpuinfo")), m(QStringLiteral("/proc/meminfo"));
+                if (c.open(QIODevice::ReadOnly)) for (const auto &l : QString::fromUtf8(c.read(4096)).split(u'\n')) if (l.startsWith(u"model name")) { cpu = l.section(u':', 1).trimmed(); break; }
+                qint64 kb = 0;
+                if (m.open(QIODevice::ReadOnly)) kb = QString::fromUtf8(m.readLine()).section(u':', 1).trimmed().section(u' ', 0, 0).toLongLong();
+                return QList<QPair<QString, QString>>{{tr("Processor:"), cpu}, {tr("Memory:"), files::bytes(kb * 1024)}};
+            }();
+            f->facts = facts;
+        }
+        return f->update();
+    }
+    const auto l = selected();
+    if (l.isEmpty()) {
+        f->picture = look::pixmap(files::iconFor(url), 48, this);
+        const int n = searching ? results->rowCount() : sorted->rowCount();
+        f->title = n == 1 ? tr("1 item") : tr("%1 items").arg(QLocale().toString(n));
+        f->kind.clear();
+    } else if (l.size() == 1) {
+        const auto &i = l.first();
+        const auto x = view()->selectionModel()->currentIndex().siblingAtColumn(0);
+        const QIcon icon = i.isDir() ? files::iconFor(i.url()) : x.isValid() ? x.data(Qt::DecorationRole).value<QIcon>() : look::icon(i.iconName());
+        f->picture = look::pixmap(icon.isNull() ? look::icon(i.iconName()) : icon, 48, this);
+        f->title = i.text(), f->kind = files::type(i);
+        f->facts << qMakePair(tr("Date modified:"), when(i.time(KFileItem::ModificationTime)));
+        if (!i.isDir()) f->facts << qMakePair(tr("Size:"), files::bytes(qint64(i.size())));
+        if (i.time(KFileItem::CreationTime).isValid()) f->facts << qMakePair(tr("Date created:"), when(i.time(KFileItem::CreationTime)));
+        if (i.mimetype().startsWith(u"image/") && i.isLocalFile())
+            if (const QSize s = QImageReader(i.localPath()).size(); s.isValid()) f->facts << qMakePair(tr("Dimensions:"), QStringLiteral("%1 x %2").arg(s.width()).arg(s.height()));
+    } else {
+        f->picture = look::pixmap(look::icon(QStringLiteral("edit-copy")), 48, this);
+        f->title = tr("%1 items selected").arg(QLocale().toString(l.size()));
+        f->kind.clear();
+        qint64 n = 0;
+        QDateTime a, b;
+        for (const auto &i : l) {
+            if (!i.isDir()) n += qint64(i.size());
+            const auto t = i.time(KFileItem::ModificationTime);
+            if (!a.isValid() || t < a) a = t;
+            if (!b.isValid() || t > b) b = t;
+        }
+        f->facts << qMakePair(tr("Date modified:"), a == b ? when(a) : when(a) + QStringLiteral(" - ") + when(b)) << qMakePair(tr("Size:"), files::bytes(n));
+    }
+    f->update();
+}
+
+void Explorer::preview() {
+    if (!side->isVisible()) return;
+    const auto l = selected();
+    sideText->hide(), sidePicture->show();
+    sidePicture->setPixmap({});
+    if (l.size() != 1) return sidePicture->setText(l.isEmpty() ? tr("Select a file to preview.") : tr("%1 items selected.").arg(l.size()));
+    const KFileItem i = l.first();
+    sidePicture->setText(tr("No preview available."));
+    if (i.mimetype().startsWith(u"text/") || QMimeDatabase().mimeTypeForName(i.mimetype()).inherits(QStringLiteral("text/plain"))) {
+        QFile f(i.localPath());
+        if (!f.open(QIODevice::ReadOnly)) return;
+        sideText->setPlainText(QString::fromUtf8(f.read(65536)));
+        return sidePicture->hide(), sideText->show();
+    }
+    if (i.isDir()) return;
+    auto *job = new KIO::PreviewJob({i}, side->size() - QSize(24, 24));
+    job->setScaleType(KIO::PreviewJob::Scaled);
+    connect(job, &KIO::PreviewJob::gotPreview, sidePicture, [this, i](const KFileItem &, const QPixmap &p) { if (const auto n = selected(); n.size() == 1 && n.first().url() == i.url()) sidePicture->setPixmap(p); });
+}
+
+void Explorer::search(const QString &text) {
+    if (hunt) *hunt = true;
+    if (url.scheme() == u"control") {
+        if (text.isEmpty()) return place(url);
+        QList<Tiles::Tile> l;
+        for (const auto &c : controlPages())
+            if ((tr(c.name) + u' ' + tr(c.words)).contains(text, Qt::CaseInsensitive)) l << Tiles::Tile{.title = tr(c.name), .icon = look::icon(QLatin1String(c.icon)), .open = [id = QString::fromLatin1(c.id)] { ::control(id); }};
+        auto *t = new Tiles;
+        t->singleClick = true;
+        t->set({{QString(), l}});
+        stack->addWidget(t);
+        stack->setCurrentWidget(t);
+        if (control) control->deleteLater();
+        control = t;
+        return;
+    }
+    if (text.isEmpty()) {
+        if (!searching) return;
+        searching = false;
+        return place(url);
+    }
+    const QString root = url.isLocalFile() ? url.toLocalFile() : QDir::homePath();
+    searching = true;
+    results->clear();
+    stack->setCurrentWidget(listPage);
+    library->hide(), empty->hide();
+    setMode(Content, false);
+    hunt = std::make_shared<std::atomic_bool>(false);
+    strip->address->progress = .1;
+    auto *w = new QFutureWatcher<QStringList>(this);
+    auto stop = hunt;
+    connect(w, &QFutureWatcher<QStringList>::resultReadyAt, this, [=, this](int n) {
+        if (*stop) return;
+        for (const auto &p : w->resultAt(n)) {
+            const KFileItem i(QUrl::fromLocalFile(p));
+            auto *s = new QStandardItem(i.isDir() ? files::iconFor(i.url()) : look::icon(i.iconName(), QStringLiteral("text-x-generic")), i.text());
+            s->setData(QVariant::fromValue(i), KDirModel::FileItemRole);
+            s->setData(files::shown(i.url().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash)), Qt::UserRole + 40);
+            results->appendRow(s);
+        }
+        footer.start();
+    });
+    connect(w, &QFutureWatcher<QStringList>::finished, this, [=, this] {
+        w->deleteLater();
+        if (*stop) return;
+        strip->address->progress = -1, strip->address->update();
+        empty->setText(tr("No items match your search."));
+        empty->setVisible(!results->rowCount());
+    });
+    w->setFuture(QtConcurrent::run([=](QPromise<QStringList> &out) {
+        QStringList batch;
+        QElapsedTimer clock;
+        clock.start();
+        int total = 0;
+        for (QDirIterator it(root, QDir::AllEntries | QDir::NoDotAndDotDot, QDirIterator::Subdirectories); it.hasNext() && !*stop && total < 5000;) {
+            it.next();
+            if (it.fileName().contains(text, Qt::CaseInsensitive)) batch << it.filePath(), ++total;
+            if (!batch.isEmpty() && (batch.size() > 60 || clock.elapsed() > 120)) out.addResult(batch), batch.clear(), clock.restart();
+        }
+        if (!batch.isEmpty()) out.addResult(batch);
+    }));
+}
+
+void Explorer::paintEvent(QPaintEvent *) {
+    QPainter p(this);
+    const QRect s(0, 0, width(), StripHeight);
+    const auto g = look::Glass::load();
+    p.setCompositionMode(QPainter::CompositionMode_Source);
+    p.fillRect(rect(), Qt::transparent);
+    p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+    if (!g.transparent) p.fillRect(s, g.flat(isActiveWindow() ? 0 : .09));
+    else if (!isActiveWindow()) p.fillRect(s, QColor(255, 255, 255, 46));
+    p.fillRect(0, StripHeight - 1, width(), 1, QColor(22, 28, 38, 130));
+    p.fillRect(QRect(0, StripHeight, width(), height()), QColor(0xf0f0f0));
+}
+
+void Explorer::showEvent(QShowEvent *e) {
+    QWidget::showEvent(e);
+    frost(this, QRect(0, 0, width(), StripHeight));
+}
+
+void Explorer::resizeEvent(QResizeEvent *) {
+    if (isVisible()) frost(this, QRect(0, 0, width(), StripHeight));
+    empty->setGeometry(0, library->isVisible() ? 130 : 60, listPage->width(), 40);
+    if (!isMaximized() && isVisible()) settings("Explorer").writeEntry(choice ? "DialogSize" : "Size", size());
+}
+
+bool Explorer::event(QEvent *e) {
+    if (e->type() == QEvent::WindowActivate || e->type() == QEvent::WindowDeactivate) update();
+    return QWidget::event(e);
+}
+
+void Explorer::mousePressEvent(QMouseEvent *e) {
+    if (e->button() == Qt::BackButton) return strip->step(-1);
+    if (e->button() == Qt::ForwardButton) return strip->step(1);
+    if (e->button() == Qt::LeftButton && e->position().y() < StripHeight) windowHandle()->startSystemMove();
+}
+
+bool Explorer::eventFilter(QObject *o, QEvent *e) {
+    auto *v = view();
+    if (o == v && v->hasFocus() && e->type() == QEvent::KeyPress) {
+        const auto *k = static_cast<QKeyEvent *>(e);
+        if ((k->key() != Qt::Key_Return && k->key() != Qt::Key_Enter) || k->modifiers() & ~Qt::KeypadModifier || selected().isEmpty()) return false;
+        openItems(selected());
+        return true;
+    }
+    if (o != v->viewport()) return false;
+    switch (e->type()) {
+    case QEvent::Wheel: {
+        auto *w = static_cast<QWheelEvent *>(e);
+        if (!(w->modifiers() & Qt::ControlModifier)) return false;
+        setMode(Mode(std::clamp(mode + (w->angleDelta().y() > 0 ? -1 : 1), 0, 7)));
+        return true;
+    }
+    case QEvent::MouseButtonPress:
+        if (auto *m = static_cast<QMouseEvent *>(e); m->button() == Qt::BackButton || m->button() == Qt::ForwardButton) return strip->step(m->button() == Qt::BackButton ? -1 : 1), true;
+        return false;
+    case QEvent::DragEnter:
+    case QEvent::DragMove: {
+        auto *d = static_cast<QDragMoveEvent *>(e);
+        if (!d->mimeData()->hasUrls()) return true;
+        const auto i = item(v->indexAt(d->position().toPoint()));
+        const QUrl to = !i.isNull() && i.isDir() ? i.url() : url;
+        if (!to.isLocalFile() && to.scheme() != u"trash") return d->ignore(), true;
+        d->setDropAction(files::guess(d->mimeData()->urls(), to, d->modifiers()));
+        d->accept();
+        return true;
+    }
+    case QEvent::Drop: {
+        auto *d = static_cast<QDropEvent *>(e);
+        const auto urls = d->mimeData()->urls();
+        const auto i = item(v->indexAt(d->position().toPoint()));
+        const QUrl to = !i.isNull() && i.isDir() ? i.url() : url;
+        d->accept();
+        if (urls.contains(to) || (to == url && !urls.isEmpty() && urls.first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash) == url && !(d->modifiers() & Qt::ControlModifier))) return true;
+        files::transfer(urls, to, files::guess(urls, to, d->modifiers()), this);
+        return true;
+    }
+    default: return false;
+    }
+}
+
+static QPointer<Explorer> spare;
+
+void explore(const QUrl &u) {
+    static const auto warm = [] { QTimer::singleShot(1500, qApp, [] { if (!spare) spare = new Explorer({}); }); };
+    Explorer *e = spare ? spare.data() : new Explorer({});
+    spare = nullptr;
+    e->go(u.isEmpty() ? QUrl(QStringLiteral("libraries:/")) : u);
+    present(e, u.scheme() == u"control" ? "heptane-control" : "heptane-explorer");
+    warm();
+}
+
+void control(const QString &page) {
+    if (controlDialog(page)) return;
+    for (auto *w : QApplication::topLevelWidgets())
+        if (auto *e = qobject_cast<Explorer *>(w); e && e->isVisible() && e->url.scheme() == u"control" && e->isActiveWindow()) return e->go(QUrl(QStringLiteral("control:/") + page));
+    explore(QUrl(QStringLiteral("control:/") + page));
+}

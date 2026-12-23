@@ -1,0 +1,4 @@
+{
+  "KPlugin": { "Id": "org.heptane.frame", "Name": "Heptane", "EnabledByDefault": true },
+  "org.kde.kdecoration3": { "blur": true, "recommendedBorderSize": "Normal" }
+}

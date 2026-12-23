@@ -1,0 +1,13 @@
+[Unit]
+Description=Prepare setup
+ConditionKernelCommandLine=rd.live.image
+Before=heptane-logon.service
+After=systemd-sysusers.service local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/heptane/live
+
+[Install]
+WantedBy=graphical.target

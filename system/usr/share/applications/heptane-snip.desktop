@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Snipping Tool
+Exec=heptane snip
+Icon=heptane-snip
+Categories=Heptane-Accessories;
+Keywords=screenshot;capture;

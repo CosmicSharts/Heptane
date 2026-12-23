@@ -1,0 +1,22 @@
+w = Window.GetWidth(); h = Window.GetHeight();
+Window.SetBackgroundTopColor(0, 0, 0); Window.SetBackgroundBottomColor(0, 0, 0);
+fun put(image, x, y, z) { s = Sprite(image); s.SetPosition(Math.Int(Window.GetX() + x - image.GetWidth() / 2), Math.Int(Window.GetY() + y - image.GetHeight() / 2), z); return s; }
+fun boot() { global.n++; k = Math.Int(n / 2); if (k >= 56) k = 56 + (k - 56) % 40; light.SetImage(f[k]); }
+fun halt() { global.n++; ring.SetImage(f[Math.Int(n / 2) % 18]); }
+mode = Plymouth.GetMode();
+n = 0;
+if (mode == "shutdown" || mode == "reboot") {
+  name = "shutdown.png";
+  if (mode == "reboot") name = "restart.png";
+  back = put(Image("logon.png").Scale(w, h), w / 2, h / 2, 0);
+  text = Image(name);
+  words = put(text, w / 2, h / 2, 2);
+  for (i = 0; i < 18; i++) f[i] = Image("r" + i + ".png");
+  ring = put(f[0], w / 2 - text.GetWidth() / 2 - 20, h / 2, 2);
+  Plymouth.SetRefreshFunction(halt);
+} else {
+  for (i = 0; i < 96; i++) f[i] = Image("f" + i + ".png");
+  light = put(f[0], w / 2, h * 0.45, 1);
+  words = put(Image("starting.png"), w / 2, h * 0.45 + 150, 1);
+  Plymouth.SetRefreshFunction(boot);
+}

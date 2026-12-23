@@ -1,0 +1,8 @@
+[Desktop Entry]
+NoDisplay=true
+Name=Printers
+Type=Application
+Exec=system-config-printer
+Icon=printer
+Terminal=false
+StartupNotify=true

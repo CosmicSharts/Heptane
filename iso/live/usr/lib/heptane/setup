@@ -1,0 +1,304 @@
+#!/usr/bin/python3
+import json, os, re, shutil, subprocess as sp, sys
+
+UEFI = os.path.isdir('/sys/firmware/efi')
+SQUASH = '/run/initramfs/live/LiveOS/squashfs.img'
+T = '/run/heptane/target'
+MB = 1 << 20
+NEED = 16 << 30
+ESP, BIOS, LINUX = 'C12A7328-F81F-11D2-BA4B-00A0C93EC93B', '21686148-6449-6E6F-744E-656564454649', '4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709'
+KINDS = {ESP: 'System', BIOS: 'System', 'EF': 'System', 'E3C9E316-0B5C-4DB8-817D-F92DF00215AE': 'Reserved', 'DE94BBA4-06D1-4D40-A16A-BFD50179D6AC': 'Recovery', '27': 'Recovery'}
+log = open('/run/heptane/setup.log', 'a')
+
+
+class Stop(Exception):
+    pass
+
+
+def sh(*a, **k):
+    print('+', *a, file=log, flush=True)
+    return sp.run(a, check=True, stdout=log, stderr=log, text=True, **k)
+
+
+def out(*a):
+    return sp.run(a, check=True, stdout=sp.PIPE, stderr=log, text=True).stdout
+
+
+def say(*a):
+    print(*a, sep='\t', flush=True)
+
+
+def tree(d):
+    yield d
+    for c in d.get('children', []):
+        yield from tree(c)
+
+
+def table(dev):
+    try:
+        return json.loads(out('sfdisk', '--json', dev))['partitiontable']
+    except sp.CalledProcessError:
+        return None
+
+
+def drives():
+    sh('udevadm', 'settle')
+    found = []
+    for d in json.loads(out('lsblk', '-Jbpo', 'NAME,TYPE,SIZE,RO,LABEL,FSTYPE,MOUNTPOINTS'))['blockdevices']:
+        if d['type'] != 'disk' or d['ro'] or d['size'] < 64 * MB or re.match(r'/dev/(zram|ram|nbd|fd|loop)', d['name']):
+            continue
+        if any((m or '').startswith('/run/initramfs') for x in tree(d) for m in x['mountpoints']):
+            continue
+        d['table'] = table(d['name'])
+        found.append(d)
+    return found
+
+
+def extended(p):
+    return p['type'].lower() in ('5', 'f', '85')
+
+
+def parts(d):
+    if not d['table']:
+        return []
+    n = d['table'].get('sectorsize', 512)
+    known = {x['name']: x for x in tree(d)}
+    return [dict(p, at=p['start'] * n, bytes=p['size'] * n, number=int(re.search(r'\d+$', p['node'])[0]), info=known.get(p['node'], {}), type=p['type'].upper()) for p in d['table'].get('partitions', [])]
+
+
+def holes(d):
+    t = d['table']
+    if not t:
+        return [(MB, d['size'] - 2 * MB)]
+    ps = parts(d)
+    gpt = t['label'] == 'gpt'
+    inner = [p for p in ps if not gpt and p['number'] > 4]
+    outer = [p for p in ps if p not in inner]
+    spans = [(0, min((t['lastlba'] + 1) * t.get('sectorsize', 512) if gpt else d['size'], d['size'] if gpt else 2 << 40), outer, 0)]
+    spans += [(p['at'], p['at'] + p['bytes'], inner, MB) for p in outer if extended(p)]
+    found = []
+    for lo, hi, taken, pad in spans:
+        at = max(lo, MB)
+        for a, b in sorted((p['at'], p['at'] + p['bytes']) for p in taken) + [(hi, hi)]:
+            start, end = -(-(at + pad) // MB) * MB, a // MB * MB
+            if end - start >= 64 * MB:
+                found.append((start, end - start))
+            at = max(at, b)
+    return found
+
+
+def spare(p):
+    fs = p['info'].get('fstype')
+    how = {'ext4': 'ro,noload', 'ext3': 'ro,noload', 'ntfs': 'ro', 'vfat': 'ro', 'exfat': 'ro', 'btrfs': 'ro,rescue=nologreplay', 'xfs': 'ro,norecovery'}.get(fs)
+    if not how:
+        return ''
+    at = '/run/heptane/look'
+    os.makedirs(at, exist_ok=True)
+    try:
+        sp.run(['mount', '-t', {'ntfs': 'ntfs3'}.get(fs, fs), '-o', how, p['node'], at], check=True, timeout=6, stdout=log, stderr=log)
+    except (sp.CalledProcessError, sp.TimeoutExpired):
+        return ''
+    s = os.statvfs(at)
+    sh('umount', at)
+    return s.f_bavail * s.f_frsize
+
+
+def show():
+    for n, d in enumerate(drives()):
+        rows, no = [], ''
+        if UEFI and d['table'] and d['table']['label'] == 'dos':
+            no = 'Heptane cannot be installed to this disk. It has an MBR partition table, and this computer needs GPT. Delete all of its partitions to convert it.'
+        for p in parts(d):
+            if extended(p):
+                continue
+            kind = KINDS.get(p['type']) or ('Logical' if d['table']['label'] == 'dos' and p['number'] > 4 else 'Primary')
+            name = p['info'].get('label') or (p.get('name') if kind != 'Primary' else '')
+            why = no or ('Heptane cannot be installed to this partition.' if kind not in ('Primary', 'Logical') else 'Heptane needs at least 16 GB.' if p['bytes'] < NEED else '')
+            rows.append((p['at'], f'part:{p["node"]}', f'Disk {n} Partition {p["number"]}' + (f': {name}' if name else ''), p['bytes'], spare(p), kind, why))
+        for at, size in holes(d):
+            rows.append((at, f'free:{d["name"]}:{at}:{size}', f'Disk {n} Unallocated Space', size, size, '', no or ('' if size >= NEED else 'Heptane needs at least 16 GB.')))
+        for r in sorted(rows):
+            say(*(str(x).replace('\t', ' ') for x in r[1:]))
+
+
+def carve(dev, at, size, kind):
+    t = table(dev)
+    if not t or not t.get('partitions') and (t['label'] == 'dos') == UEFI:
+        big = int(out('blockdev', '--getsize64', dev)) > 2 << 40
+        sh('wipefs', '-a', '-f', dev)
+        sh('sfdisk', '--wipe', 'always', dev, input=f'label: {"gpt" if UEFI or big else "dos"}\n')
+        t = table(dev)
+    n = t.get('sectorsize', 512)
+    gpt = t['label'] == 'gpt'
+    if gpt:
+        size = min(size, (t['lastlba'] + 1) * n // MB * MB - at)
+    old = {p['node'] for p in t.get('partitions', [])}
+    sh('sfdisk', '--append', '--force', '--no-reread', '--wipe-partitions', 'always', dev, input=f'start={at // n}, size={size // n}, type={kind if gpt else "83"}\n')
+    settle(dev)
+    return next(p['node'] for p in table(dev)['partitions'] if p['node'] not in old)
+
+
+def settle(dev):
+    sp.run(['partx', '-u', dev], stdout=log, stderr=log)
+    sh('udevadm', 'settle')
+
+
+def owner(node):
+    return '/dev/' + out('lsblk', '-dno', 'PKNAME', node).strip()
+
+
+def ready(node):
+    if sp.run(['findmnt', '-S', node], stdout=log).returncode == 0:
+        raise Stop('The partition is in use.')
+
+
+def delete(node):
+    ready(node)
+    dev = owner(node)
+    sh('wipefs', '-a', '-f', node)
+    sh('sfdisk', '--delete', '--force', '--no-reread', dev, re.search(r'\d+$', node)[0])
+    settle(dev)
+    if not table(dev).get('partitions'):
+        sh('wipefs', '-a', '-f', dev)
+
+
+def wipe(node, system=False):
+    ready(node)
+    sh('wipefs', '-a', '-f', node)
+    sh(*(['mkfs.vfat', '-F32', '-n', 'SYSTEM', node] if system else ['mkfs.ext4', '-F', '-q', '-m', '1', '-L', 'Heptane', node]))
+
+
+def find(dev, kind):
+    return next((p['node'] for p in table(dev).get('partitions', []) if p['type'].upper() == kind), None)
+
+
+def put(path, text, mode='w'):
+    with open(f'{T}/{path}', mode) as f:
+        f.write(text)
+
+
+def inside(*a, **k):
+    sh('chroot', T, 'env', 'LC_ALL=C.UTF-8', 'DEBIAN_FRONTEND=noninteractive', *a, **k)
+
+
+def install(target, form, keys):
+    kind, rest = target.split(':', 1)
+    say(0, 0)
+    if os.path.ismount(T):
+        sh('umount', '-R', T)
+    if kind == 'free':
+        dev, at, size = rest.rsplit(':', 2)
+        at, size = int(at), int(size)
+        first = table(dev)
+        if not first or not first.get('partitions'):
+            sh('wipefs', '-a', '-f', dev)
+            gpt = UEFI or int(out('blockdev', '--getsize64', dev)) > 2 << 40
+        else:
+            gpt = first['label'] == 'gpt'
+        extra = [(ESP, 300 * MB)] if UEFI else [(BIOS, MB)] if gpt else []
+        for what, much in extra:
+            if not (first and first.get('partitions') and find(dev, what)):
+                node = carve(dev, at, much, what)
+                at, size = at + much, size - much
+                if what == ESP:
+                    wipe(node, True)
+        root = carve(dev, at, size, LINUX)
+    else:
+        root, dev = rest, owner(rest)
+        if table(dev)['label'] == 'gpt' and not UEFI and not find(dev, BIOS):
+            raise Stop('This disk has no system partition. Delete a partition to make room for one.')
+        sh('sfdisk', '--part-type', '--force', '--no-reread', dev, re.search(r'\d+$', root)[0], LINUX if table(dev)['label'] == 'gpt' else '83')
+        settle(dev)
+    system = UEFI and next((n for n in [find(x, ESP) for x in [dev] + [d['name'] for d in drives() if d['table'] and d['name'] != dev]] if n), None)
+    if UEFI and not system:
+        raise Stop('This disk has no system partition. Delete a partition to make room for one.')
+    say(0, 50)
+    wipe(root)
+    os.makedirs(T, exist_ok=True)
+    sh('mount', '-o', 'noatime', root, T)
+
+    say(1, 0)
+    p = sp.Popen(['unsquashfs', '-f', '-percentage', '-d', T, SQUASH], stdout=sp.PIPE, stderr=log, text=True)
+    for l in p.stdout:
+        if l.strip().isdigit():
+            say(1, l.strip())
+    if p.wait():
+        raise Stop('The files could not be copied.')
+
+    say(2, 0)
+    if UEFI:
+        os.makedirs(f'{T}/boot/efi', exist_ok=True)
+        sh('mount', system, f'{T}/boot/efi')
+    for m in ('dev', 'proc', 'sys', 'run'):
+        sh('mount', '--rbind', '--make-rslave', f'/{m}', f'{T}/{m}')
+    uuid = lambda n: out('blkid', '-s', 'UUID', '-o', 'value', n).strip()
+    put('etc/fstab', f'UUID={uuid(root)} / ext4 noatime,errors=remount-ro 0 1\n' + (f'UUID={uuid(system)} /boot/efi vfat umask=0077 0 1\n' if UEFI else ''))
+    english = form.startswith('en_')
+    put('etc/default/locale', f'LANG={form}\n' if english else 'LANG=en_US.UTF-8\n' + ''.join(f'LC_{k}={form}\n' for k in 'TIME NUMERIC MONETARY PAPER MEASUREMENT NAME ADDRESS TELEPHONE IDENTIFICATION'.split()))
+    layout, _, variant = keys.partition(':')
+    put('etc/default/keyboard', f'XKBMODEL="pc105"\nXKBLAYOUT="{layout}"\nXKBVARIANT="{variant}"\nXKBOPTIONS=""\nBACKSPACE="guess"\n')
+    put('etc/machine-id', '')
+    if form != 'en_US.UTF-8':
+        inside('locale-gen', form)
+    put('etc/heptane/first-run', '')
+    for f in ('usr/lib/heptane/setup', 'usr/lib/heptane/setup-session', 'usr/lib/heptane/live', 'usr/lib/systemd/system/heptane-live.service', 'etc/systemd/system/graphical.target.wants/heptane-live.service', 'usr/share/applications/heptane-setup.desktop'):
+        if os.path.lexists(f'{T}/{f}'):
+            os.remove(f'{T}/{f}')
+    others = sp.run(['chroot', T, 'os-prober'], stdout=sp.PIPE, stderr=log, text=True).stdout.strip()
+    if others:
+        put('etc/default/grub.d/other-systems.cfg', 'GRUB_DISABLE_OS_PROBER=false\nGRUB_TIMEOUT=10\nGRUB_TIMEOUT_STYLE=menu\n')
+    say(2, 20)
+    put('etc/dracut.conf.d/heptane.conf', 'hostonly="yes"\n')
+    for k in os.listdir(f'{T}/usr/lib/modules'):
+        inside('dracut', '--force', '--kver', k, f'/boot/initrd.img-{k}')
+    say(2, 70)
+    if UEFI:
+        inside('grub-install', '--target=x86_64-efi', '--efi-directory=/boot/efi', '--bootloader-id=Heptane', '--uefi-secure-boot')
+        if not os.path.exists(f'{T}/boot/efi/EFI/BOOT/BOOTX64.EFI'):
+            shutil.copytree(f'{T}/boot/efi/EFI/Heptane', f'{T}/boot/efi/EFI/BOOT', dirs_exist_ok=True)
+            os.replace(f'{T}/boot/efi/EFI/BOOT/shimx64.efi', f'{T}/boot/efi/EFI/BOOT/BOOTX64.EFI')
+    else:
+        inside('grub-install', '--target=i386-pc', dev)
+    inside('update-grub')
+
+    say(3, 0)
+    if sp.run(['curl', '-sfm', '5', '-o', '/dev/null', 'http://archive.ubuntu.com/ubuntu/dists/resolute/Release.gpg']).returncode == 0:
+        try:
+            inside('apt-get', '-q', 'update', timeout=120)
+            if b'10de' in b''.join(open(f'/sys/bus/pci/devices/{d}/vendor', 'rb').read() for d in os.listdir('/sys/bus/pci/devices') if open(f'/sys/bus/pci/devices/{d}/class').read().startswith('0x03')):
+                inside('ubuntu-drivers', 'install', timeout=1200)
+        except (sp.CalledProcessError, sp.TimeoutExpired):
+            pass
+    say(4, 0)
+    shutil.copy('/run/heptane/setup.log', f'{T}/var/log/heptane-setup.log')
+    sh('umount', '-R', '-l', f'{T}/dev', f'{T}/proc', f'{T}/sys', f'{T}/run')
+    sh('sync')
+    sh('umount', '-R', T)
+    say(4, 100)
+
+
+verb, args = sys.argv[1], sys.argv[2:]
+try:
+    if verb == 'install':
+        install(*args)
+        sys.exit()
+    if verb == 'delete':
+        delete(args[0].removeprefix('part:'))
+    elif verb == 'format':
+        node = args[0].removeprefix('part:')
+        wipe(node, node == find(owner(node), ESP))
+    elif verb == 'create':
+        _, dev, at, size = args[0].split(':')
+        carve(dev, int(at), min(int(size), int(args[1]) * MB), LINUX)
+    show()
+except Stop as e:
+    say('error', e)
+    if verb != 'install':
+        show()
+    sys.exit(1)
+except sp.CalledProcessError as e:
+    log.flush()
+    say('error', f'{" ".join(e.cmd[:6])} ({e.returncode})')
+    if verb != 'install':
+        show()
+    sys.exit(1)

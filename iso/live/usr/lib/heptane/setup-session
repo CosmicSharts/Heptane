@@ -1,0 +1,7 @@
+#!/bin/bash
+. /usr/lib/heptane/env
+quiet
+render
+export XDG_CONFIG_DIRS=/usr/share/heptane/setup:${XDG_CONFIG_DIRS:-/etc/xdg}
+kwin_wayland --no-lockscreen --no-global-shortcuts --no-kactivities --exit-with-session /usr/bin/heptane-setup
+[ -e /run/heptane/try ] && exec /usr/bin/heptane-session

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+Exec=heptane-taskmgr
+Icon=heptane-taskmgr
+Categories=Heptane-System;
+Keywords=process;performance;cpu;

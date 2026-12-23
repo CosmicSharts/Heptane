@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Explorer
+Exec=heptane explore %u
+Icon=heptane-explorer
+Categories=Heptane-Accessories;
+MimeType=inode/directory;
+StartupWMClass=heptane-shell
+Keywords=files;folders;computer;

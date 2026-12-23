@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Heptane Update
+Exec=heptane control update
+Icon=system-software-update
+Categories=Heptane-Top;

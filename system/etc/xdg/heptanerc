@@ -1,0 +1,14 @@
+[Glass]
+Color=116,184,252
+Intensity=0.42
+Transparent=true
+
+[Taskbar]
+Pinned=firefox.desktop,heptane-explorer.desktop,heptane-player.desktop
+Peek=true
+
+[Start]
+Default=libreoffice-writer.desktop,libreoffice-calc.desktop,ai.storyteller.wordcraft.desktop,ai.storyteller.gridcraft.desktop,ai.storyteller.deckcraft.desktop,dev.rattlecraft.studio.desktop,heptane-calc.desktop,heptane-notes.desktop,heptane-snip.desktop,org.kde.kolourpaint.desktop
+
+[Desktop]
+Icons=trash

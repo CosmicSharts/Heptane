@@ -1,0 +1,20 @@
+linux-image-generic thermald firmware-sof-signed linux-firmware-minimal
+linux-firmware-amd-graphics linux-firmware-amd-misc linux-firmware-broadcom-wireless linux-firmware-intel-graphics linux-firmware-intel-misc linux-firmware-intel-wireless
+linux-firmware-marvell-wireless linux-firmware-mediatek linux-firmware-misc linux-firmware-nvidia-graphics linux-firmware-qualcomm-wireless linux-firmware-realtek
+dracut dmsetup grub-common grub2-common grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed os-prober efibootmgr mokutil plymouth
+systemd-sysv systemd-resolved systemd-timesyncd libpam-systemd libnss-systemd libnss-myhostname libnss-resolve dbus-user-session init udev kmod
+sudo-rs sudo passwd login adduser locales tzdata console-setup keyboard-configuration kbd ca-certificates curl gnupg lsb-release file less nano vim-tiny bash-completion psmisc procps iproute2 iputils-ping netbase
+xz-utils zstd zip unzip 7zip bzip2 squashfs-tools rsync
+e2fsprogs dosfstools ntfs-3g exfatprogs btrfs-progs fdisk gdisk parted libblockdev-crypto3 cryptsetup-bin
+network-manager wpasupplicant wireless-regdb iw nm-connection-editor bluez blueman avahi-daemon libnss-mdns ufw netplan.io
+cups cups-client cups-bsd cups-filters ipp-usb printer-driver-gutenprint printer-driver-brlaser printer-driver-splix printer-driver-hpcups system-config-printer sane-airscan sane-utils simple-scan
+pipewire pipewire-pulse pipewire-alsa wireplumber libspa-0.2-bluetooth rtkit alsa-utils alsa-ucm-conf pulseaudio-utils
+libgl1-mesa-dri mesa-vulkan-drivers mesa-va-drivers intel-media-va-driver libegl1 libgles2
+xdg-user-dirs xdg-utils xdg-desktop-portal xwayland kscreen brightnessctl pciutils usbutils kio-fuse kio-extras ffmpegthumbs kdegraphics-thumbnailers
+fonts-noto-cjk fonts-noto-core fonts-noto-color-emoji
+orca speech-dispatcher speech-dispatcher-espeak-ng at-spi2-core
+unattended-upgrades ubuntu-drivers-common python3-apt apt-utils
+firefox thunderbird
+libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-math libreoffice-base libreoffice-qt6 libreoffice-style-colibre libreoffice-help-en-us
+hunspell-en-us hunspell-en-gb mythes-en-us hyphen-en-us
+konsole kolourpaint kpat kmines kmahjongg kcharselect remmina remmina-plugin-rdp gnome-disk-utility synaptic

@@ -1,0 +1,1 @@
+_greetd ALL=(root) NOPASSWD: /usr/lib/heptane/first-run

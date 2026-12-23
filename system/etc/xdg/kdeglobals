@@ -1,0 +1,74 @@
+[General]
+ColorScheme=Heptane
+font=Segoe UI,9,-1,5,50,0,0,0,0,0
+menuFont=Segoe UI,9,-1,5,50,0,0,0,0,0
+toolBarFont=Segoe UI,9,-1,5,50,0,0,0,0,0
+smallestReadableFont=Segoe UI,8,-1,5,50,0,0,0,0,0
+fixed=DejaVu Sans Mono,10,-1,5,50,0,0,0,0,0
+TerminalApplication=konsole
+TerminalService=org.kde.konsole.desktop
+
+[KDE]
+widgetStyle=heptane
+AnimationDurationFactor=0.5
+SingleClick=false
+ShowDeleteCommand=true
+DoubleClickInterval=500
+
+[Icons]
+Theme=Heptane
+
+[WM]
+activeFont=Segoe UI,9,-1,5,50,0,0,0,0,0
+
+[Colors:Window]
+BackgroundNormal=240,240,240
+BackgroundAlternate=245,248,252
+DecorationFocus=51,153,255
+DecorationHover=125,162,206
+ForegroundNormal=0,0,0
+ForegroundInactive=109,109,109
+ForegroundActive=0,51,153
+ForegroundLink=0,102,204
+ForegroundVisited=0,102,204
+ForegroundNegative=200,40,30
+ForegroundNeutral=190,120,0
+ForegroundPositive=40,140,40
+
+[Colors:View]
+BackgroundNormal=255,255,255
+BackgroundAlternate=247,250,254
+DecorationFocus=51,153,255
+DecorationHover=125,162,206
+ForegroundNormal=0,0,0
+ForegroundInactive=109,109,109
+ForegroundActive=0,51,153
+ForegroundLink=0,102,204
+ForegroundVisited=0,102,204
+ForegroundNegative=200,40,30
+ForegroundNeutral=190,120,0
+ForegroundPositive=40,140,40
+
+[Colors:Button]
+BackgroundNormal=240,240,240
+BackgroundAlternate=227,227,227
+DecorationFocus=51,153,255
+DecorationHover=125,162,206
+ForegroundNormal=0,0,0
+ForegroundInactive=109,109,109
+
+[Colors:Selection]
+BackgroundNormal=51,153,255
+BackgroundAlternate=51,153,255
+DecorationFocus=51,153,255
+DecorationHover=125,162,206
+ForegroundNormal=255,255,255
+ForegroundInactive=255,255,255
+
+[Colors:Tooltip]
+BackgroundNormal=255,255,255
+BackgroundAlternate=228,229,240
+DecorationFocus=51,153,255
+DecorationHover=125,162,206
+ForegroundNormal=87,87,87
+ForegroundInactive=109,109,109

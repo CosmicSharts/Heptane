@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Notepad
+Exec=heptane-notepad %f
+Icon=heptane-notepad
+Categories=Heptane-Accessories;
+MimeType=text/plain;text/x-log;text/x-readme;application/x-shellscript;text/css;text/x-csrc;text/x-python;application/json;application/xml;
+Keywords=text;edit;

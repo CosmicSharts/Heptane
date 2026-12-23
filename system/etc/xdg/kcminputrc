@@ -1,0 +1,8 @@
+[Mouse]
+cursorTheme=Heptane-Cursors
+cursorSize=32
+
+[Keyboard]
+RepeatDelay=250
+RepeatRate=31
+NumLock=0

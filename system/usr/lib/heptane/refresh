@@ -1,0 +1,2 @@
+#!/bin/bash
+exec apt-get -q -o DPkg::Lock::Timeout=60 update > /dev/null

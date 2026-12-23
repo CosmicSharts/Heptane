@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Scan
+Type=Application
+Exec=simple-scan
+Icon=org.gnome.SimpleScan
+Terminal=false
+StartupNotify=true
+Categories=Heptane-Accessories;Graphics;Scanning;
+Keywords=scanner;fax;document;simple-scan;

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Disk Management
+Type=Application
+Exec=gnome-disks
+Icon=org.gnome.DiskUtility
+Terminal=false
+StartupNotify=true
+DBusActivatable=true
+Categories=Heptane-System;
+Keywords=diskmgmt;partition;format;drive;volume;iso;disks;

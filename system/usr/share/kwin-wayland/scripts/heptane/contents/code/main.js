@@ -1,0 +1,84 @@
+"use strict";
+
+const shell = ["org.heptane.Shell", "/Shell", "org.heptane.Shell"];
+const places = {};
+let away = [];
+
+const area = w => workspace.clientArea(KWin.PlacementArea, w);
+const real = w => w && w.normalWindow && !w.skipTaskbar && w.minimizable;
+const tile = w => !w.tile || w.tile.relativeGeometry.width > .99 ? "" : w.tile.relativeGeometry.x < .01 ? "left" : "right";
+
+function move(w, x, y) {
+    const g = w.frameGeometry;
+    w.frameGeometry = {x: Math.round(x), y: Math.round(y), width: g.width, height: g.height};
+}
+
+function place(w) {
+    if (!w.managed || !w.moveable || w.transient || w.fullScreen || w.maximizeMode || (!w.normalWindow && !w.dialog)) return;
+    const a = area(w), g = w.frameGeometry, key = String(w.resourceClass);
+    if (key === "heptane-shell" && w.caption === "Run") return move(w, a.x + 8, a.y + a.height - g.height - 8);
+    if (!w.maximizable) return;
+    let {x, y} = places[key] || {x: a.x + (a.width - g.width) / 2, y: a.y + (a.height - g.height) / 2};
+    const taken = () => workspace.stackingOrder.some(o => o !== w && real(o) && !o.minimized && Math.abs(o.frameGeometry.x - x) < 8 && Math.abs(o.frameGeometry.y - y) < 8);
+    for (let i = 0; i < 40 && taken(); ++i) x += 26, y += 26;
+    if (x + g.width > a.x + a.width || y + g.height > a.y + a.height) {
+        x = Math.max(a.x, Math.min(x, a.x + a.width - g.width)), y = Math.max(a.y, Math.min(y, a.y + a.height - g.height));
+        if (taken()) x = a.x, y = a.y;
+        for (let i = 0; i < 40 && taken(); ++i) x += 26, y += 26;
+    }
+    if (Math.abs(x - g.x) > 1 || Math.abs(y - g.y) > 1) move(w, x, y);
+}
+
+function shake(w) {
+    const others = workspace.stackingOrder.filter(o => o !== w && real(o) && !o.minimized);
+    if (others.length) away = others, others.forEach(o => o.minimized = true);
+    else away.forEach(o => { try { o.minimized = false; } catch (e) {} }), away = [], workspace.activeWindow = w;
+}
+
+function watch(w) {
+    let edge = 0, dir = 0, turns = [];
+    w.interactiveMoveResizeStarted.connect(() => { edge = workspace.cursorPos.x, dir = 0, turns = []; });
+    w.interactiveMoveResizeStepped.connect(() => {
+        if (!w.move) return;
+        const x = workspace.cursorPos.x, d = x - edge;
+        if (dir && Math.sign(d) === dir) return void(edge = x);
+        if (Math.abs(d) < 30) return;
+        const now = Date.now();
+        dir = Math.sign(d), edge = x, turns = turns.filter(t => now - t < 1000), turns.push(now);
+        if (turns.length > 4) turns = [], shake(w);
+    });
+}
+
+function snap(side, other) {
+    const w = workspace.activeWindow;
+    if (!real(w) || !w.resizeable) return;
+    const at = tile(w), go = s => s === "left" ? workspace.slotWindowQuickTileLeft() : workspace.slotWindowQuickTileRight();
+    if (at === other) return void(w.tile = null);
+    if (at !== side) return go(side);
+    if (workspace.screens.length > 1) side === "left" ? workspace.slotWindowToPrevScreen() : workspace.slotWindowToNextScreen();
+    go(other);
+}
+
+function added(w) {
+    if (w.dock && !added.asked) added.asked = true, callDBus(...shell, "Places", s => { const all = JSON.parse(s || "{}"); for (const k in all) places[k] = {x: all[k][0], y: all[k][1]}; });
+    if (!w.managed) return;
+    place(w), watch(w);
+}
+
+workspace.windowAdded.connect(added);
+workspace.windowRemoved.connect(w => {
+    if (!real(w) || w.minimized || w.maximizeMode || w.tile || w.fullScreen || !w.resourceClass) return;
+    const at = {x: w.frameGeometry.x, y: w.frameGeometry.y};
+    places[w.resourceClass] = at;
+    callDBus(...shell, "Placed", String(w.resourceClass), `${Math.round(at.x)},${Math.round(at.y)}`);
+});
+workspace.stackingOrder.forEach(w => w.managed && watch(w));
+
+const on = (id, name, keys, go) => registerShortcut("heptane " + id, name, keys, go);
+const active = go => () => { const w = workspace.activeWindow; if (real(w)) go(w); };
+on("up", "Maximize", "Meta+Up", active(w => w.maximizable && w.setMaximize(true, true)));
+on("down", "Restore or minimize", "Meta+Down", active(w => { if (w.maximizeMode) w.setMaximize(false, false); else w.minimized = true; }));
+on("tall", "Stretch vertically", "Meta+Shift+Up", active(w => w.maximizable && w.setMaximize(true, false)));
+on("left", "Snap left", "Meta+Left", () => snap("left", "right"));
+on("right", "Snap right", "Meta+Right", () => snap("right", "left"));
+on("home", "Minimize other windows", "Meta+Home", active(shake));

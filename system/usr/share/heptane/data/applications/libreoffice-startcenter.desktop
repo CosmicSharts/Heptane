@@ -1,0 +1,9 @@
+[Desktop Entry]
+NoDisplay=true
+Name=LibreOffice
+Type=Application
+Exec=libreoffice %U
+Icon=libreoffice-startcenter
+Terminal=false
+StartupNotify=true
+StartupWMClass=libreoffice-startcenter

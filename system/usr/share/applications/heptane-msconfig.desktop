@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=System Configuration
+Exec=heptane control startup
+Icon=preferences-other
+Categories=Heptane-System;

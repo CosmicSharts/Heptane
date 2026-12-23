@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Mahjong
+Type=Application
+Exec=kmahjongg -qwindowtitle %c
+Icon=kmahjongg
+StartupNotify=true
+Categories=Game;BoardGame;
+Keywords=mahjongg;titans;kmahjongg;

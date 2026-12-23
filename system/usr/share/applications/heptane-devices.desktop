@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Device Manager
+Exec=heptane control hardware
+Icon=audio-card
+Categories=Heptane-System;

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Control Panel
+Exec=heptane control
+Icon=preferences-system
+NoDisplay=true

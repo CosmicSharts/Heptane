@@ -1,0 +1,401 @@
+#include "control.h"
+#include "../lib/world.h"
+#include <KDesktopFile>
+
+static QString tr(const char *s) { return Control::tr(s); }
+
+struct Property : QDialog {
+    QTabWidget *tabs = new QTabWidget;
+    std::function<void()> apply;
+    Property(const QString &t, QSize size) {
+        setAttribute(Qt::WA_DeleteOnClose);
+        setWindowTitle(t);
+        setFixedSize(size);
+        auto *v = new QVBoxLayout(this);
+        v->setContentsMargins(7, 7, 7, 8);
+        v->addWidget(tabs);
+        auto *b = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::Apply);
+        v->addWidget(b);
+        connect(b, &QDialogButtonBox::accepted, this, [this] { if (apply) apply(); accept(); });
+        connect(b, &QDialogButtonBox::rejected, this, &QDialog::reject);
+        connect(b->button(QDialogButtonBox::Apply), &QPushButton::clicked, this, [this] { if (apply) apply(); });
+    }
+    QVBoxLayout *tab(const QString &t) {
+        auto *w = new QWidget;
+        auto *l = new QVBoxLayout(w);
+        l->setContentsMargins(12, 12, 12, 12);
+        l->setSpacing(10);
+        tabs->addTab(w, t);
+        return l;
+    }
+};
+
+static QVBoxLayout *box(QVBoxLayout *in, const QString &t) {
+    auto *g = new QGroupBox(t);
+    auto *l = new QVBoxLayout(g);
+    in->addWidget(g);
+    return l;
+}
+
+static QCheckBox *check(QVBoxLayout *in, const QString &t, bool on) {
+    auto *c = new QCheckBox(t);
+    c->setChecked(on);
+    in->addWidget(c);
+    return c;
+}
+
+static QString output(const QString &program, const QStringList &args) {
+    QProcess p;
+    p.start(program, args);
+    p.waitForFinished(4000);
+    return QString::fromUtf8(p.readAllStandardOutput());
+}
+
+static void kwinReload() { QDBusConnection::sessionBus().send(QDBusMessage::createMethodCall("org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure")); }
+
+static QDialog *taskbar() {
+    auto *d = new Property(tr("Taskbar and Start Menu Properties"), {413, 470});
+    auto g = settings("Taskbar");
+    auto *t = d->tab(tr("Taskbar"));
+    auto *look = box(t, tr("Taskbar appearance"));
+    auto *small = check(look, tr("Use small icons"), g.readEntry("Small", false));
+    auto *note = box(t, tr("Notification area"));
+    note->addWidget(new QLabel(tr("Customize which icons and notifications appear in the\nnotification area.")));
+    auto *c = new QPushButton(tr("Customize..."));
+    QObject::connect(c, &QPushButton::clicked, d, [] { control(QStringLiteral("notifications")); });
+    note->addWidget(c, 0, Qt::AlignRight);
+    auto *peek = box(t, tr("Preview desktop with Aero Peek"));
+    auto *use = check(peek, tr("Use Aero Peek to preview the desktop"), g.readEntry("Peek", true));
+    t->addStretch();
+    auto *s = d->tab(tr("Start Menu"));
+    auto *priv = box(s, tr("Privacy"));
+    auto *keep = check(priv, tr("Store and display recently opened programs in the Start menu"), settings("Start").readEntry("Recent", true));
+    s->addStretch();
+    d->apply = [=]() mutable {
+        const bool changed = small->isChecked() != g.readEntry("Small", false);
+        g.writeEntry("Small", small->isChecked()), g.writeEntry("Peek", use->isChecked());
+        auto st = settings("Start");
+        st.writeEntry("Recent", keep->isChecked());
+        if (!keep->isChecked()) settings("Used").deleteGroup();
+        g.sync();
+        if (changed) Bar::self()->restyle();
+    };
+    return d;
+}
+
+static QDialog *folders() {
+    auto *d = new Property(tr("Folder Options"), {380, 440});
+    auto g = settings("Explorer");
+    auto *t = d->tab(tr("View"));
+    t->addWidget(new QLabel(tr("Advanced settings:")));
+    auto *hidden = check(t, tr("Show hidden files, folders, and drives"), g.readEntry("Hidden", false));
+    auto *ext = check(t, tr("Hide extensions for known file types"), g.readEntry("HideExtensions", true));
+    auto *foot = check(t, tr("Show the details pane"), g.readEntry("DetailsPane", true));
+    t->addStretch();
+    d->apply = [=]() mutable {
+        g.writeEntry("Hidden", hidden->isChecked()), g.writeEntry("HideExtensions", ext->isChecked()), g.writeEntry("DetailsPane", foot->isChecked());
+        g.sync();
+        for (auto *w : QApplication::topLevelWidgets()) if (auto *e = dynamic_cast<Explorer *>(w); e && e->isVisible()) e->reload();
+        Desktop::reload();
+    };
+    return d;
+}
+
+static QDialog *icons() {
+    auto *d = new Property(tr("Desktop Icon Settings"), {360, 300});
+    auto g = settings("Desktop");
+    const auto on = g.readEntry("Icons", QStringList{QStringLiteral("trash")});
+    auto *b = box(d->tab(tr("Desktop Icons")), tr("Desktop icons"));
+    QList<QPair<QCheckBox *, QString>> l;
+    for (auto [id, name] : {std::pair{"computer", "Computer"}, {"home", "User's Files"}, {"network", "Network"}, {"trash", "Recycle Bin"}, {"control", "Control Panel"}}) l << qMakePair(check(b, tr(name), on.contains(QLatin1String(id))), QString::fromLatin1(id));
+    d->apply = [=]() mutable {
+        QStringList now;
+        for (const auto &[c, id] : l) if (c->isChecked()) now << id;
+        g.writeEntry("Icons", now);
+        g.sync();
+        Desktop::reload();
+    };
+    return d;
+}
+
+static QDialog *sound() {
+    auto *d = new Property(tr("Sound"), {420, 470});
+    for (auto [name, kind, icon, say] : {std::tuple{"Playback", "sink", "audio-card", "Select a playback device below to modify its settings:"}, {"Recording", "source", "audio-input-microphone", "Select a recording device below to modify its settings:"}}) {
+        auto *t = d->tab(tr(name));
+        t->addWidget(new QLabel(tr(say)));
+        auto *l = new QListWidget;
+        l->setIconSize({48, 48});
+        t->addWidget(l);
+        auto fill = [=, k = QString::fromLatin1(kind), i = QString::fromLatin1(icon)] {
+            l->clear();
+            const QString best = output(QStringLiteral("pactl"), {QStringLiteral("get-default-") + k}).trimmed();
+            for (const auto &v : QJsonDocument::fromJson(output(QStringLiteral("pactl"), {QStringLiteral("-f"), QStringLiteral("json"), QStringLiteral("list"), k + u's'}).toUtf8()).array()) {
+                const auto o = v.toObject();
+                const QString id = o["name"].toString();
+                if (id.endsWith(QLatin1String(".monitor"))) continue;
+                auto *x = new QListWidgetItem(look::icon(i), o["description"].toString() + u'\n' + (id == best ? tr("Default Device") : tr("Ready")), l);
+                x->setData(Qt::UserRole, id);
+                if (id == best) l->setCurrentItem(x);
+            }
+        };
+        fill();
+        auto *b = new QPushButton(tr("Set Default"));
+        QObject::connect(b, &QPushButton::clicked, d, [=, k = QString::fromLatin1(kind)] {
+            if (!l->currentItem()) return;
+            output(QStringLiteral("pactl"), {QStringLiteral("set-default-") + k, l->currentItem()->data(Qt::UserRole).toString()});
+            fill();
+        });
+        t->addWidget(b, 0, Qt::AlignRight);
+    }
+    auto *t = d->tab(tr("Sounds"));
+    auto g = settings("Sounds");
+    auto *play = check(t, tr("Play Heptane startup sound"), g.readEntry("Startup", true));
+    auto *events = check(t, tr("Play sounds for program events"), g.readEntry("Events", true));
+    t->addStretch();
+    d->apply = [=]() mutable { g.writeEntry("Startup", play->isChecked()), g.writeEntry("Events", events->isChecked()), g.sync(); };
+    return d;
+}
+
+static QList<QString> pointers() {
+    auto m = QDBusMessage::createMethodCall("org.kde.KWin", "/org/kde/KWin/InputDevice", "org.freedesktop.DBus.Properties", "Get");
+    m << QStringLiteral("org.kde.KWin.InputDeviceManager") << QStringLiteral("devicesSysNames");
+    const QDBusReply<QDBusVariant> r = QDBusConnection::sessionBus().call(m);
+    QList<QString> l;
+    for (const auto &s : r.value().variant().toStringList()) {
+        QDBusInterface i("org.kde.KWin", "/org/kde/KWin/InputDevice/" + s, "org.kde.KWin.InputDevice");
+        if (i.property("pointer").toBool()) l << s;
+    }
+    return l;
+}
+
+static QDialog *mouse() {
+    auto *d = new Property(tr("Mouse Properties"), {400, 440});
+    const auto devices = pointers();
+    auto get = [&](const char *k) { return devices.isEmpty() ? QVariant() : QDBusInterface("org.kde.KWin", "/org/kde/KWin/InputDevice/" + devices.first(), "org.kde.KWin.InputDevice").property(k); };
+    auto *a = d->tab(tr("Buttons"));
+    auto *swap = check(box(a, tr("Button configuration")), tr("Switch primary and secondary buttons"), get("leftHanded").toBool());
+    auto *dc = box(a, tr("Double-click speed"));
+    auto slider = [](int lo, int hi, int v) {
+        auto *s = new QSlider(Qt::Horizontal);
+        s->setRange(lo, hi), s->setValue(v), s->setTickPosition(QSlider::TicksBelow);
+        return s;
+    };
+    auto *twice = slider(0, 10, 10 - (KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->group(QStringLiteral("KDE")).readEntry("DoubleClickInterval", 400) - 200) / 70);
+    dc->addWidget(twice);
+    a->addStretch();
+    auto *p = d->tab(tr("Pointer Options"));
+    auto *speed = slider(-10, 10, int(std::lround(get("pointerAcceleration").toDouble() * 10)));
+    auto *b = box(p, tr("Motion"));
+    b->addWidget(new QLabel(tr("Select a pointer speed:"))), b->addWidget(speed);
+    auto *exact = check(b, tr("Enhance pointer precision"), get("pointerAccelerationProfileAdaptive").toBool());
+    p->addStretch();
+    auto *w = d->tab(tr("Wheel"));
+    auto *wheel = slider(1, 20, int(std::lround(get("scrollFactor").toDouble() * 3)));
+    auto *v = box(w, tr("Vertical Scrolling"));
+    v->addWidget(new QLabel(tr("Roll the wheel one notch to scroll the following distance:"))), v->addWidget(wheel);
+    auto *natural = check(v, tr("Reverse the scrolling direction"), get("naturalScroll").toBool());
+    w->addStretch();
+    d->apply = [=] {
+        for (const auto &s : devices) {
+            QDBusInterface i("org.kde.KWin", "/org/kde/KWin/InputDevice/" + s, "org.kde.KWin.InputDevice");
+            i.setProperty("leftHanded", swap->isChecked()), i.setProperty("pointerAcceleration", speed->value() / 10.0), i.setProperty("naturalScroll", natural->isChecked()), i.setProperty("scrollFactor", wheel->value() / 3.0);
+            i.setProperty(exact->isChecked() ? "pointerAccelerationProfileAdaptive" : "pointerAccelerationProfileFlat", true);
+        }
+        auto g = KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->group(QStringLiteral("KDE"));
+        g.writeEntry("DoubleClickInterval", 200 + (10 - twice->value()) * 70);
+        g.sync();
+        QApplication::setDoubleClickInterval(200 + (10 - twice->value()) * 70);
+    };
+    return d;
+}
+
+static QDialog *keyboard() {
+    auto *d = new Property(tr("Keyboard Properties"), {400, 380});
+    auto g = KSharedConfig::openConfig(QStringLiteral("kcminputrc"))->group(QStringLiteral("Keyboard"));
+    auto *t = d->tab(tr("Speed"));
+    auto *b = box(t, tr("Character repeat"));
+    auto *delay = new QSlider(Qt::Horizontal), *rate = new QSlider(Qt::Horizontal);
+    delay->setRange(1, 4), delay->setValue(g.readEntry("RepeatDelay", 500) / 250), delay->setInvertedAppearance(true);
+    rate->setRange(2, 40), rate->setValue(int(g.readEntry("RepeatRate", 30.0)));
+    b->addWidget(new QLabel(tr("Repeat delay:"))), b->addWidget(delay), b->addWidget(new QLabel(tr("Repeat rate:"))), b->addWidget(rate);
+    b->addWidget(new QLabel(tr("Click here and hold down a key to test repeat rate:"))), b->addWidget(new QLineEdit);
+    t->addStretch();
+    d->apply = [=]() mutable { g.writeEntry("RepeatDelay", delay->value() * 250, KConfig::Notify), g.writeEntry("RepeatRate", double(rate->value()), KConfig::Notify), g.sync(), kwinReload(); };
+    return d;
+}
+
+static QDBusMessage timedate(const QString &method, const QVariantList &args) {
+    auto m = QDBusMessage::createMethodCall("org.freedesktop.timedate1", "/org/freedesktop/timedate1", "org.freedesktop.timedate1", method);
+    m.setArguments(args);
+    m.setInteractiveAuthorizationAllowed(true);
+    return QDBusConnection::systemBus().call(m, QDBus::BlockWithGui, 120000);
+}
+
+static QDialog *date() {
+    auto *d = new Property(tr("Date and Time"), {420, 440});
+    auto *t = d->tab(tr("Date and Time"));
+    QDBusInterface i("org.freedesktop.timedate1", "/org/freedesktop/timedate1", "org.freedesktop.timedate1", QDBusConnection::systemBus());
+    const bool ntp = i.property("NTP").toBool();
+    auto *when = new QDateTimeEdit(QDateTime::currentDateTime());
+    when->setDisplayFormat(QStringLiteral("dddd, MMMM d, yyyy  h:mm:ss AP"));
+    when->setCalendarPopup(true);
+    when->setEnabled(!ntp);
+    bool *touched = new bool(false);
+    QObject::connect(d, &QObject::destroyed, [touched] { delete touched; });
+    QObject::connect(when, &QDateTimeEdit::dateTimeChanged, d, [=] { if (when->hasFocus()) *touched = true; });
+    auto *tick = new QTimer(d);
+    QObject::connect(tick, &QTimer::timeout, d, [=] { if (!*touched) when->setDateTime(QDateTime::currentDateTime()); });
+    tick->start(1000);
+    t->addWidget(new QLabel(tr("Date and time:"))), t->addWidget(when);
+    t->addSpacing(8);
+    t->addWidget(section(tr("Time zone")));
+    auto *zone = new QComboBox;
+    for (const auto &[name, id] : world::zones()) zone->addItem(name, id);
+    const QString old = i.isValid() ? i.property("Timezone").toString() : QString::fromLatin1(QTimeZone::systemTimeZoneId());
+    if (zone->findData(old) < 0) zone->insertItem(0, QStringLiteral("(UTC) Coordinated Universal Time"), old);
+    zone->setCurrentIndex(zone->findData(old));
+    t->addWidget(zone);
+    t->addStretch();
+    auto *n = d->tab(tr("Internet Time"));
+    auto *sync = check(n, tr("Synchronize with an Internet time server"), ntp);
+    QObject::connect(sync, &QCheckBox::toggled, when, &QWidget::setDisabled);
+    n->addStretch();
+    d->apply = [=] {
+        if (zone->currentData().toString() != old && zone->currentIndex() >= 0) timedate(QStringLiteral("SetTimezone"), {zone->currentData(), true});
+        if (sync->isChecked() != ntp) timedate(QStringLiteral("SetNTP"), {sync->isChecked(), true});
+        if (*touched && !sync->isChecked()) timedate(QStringLiteral("SetTime"), {qlonglong(when->dateTime().toMSecsSinceEpoch() * 1000), false, true}), *touched = false;
+    };
+    return d;
+}
+
+static void adopt(const QString &to) {
+    const QStringList parts = QStringLiteral("LC_TIME LC_NUMERIC LC_MONETARY LC_PAPER LC_MEASUREMENT LC_NAME LC_ADDRESS LC_TELEPHONE LC_IDENTIFICATION").split(u' ');
+    const bool english = to.startsWith(u"en_");
+    QStringList all{QStringLiteral("LANG=") + (english ? to : QStringLiteral("en_US.UTF-8"))};
+    for (const auto &k : parts) english ? void(qunsetenv(k.toLatin1())) : void(all << k + u'=' + to);
+    for (const auto &v : std::as_const(all)) qputenv(v.section(u'=', 0, 0).toLatin1(), v.section(u'=', 1).toLatin1());
+    auto m = QDBusMessage::createMethodCall("org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager", "UnsetAndSetEnvironment");
+    QDBusConnection::sessionBus().send(m << (english ? parts : QStringList()) << all);
+    QLocale::setDefault(QLocale(to.section(u'.', 0, 0)));
+}
+
+static QDialog *region() {
+    auto *d = new Property(tr("Region and Language"), {420, 470});
+    auto *f = d->tab(tr("Formats"));
+    auto *fmt = new QComboBox;
+    for (const auto &[name, id] : world::formats()) fmt->addItem(name, id);
+    fmt->setCurrentIndex(fmt->findText(world::title(QLocale())));
+    auto *sample = new QFormLayout;
+    auto *a = new QLabel, *b = new QLabel, *c = new QLabel, *e = new QLabel;
+    sample->addRow(tr("Short date:"), a), sample->addRow(tr("Long date:"), b), sample->addRow(tr("Short time:"), c), sample->addRow(tr("Long time:"), e);
+    auto show = [=] {
+        const QLocale k(fmt->currentData().toString().section(u'.', 0, 0));
+        const auto n = QDateTime::currentDateTime();
+        a->setText(k.toString(n.date(), QLocale::ShortFormat)), b->setText(k.toString(n.date(), QLocale::LongFormat)), c->setText(k.toString(n.time(), QLocale::ShortFormat)), e->setText(k.toString(n.time(), QStringLiteral("h:mm:ss")));
+    };
+    QObject::connect(fmt, &QComboBox::currentIndexChanged, d, show);
+    show();
+    f->addWidget(new QLabel(tr("Format:"))), f->addWidget(fmt), f->addLayout(sample), f->addStretch();
+    auto *k = d->tab(tr("Keyboards and Languages"));
+    auto *list = new QListWidget;
+    auto g = KSharedConfig::openConfig(QStringLiteral("kxkbrc"))->group(QStringLiteral("Layout"));
+    const auto all = world::keyboards();
+    const auto had = g.readEntry("LayoutList", QStringLiteral("us")).split(u','), kinds = g.readEntry("VariantList", QString()).split(u',');
+    for (int i = 0; i < had.size(); ++i) {
+        const QString id = kinds.value(i).isEmpty() ? had[i] : had[i] + u':' + kinds[i];
+        const auto n = std::ranges::find(all, id, &world::List::value_type::second);
+        (new QListWidgetItem(n == all.end() ? id : n->first, list))->setData(Qt::UserRole, id);
+    }
+    auto *add = new QPushButton(tr("Add...")), *del = new QPushButton(tr("Remove"));
+    QObject::connect(add, &QPushButton::clicked, d, [=] {
+        QStringList l;
+        for (const auto &k : all) l << k.first;
+        bool ok;
+        const QString n = QInputDialog::getItem(d, tr("Add Input Language"), tr("Select the language to add:"), l, 0, false, &ok);
+        if (ok) (new QListWidgetItem(n, list))->setData(Qt::UserRole, all[l.indexOf(n)].second);
+    });
+    QObject::connect(del, &QPushButton::clicked, d, [=] { if (list->count() > 1) delete list->currentItem(); });
+    auto *row = new QHBoxLayout;
+    row->addStretch(), row->addWidget(add), row->addWidget(del);
+    k->addWidget(new QLabel(tr("Installed services:"))), k->addWidget(list), k->addLayout(row);
+    QString old = fmt->currentData().toString();
+    d->apply = [=]() mutable {
+        QStringList l, v;
+        for (int i = 0; i < list->count(); ++i) {
+            const QString id = list->item(i)->data(Qt::UserRole).toString();
+            l << id.section(u':', 0, 0), v << id.section(u':', 1);
+        }
+        g.writeEntry("LayoutList", l.join(u',')), g.writeEntry("VariantList", v.join(u',')), g.writeEntry("Use", true), g.writeEntry("Options", QStringLiteral("grp:alt_shift_toggle"));
+        g.sync();
+        QDBusConnection::sessionBus().send(QDBusMessage::createSignal("/Layouts", "org.kde.keyboard", "reloadConfig"));
+        if (const QString to = fmt->currentData().toString(); !to.isEmpty() && to != old) {
+            admin({QStringLiteral("locale"), to}, nullptr, [to](int code, const QString &) { if (!code) adopt(to); });
+            old = to;
+        }
+    };
+    return d;
+}
+
+static QDialog *startup() {
+    auto *d = new Property(tr("System Configuration"), {560, 430});
+    auto *t = new QTreeWidget, *s = new QTreeWidget;
+    d->tab(tr("Startup"))->addWidget(t);
+    d->tab(tr("Services"))->addWidget(s);
+    t->setHeaderLabels({tr("Startup Item"), tr("Command")}), s->setHeaderLabels({tr("Service"), tr("Status")});
+    const QString own = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/autostart/";
+    QMap<QString, QString> found;
+    for (const QString &dir : {QStringLiteral("/etc/xdg/autostart/"), own}) for (const auto &f : QDir(dir).entryList({QStringLiteral("*.desktop")})) found[f] = dir + f;
+    for (auto it = found.begin(); it != found.end(); ++it) {
+        const KDesktopFile f(it.value());
+        auto *i = new QTreeWidgetItem(t, {f.readName(), f.desktopGroup().readEntry("Exec")});
+        i->setCheckState(0, f.desktopGroup().readEntry("Hidden", false) ? Qt::Unchecked : Qt::Checked);
+        i->setData(0, Qt::UserRole, it.value());
+    }
+    for (const auto &l : output(QStringLiteral("systemctl"), {QStringLiteral("list-unit-files"), QStringLiteral("--type=service"), QStringLiteral("--state=enabled,disabled"), QStringLiteral("--no-legend"), QStringLiteral("--no-pager")}).split(u'\n', Qt::SkipEmptyParts)) {
+        const auto c = l.simplified().split(u' ');
+        if (c[0].contains(u'@')) continue;
+        auto *i = new QTreeWidgetItem(s, {c[0].section(u'.', 0, 0), c.value(1)});
+        i->setCheckState(0, c.value(1) == u"enabled" ? Qt::Checked : Qt::Unchecked);
+        i->setData(0, Qt::UserRole, i->checkState(0));
+    }
+    for (auto *w : {t, s}) w->setRootIsDecorated(false), w->resizeColumnToContents(0);
+    d->apply = [=] {
+        for (int n = 0; n < t->topLevelItemCount(); ++n) {
+            auto *i = t->topLevelItem(n);
+            const QString from = i->data(0, Qt::UserRole).toString(), to = own + QFileInfo(from).fileName();
+            const bool on = i->checkState(0) == Qt::Checked;
+            if (KDesktopFile(from).desktopGroup().readEntry("Hidden", false) != on) continue;
+            QDir().mkpath(own);
+            if (from != to) QFile::copy(from, to);
+            KDesktopFile f(to);
+            f.desktopGroup().writeEntry("Hidden", !on);
+            f.sync();
+        }
+        QStringList yes, no;
+        for (int n = 0; n < s->topLevelItemCount(); ++n) {
+            auto *i = s->topLevelItem(n);
+            if (i->checkState(0) == i->data(0, Qt::UserRole).toInt()) continue;
+            (i->checkState(0) ? yes : no) << i->text(0);
+            i->setData(0, Qt::UserRole, i->checkState(0));
+        }
+        if (!yes.isEmpty()) admin(QStringList{QStringLiteral("service"), QStringLiteral("enable")} + yes, nullptr);
+        if (!no.isEmpty()) admin(QStringList{QStringLiteral("service"), QStringLiteral("disable")} + no, nullptr);
+    };
+    return d;
+}
+
+bool controlDialog(const QString &id) {
+    static const QHash<QString, QDialog *(*)()> all{{"taskbar", taskbar}, {"folders", folders}, {"icons", icons}, {"sound", sound}, {"mouse", mouse}, {"keyboard", keyboard}, {"date", date}, {"region", region}, {"startup", startup}};
+    const auto f = all.value(id);
+    if (!f) return false;
+    static QHash<QString, QPointer<QDialog>> open;
+    auto &d = open[id];
+    if (!d) {
+        static const QHash<QString, QString> pics{{"taskbar", "preferences-system"}, {"folders", "folder"}, {"icons", "user-desktop"}, {"sound", "audio-volume-high"}, {"mouse", "input-mouse"}, {"keyboard", "input-keyboard"}, {"date", "preferences-system-time"}, {"region", "preferences-desktop-locale"}, {"startup", "preferences-system"}};
+        d = f();
+        d->setWindowIcon(look::icon(pics[id]));
+    }
+    d->show();
+    d->activateWindow();
+    return true;
+}

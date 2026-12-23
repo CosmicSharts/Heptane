@@ -1,0 +1,7 @@
+[Plymouth Theme]
+Name=Heptane
+ModuleName=heptane
+
+[script]
+ImageDir=/usr/share/plymouth/themes/heptane
+ScriptFile=/usr/share/plymouth/themes/heptane/heptane.script

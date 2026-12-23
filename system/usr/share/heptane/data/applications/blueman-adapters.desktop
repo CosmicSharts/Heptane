@@ -1,0 +1,8 @@
+[Desktop Entry]
+NoDisplay=true
+Name=Bluetooth Adapters
+Type=Application
+Exec=blueman-adapters
+Icon=blueman-device
+Terminal=false
+StartupNotify=true

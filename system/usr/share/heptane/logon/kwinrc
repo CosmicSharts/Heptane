@@ -1,0 +1,13 @@
+[Plugins]
+glassEnabled=false
+heptane_fxEnabled=false
+heptaneEnabled=false
+translucencyEnabled=false
+slidingpopupsEnabled=false
+windowviewEnabled=false
+overviewEnabled=false
+tileseditorEnabled=false
+zoomEnabled=false
+
+[ElectricBorders]
+Top=None

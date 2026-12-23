@@ -1,0 +1,9 @@
+Unattended-Upgrade::Origins-Pattern {
+  "origin=Ubuntu,suite=resolute";
+  "origin=Ubuntu,suite=resolute-security";
+  "origin=Ubuntu,suite=resolute-updates";
+  "site=packages.mozilla.org";
+  "origin=LP-PPA-mozillateam";
+};
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";

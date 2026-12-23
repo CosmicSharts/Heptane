@@ -1,0 +1,30 @@
+[kwin]
+Window Close=Alt+F4,Alt+F4,Close Window
+Window Operations Menu=Alt+Space,Alt+F3,Window Menu
+Walk Through Windows=Alt+Tab,Alt+Tab,Walk Through Windows
+Walk Through Windows (Reverse)=Alt+Shift+Tab,Alt+Shift+Tab,Walk Through Windows (Reverse)
+Walk Through Windows Alternative=Meta+Tab,none,Walk Through Windows Alternative
+Walk Through Windows Alternative (Reverse)=Meta+Shift+Tab,none,Walk Through Windows Alternative (Reverse)
+Walk Through Windows of Current Application=none,Alt+`,Walk Through Windows of Current Application
+Walk Through Windows of Current Application (Reverse)=none,Alt+~,Walk Through Windows of Current Application (Reverse)
+Window to Next Screen=Meta+Shift+Right,Meta+Shift+Right,Move Window to Next Screen
+Window to Previous Screen=Meta+Shift+Left,Meta+Shift+Left,Move Window to Previous Screen
+Window Quick Tile Left=none,Meta+Left,Quick Tile Window to the Left
+Window Quick Tile Right=none,Meta+Right,Quick Tile Window to the Right
+Window Quick Tile Top=none,Meta+Up,Quick Tile Window to the Top
+Window Quick Tile Bottom=none,Meta+Down,Quick Tile Window to the Bottom
+Window Maximize=none,Meta+PgUp,Maximize Window
+Window Minimize=none,Meta+PgDown,Minimize Window
+Show Desktop=none,Meta+D,Peek at Desktop
+Overview=none,Meta+W,Toggle Overview
+Grid View=none,Meta+G,Toggle Grid View
+Edit Tiles=none,Meta+T,Toggle Tiles Editor
+Kill Window=none,Meta+Ctrl+Esc,Kill Window
+Activate Window Demanding Attention=none,Meta+Ctrl+A,Activate Window Demanding Attention
+Switch Window Up=none,Meta+Alt+Up,Switch to Window Above
+Switch Window Down=none,Meta+Alt+Down,Switch to Window Below
+Switch Window Left=none,Meta+Alt+Left,Switch to Window to the Left
+Switch Window Right=none,Meta+Alt+Right,Switch to Window to the Right
+view_zoom_in=Meta++\tMeta+=,Meta++\tMeta+=,Zoom In
+view_zoom_out=Meta+-,Meta+-,Zoom Out
+view_actual_size=Meta+Esc,Meta+0,Zoom to Actual Size

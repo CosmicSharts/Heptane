@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install Program
+Exec=heptane install %f
+Icon=package-x-generic
+NoDisplay=true
+MimeType=application/vnd.debian.binary-package;application/x-deb;

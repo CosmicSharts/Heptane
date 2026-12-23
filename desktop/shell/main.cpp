@@ -1,0 +1,163 @@
+#include "control.h"
+#include <KGlobalAccel>
+#include <KIdleTime>
+#include <KWindowSystem>
+
+void startPortal();
+void installPackage(const QString &path);
+
+static KConfigGroup memory() { return KSharedConfig::openConfig(QStringLiteral("heptane-places"), KConfig::SimpleConfig)->group(QStringLiteral("Windows")); }
+
+class Shell : public QObject {
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.heptane.Shell")
+public Q_SLOTS:
+    void Start() { ::Start::self()->toggle(); }
+    void Run() { runDialog(); }
+    void Explore(const QString &url) { explore(url.isEmpty() ? QUrl() : files::parse(url)); }
+    void Control(const QString &page) { control(page); }
+    void Open(const QString &url) { open(files::parse(url)); }
+    void ShowDesktop() { Windows::self()->toggleDesktop(); }
+    void Lock() { Power::lock(); }
+    void Security() { securityScreen(); }
+    void End(const QString &method) { endSession(method); }
+    void About() { aboutDialog(); }
+    void Shutdown() { shutdownDialog(); }
+    void Install(const QString &path) { installPackage(path); }
+    void Wallpaper(const QString &path) { setWallpaper(path); }
+    QString Places() {
+        QJsonObject o;
+        const auto g = memory();
+        for (const auto &k : g.keyList()) o[k] = QJsonArray::fromVariantList(QVariantList{g.readEntry(k, QList<int>{0, 0})[0], g.readEntry(k, QList<int>{0, 0}).value(1)});
+        return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
+    }
+    void Placed(const QString &app, const QString &at) { memory().writeEntry(app, at); }
+    void Snip() { snippingTool(); }
+    void Note() { stickyNotes(true); }
+    QStringList Tasks() {
+        QStringList l;
+        for (auto *w : std::as_const(Windows::self()->all)) {
+            if (w->skipTaskbar()) continue;
+            const auto a = Windows::self()->app(w);
+            l << QString::fromUtf8(w->uuid()) << Windows::title(w) << (a ? a->icon() : QString()) << QString::number(w->pid());
+        }
+        return l;
+    }
+    void EndTask(const QString &id) { for (auto *w : std::as_const(Windows::self()->all)) if (w->uuid() == id.toUtf8()) return w->requestClose(); }
+    void SwitchTo(const QString &id) { for (auto *w : std::as_const(Windows::self()->all)) if (w->uuid() == id.toUtf8()) return w->requestActivate(); }
+};
+
+static void play(const QString &name) {
+    QProcess::startDetached(QStringLiteral("pw-play"), {QStringLiteral("/usr/share/sounds/heptane/stereo/%1.oga").arg(name)});
+}
+
+void idleRules() {
+    auto *k = KIdleTime::instance();
+    static bool wired = false, dark = false;
+    static QHash<int, QString> rules;
+    k->removeAllIdleTimeouts();
+    rules.clear();
+    const auto g = settings("Power");
+    if (const int m = g.readEntry("DisplayOff", 10)) rules[k->addIdleTimeout(m * 60000)] = QStringLiteral("off");
+    if (const int m = g.readEntry("Sleep", 30)) rules[k->addIdleTimeout(m * 60000)] = QStringLiteral("sleep");
+    if (wired) return;
+    wired = true;
+    QObject::connect(k, &KIdleTime::timeoutReached, k, [k](int id) {
+        if (rules.value(id) == u"sleep") return Power::act(QStringLiteral("Suspend"));
+        dark = true;
+        if (settings("Power").readEntry("Lock", true)) Power::lock();
+        QProcess::startDetached(QStringLiteral("kscreen-doctor"), {QStringLiteral("--dpms"), QStringLiteral("off")});
+        k->catchNextResumeEvent();
+    });
+    QObject::connect(k, &KIdleTime::resumingFromIdle, k, [] {
+        if (dark) QProcess::startDetached(QStringLiteral("kscreen-doctor"), {QStringLiteral("--dpms"), QStringLiteral("on")});
+        dark = false;
+    });
+}
+
+static void media(const QString &method) {
+    auto bus = QDBusConnection::sessionBus();
+    for (const auto &n : bus.interface()->registeredServiceNames().value())
+        if (n.startsWith(QLatin1String("org.mpris.MediaPlayer2."))) return void(bus.send(QDBusMessage::createMethodCall(n, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", method)));
+}
+
+static void shortcuts() {
+    auto bind = [](const char *id, const QString &name, const QList<QKeySequence> &keys, auto go) {
+        auto *a = new QAction(name, qApp);
+        a->setObjectName(QLatin1String(id));
+        QObject::connect(a, &QAction::triggered, qApp, go);
+        KGlobalAccel::self()->setGlobalShortcut(a, keys);
+    };
+    const auto win = [](Qt::Key k, Qt::KeyboardModifiers m = {}) { return QKeySequence(QKeyCombination(Qt::MetaModifier | m, k)); };
+    bind("start", QStringLiteral("Start"), {QKeySequence(Qt::Key_Meta), QKeySequence(Qt::CTRL | Qt::Key_Escape)}, [] { Start::self()->toggle(); });
+    bind("explorer", QStringLiteral("Explorer"), {win(Qt::Key_E)}, [] { explore(QUrl(QStringLiteral("computer:/"))); });
+    bind("run", QStringLiteral("Run"), {win(Qt::Key_R)}, [] { runDialog(); });
+    bind("desktop", QStringLiteral("Show desktop"), {win(Qt::Key_D)}, [] { Windows::self()->toggleDesktop(); });
+    bind("lock", QStringLiteral("Lock"), {win(Qt::Key_L)}, [] { Power::lock(); });
+    bind("find", QStringLiteral("Search"), {win(Qt::Key_F)}, [] { explore(QUrl::fromLocalFile(QDir::homePath())); });
+    bind("system", QStringLiteral("System"), {win(Qt::Key_Pause)}, [] { control(QStringLiteral("system")); });
+    bind("ease", QStringLiteral("Ease of Access"), {win(Qt::Key_U)}, [] { control(QStringLiteral("ease")); });
+    bind("project", QStringLiteral("Project"), {win(Qt::Key_P)}, [] { control(QStringLiteral("display")); });
+    bind("tasks", QStringLiteral("Task Manager"), {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Escape)}, [] { launch(QStringLiteral("heptane-taskmgr.desktop")); });
+    bind("security", QStringLiteral("Security"), {QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_Delete)}, [] { securityScreen(); });
+    bind("snip", QStringLiteral("Snipping Tool"), {QKeySequence(Qt::META | Qt::SHIFT | Qt::Key_S)}, [] { snippingTool(); });
+    bind("print", QStringLiteral("Copy screen"), {QKeySequence(Qt::Key_Print)}, [] { Windows::self()->captureScreen(QGuiApplication::primaryScreen()->name(), qApp, copy); });
+    bind("printwindow", QStringLiteral("Copy window"), {QKeySequence(Qt::ALT | Qt::Key_Print)}, [] { if (auto *w = Windows::self()->active()) Windows::self()->capture(w, qApp, copy, true); });
+    bind("minimize", QStringLiteral("Minimize all"), {win(Qt::Key_M)}, [] { for (auto *w : Windows::self()->all) if (!w->skipTaskbar() && !w->isMinimized()) w->requestToggleMinimized(); });
+    bind("restore", QStringLiteral("Restore all"), {win(Qt::Key_M, Qt::ShiftModifier)}, [] { for (auto *w : Windows::self()->all) if (!w->skipTaskbar() && w->isMinimized()) w->requestToggleMinimized(); });
+    for (int i = 0; i < 9; ++i) bind(qPrintable(QStringLiteral("task%1").arg(i + 1)), QStringLiteral("Taskbar %1").arg(i + 1), {win(Qt::Key(Qt::Key_1 + i))}, [i] { Bar::self()->activateTask(i); });
+    auto *a = Audio::self();
+    bind("up", QStringLiteral("Volume up"), {QKeySequence(Qt::Key_VolumeUp)}, [a] { a->set(a->volume + 2); });
+    bind("down", QStringLiteral("Volume down"), {QKeySequence(Qt::Key_VolumeDown)}, [a] { a->set(a->volume - 2); });
+    bind("mute", QStringLiteral("Mute"), {QKeySequence(Qt::Key_VolumeMute)}, [a] { a->mute(!a->muted); });
+    bind("play", QStringLiteral("Play/Pause"), {QKeySequence(Qt::Key_MediaPlay), QKeySequence(Qt::Key_MediaTogglePlayPause)}, [] { media(QStringLiteral("PlayPause")); });
+    bind("next", QStringLiteral("Next"), {QKeySequence(Qt::Key_MediaNext)}, [] { media(QStringLiteral("Next")); });
+    bind("previous", QStringLiteral("Previous"), {QKeySequence(Qt::Key_MediaPrevious)}, [] { media(QStringLiteral("Previous")); });
+    auto light = [](int step) { QProcess::startDetached(QStringLiteral("brightnessctl"), {QStringLiteral("set"), step > 0 ? QStringLiteral("5%+") : QStringLiteral("5%-")}); };
+    bind("brighter", QStringLiteral("Brightness up"), {QKeySequence(Qt::Key_MonBrightnessUp)}, [light] { light(1); });
+    bind("dimmer", QStringLiteral("Brightness down"), {QKeySequence(Qt::Key_MonBrightnessDown)}, [light] { light(-1); });
+}
+
+int main(int argc, char **argv) {
+    qputenv("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1");
+    QApplication app(argc, argv);
+    app.setApplicationName(QStringLiteral("heptane-shell"));
+    app.setDesktopFileName(QStringLiteral("heptane-shell"));
+    app.setQuitOnLastWindowClosed(false);
+    app.setWindowIcon(look::icon(QStringLiteral("heptane-explorer")));
+    app.setFont(look::font());
+
+    Shell shell;
+    auto bus = QDBusConnection::sessionBus();
+    if (!bus.registerService(QStringLiteral("org.heptane.Shell"))) return 0;
+    bus.registerObject(QStringLiteral("/Shell"), &shell, QDBusConnection::ExportAllSlots);
+    files::setup();
+
+    QHash<QScreen *, Desktop *> desks;
+    auto add = [&](QScreen *s) { desks[s] = new Desktop(s); };
+    Bar::self()->show();
+    for (auto *s : app.screens()) add(s);
+    QObject::connect(&app, &QGuiApplication::screenAdded, &app, add);
+    QObject::connect(&app, &QGuiApplication::screenRemoved, &app, [&](QScreen *s) { delete desks.take(s); });
+    QObject::connect(&app, &QGuiApplication::primaryScreenChanged, &app, [&] {
+        qDeleteAll(desks);
+        desks.clear();
+        for (auto *s : app.screens()) add(s);
+    });
+
+    QTimer::singleShot(0, &app, [] {
+        shortcuts();
+        Notes::self();
+        startPortal();
+        startConsent();
+        stickyNotes();
+        idleRules();
+        QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("--user"), QStringLiteral("start"), QStringLiteral("heptane-session.target")});
+        if (settings("Sounds").readEntry("Startup", true) && !qEnvironmentVariableIsSet("HEPTANE_RESTARTED")) play(QStringLiteral("desktop-login"));
+    });
+    QTimer::singleShot(1200, &app, [] { Start::self(); });
+    QTimer::singleShot(15000, &app, [] { Start::self()->warm(); });
+    return app.exec();
+}
+
+#include "main.moc"
