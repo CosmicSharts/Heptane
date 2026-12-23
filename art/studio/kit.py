@@ -19,7 +19,7 @@ def start(w, h, samples=128, view='AgX', look='None', clear=False, noise_limit=.
     p.get_devices()
     for d in p.devices:
         d.use = d.type != 'CPU'
-    s.cycles.device = 'GPU' if any(d.use for d in p.devices) else 'CPU'
+    s.cycles.device = 'GPU' if any(d.use for d in p.devices) and not os.environ.get('CPU') else 'CPU'
     s.cycles.samples, s.cycles.use_adaptive_sampling, s.cycles.adaptive_threshold = samples, True, noise_limit
     s.cycles.use_denoising, s.cycles.denoiser = True, 'OPENIMAGEDENOISE'
     s.cycles.max_bounces, s.cycles.transmission_bounces, s.cycles.glossy_bounces = 16, 14, 8
@@ -28,6 +28,7 @@ def start(w, h, samples=128, view='AgX', look='None', clear=False, noise_limit=.
     s.cycles.sample_clamp_indirect = 8
     s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = w, h, 100
     s.render.film_transparent = clear
+    s.cycles.film_transparent_glass, s.cycles.film_transparent_roughness = clear, .4
     s.view_settings.view_transform, s.view_settings.look = view, look
     s.world = bpy.data.worlds.new('w')
     s.world.use_nodes = True
@@ -298,7 +299,7 @@ def studio(size=768, samples=96, at=(0, 0, 1), dist=12, lens=110, high=16, side=
     a, b = math.radians(high), math.radians(side)
     eye((at[0] + dist * math.sin(b) * math.cos(a), at[1] - dist * math.cos(b) * math.cos(a), at[2] + dist * math.sin(a)), at, lens)
     lamp((-4.2, -5.2, 6.4), (0, 0, .8), 3.2, 620 * key, 0xfffaf2)['away'] = 1
-    lamp((-1.5, -1.3, 9), (0, 0, 0), 3.4, 760, 0xffffff)['floor'] = 1
+    lamp((-.9, -1.0, 9), (0, 0, 0), 2.6, 760, 0xffffff)['floor'] = 1
     lamp((5.4, -2.4, 3.4), (0, 0, 1), 1.2, 150 * key, 0xe8f3ff, 4)['away'] = 1
     lamp((1.6, 5.2, 5.2), (0, 0, 1), 3, 260 * key, 0xf2f8ff, 1.2)['away'] = 1
     if floor:

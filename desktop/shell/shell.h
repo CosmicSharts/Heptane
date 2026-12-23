@@ -237,6 +237,8 @@ public:
     int anchorX(QWidget *flyout) const;
     void setStartOpen(bool on) { startOpen = on; update(); }
     void restyle();
+    void focusTasks() { focus(Button); }
+    void focusTray() { focus(Chevron); }
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -251,9 +253,15 @@ protected:
     void dragEnterEvent(QDragEnterEvent *) override;
     void dragMoveEvent(QDragMoveEvent *) override;
     void dropEvent(QDropEvent *) override;
+    void keyPressEvent(QKeyEvent *) override;
+    void focusOutEvent(QFocusEvent *) override;
 
 private:
     enum Part { Nothing, Orb, Button, Chevron, Item, Action, Battery, Net, Sound, Clock, Edge };
+    void focus(Part part);
+    void unfocus();
+    void step(int by);
+    void showHot();
     struct Hit {
         Part part = Nothing;
         int index = 0;
@@ -274,7 +282,7 @@ private:
     QList<QPair<Hit, QRect>> zones;
     Hit hot, down;
     QPoint mouse, grab;
-    bool dragging = false, startOpen = false, compact = false;
+    bool dragging = false, startOpen = false, compact = false, keys = false;
     QTimer hover, peekTimer, dwell;
     friend class HiddenIcons;
 private Q_SLOTS:

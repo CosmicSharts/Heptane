@@ -93,6 +93,12 @@ static void shortcuts() {
     bind("explorer", QStringLiteral("Explorer"), {win(Qt::Key_E)}, [] { explore(QUrl(QStringLiteral("computer:/"))); });
     bind("run", QStringLiteral("Run"), {win(Qt::Key_R)}, [] { runDialog(); });
     bind("desktop", QStringLiteral("Show desktop"), {win(Qt::Key_D)}, [] { Windows::self()->toggleDesktop(); });
+    bind("bar", QStringLiteral("Taskbar"), {win(Qt::Key_T)}, [] { Bar::self()->focusTasks(); });
+    bind("tray", QStringLiteral("Notification area"), {win(Qt::Key_B)}, [] { Bar::self()->focusTray(); });
+    bind("peek", QStringLiteral("Peek at desktop"), {win(Qt::Key_Space)}, [] {});
+    QObject::connect(KGlobalAccel::self(), &KGlobalAccel::globalShortcutActiveChanged, qApp, [](QAction *a, bool on) {
+        if (a->objectName() == u"peek") Windows::self()->peek(on ? QStringList{QStringLiteral("{00000000-0000-0000-0000-000000000000}")} : QStringList());
+    });
     bind("lock", QStringLiteral("Lock"), {win(Qt::Key_L)}, [] { Power::lock(); });
     bind("find", QStringLiteral("Search"), {win(Qt::Key_F)}, [] { explore(QUrl::fromLocalFile(QDir::homePath())); });
     bind("system", QStringLiteral("System"), {win(Qt::Key_Pause)}, [] { control(QStringLiteral("system")); });

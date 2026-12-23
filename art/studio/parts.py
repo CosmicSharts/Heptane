@@ -73,7 +73,13 @@ def rules(x, y, w, n, gap, thick, tone=0x9db4cc, z=.006, last=.6):
 
 def leaf(w, h, cut=0, body=(), tone=0xfdfdfb, thick=.012):
     pts = [(0, 0, .012), (w, 0, .012), (w, h - cut, 0), (w - cut, h, 0), (0, h, .012)] if cut else [(0, 0, .012), (w, 0, .012), (w, h, .012), (0, h, .012)]
-    out = [flat(rounded(pts), thick, .003, paper(tone))]
+    face = paper(tone)
+    fade(face, 0xdfe7ef, 0xffffff, 'Y', -.1 * h, .75 * h)
+    out = [flat(rounded(pts), thick, .003, face)]
+    k = .014
+    edge = flat(rounded([(x + (k if x > w / 2 else -k), y + (k if y > h / 2 else -k), *r) for x, y, *r in pts]), thick * .5, .002, solid(0x8b9cae, .7))
+    edge.location.z = -thick * .3
+    out.append(edge)
     if cut:
         v = [(w - cut, h, thick / 2), (w, h - cut, thick / 2)]
         n, r = 8, cut * .72
@@ -178,12 +184,22 @@ def star(r=.62, c=(0xffd21e, 0xf08c00)):
     return [prism(rounded(p, 6), .16, .05, 8, .11, mat=k, rings=24)]
 
 
+def curve(prof, n=6):
+    p = [prof[0], *prof, prof[-1]]
+    out = []
+    for i in range(1, len(p) - 2):
+        for k in range(n):
+            t = k / n
+            out.append(tuple(.5 * (2 * p[i][j] + (p[i + 1][j] - p[i - 1][j]) * t + (2 * p[i - 1][j] - 5 * p[i][j] + 4 * p[i + 1][j] - p[i + 2][j]) * t * t + (3 * p[i][j] - 3 * p[i + 1][j] + p[i + 2][j] - p[i - 1][j]) * t ** 3) for j in (0, 1)))
+    return [(max(0, r), z) for r, z in out] + [prof[-1]]
+
+
 def bust(shirt=(0x4aa8f0, 0x1259a8), hair=0x5a3516, skin=0xf2c79c):
     k, s, h = gloss(shirt[0], .6), solid(skin, .45, coat=.25), solid(hair, .5, coat=.3)
     fade(k, shirt[1], shirt[0], 'Z', 0, .7)
     s.node_tree.nodes['Principled BSDF'].inputs['Subsurface Weight'].default_value = .25
     s.node_tree.nodes['Principled BSDF'].inputs['Subsurface Scale'].default_value = .08
-    b = lathe([(0, 0), (.50, 0), (.545, .03), (.56, .10), (.55, .24), (.50, .38), (.40, .49), (.27, .56), (.17, .60), (0, .61)], k)
+    b = lathe([(0, 0)] + curve([(.50, 0), (.545, .03), (.56, .10), (.55, .24), (.50, .38), (.40, .49), (.27, .56), (.17, .60), (0, .61)]), k, 160)
     b.scale = (1, .62, 1)
     n = lathe([(0, .5), (.125, .5), (.115, .62), (.13, .74), (0, .74)], s)
     f = ball(.265, (0, -.01, .93), s)
@@ -387,7 +403,9 @@ def crumple(r, at, seed, tone=0xf6f8fa):
 def bin_(full=False):
     g = glass(0xffffff, .16, 1.42, name='bin')
     b = g.node_tree.nodes['Principled BSDF']
-    put(b, Base_Color=rgb(0xe3eef6))
+    put(b, Base_Color=rgb(0xe9f3fa))
+    b.inputs['Transmission Weight'].default_value = .72
+    b.inputs['Emission Color'].default_value, b.inputs['Emission Strength'].default_value = rgb(0xd2e8fa), .30
     b.inputs['Coat Weight'].default_value, b.inputs['Coat Roughness'].default_value = 1, .03
     r0, r1, H = .60, .82, 1.62
     lathe([(0, .03), (r0 - .03, .03), (r0, .07), (r1, H), (r1 - .045, H), (r0 - .045, .10), (0, .10)], g, 128)
@@ -706,8 +724,8 @@ def carton(open_=True):
     return m
 
 
-def padlock(c=(0xffd86a, 0xd8920e)):
-    k = solid(c[0], .2, 1)
+def padlock(c=(0xfff0b4, 0xf2b63a)):
+    k = solid(c[0], .24, .8, .6)
     fade(k, c[1], c[0], 'Y', -.4, .4)
     b = slab(1.0, .82, .36, .12, .05, 8, .02, mat=k)
     s = tube([(-.31, .30, 0), (-.31, .62, 0)] + [(-.31 * math.cos(a), .62 + .31 * math.sin(a), 0) for a in (math.pi * i / 24 for i in range(25))] + [(.31, .30, 0)], .085, chrome(0xe6ebf0, .1), seg=12)
@@ -717,8 +735,8 @@ def padlock(c=(0xffd86a, 0xd8920e)):
     return [b, s, *h]
 
 
-def key_(c=(0xffe28a, 0xd99a14), size=1):
-    k = solid(c[0], .18, 1)
+def key_(c=(0xfff0b4, 0xf2b63a), size=1):
+    k = solid(c[0], .22, .8, .6)
     fade(k, c[1], c[0], 'Y', -.6, .6)
     bow = flat(disc(0, .52, .36, n=72), .11, .045, k, holes=(disc(0, .62, .13, n=48)[::-1],))
     stem = flat(rounded([(-.075, .22), (.075, .22), (.075, -.90, .03), (-.02, -.98, .02), (-.075, -.92, .02)][::-1]), .10, .03, k)
@@ -741,7 +759,7 @@ def tower(c=(0x59626c, 0x14181c)):
     r = lathe([(.075, 0), (.085, .012), (.10, .012), (.105, 0)], chrome(), 48)
     up(r, (0, -.768, .98))
     up(lathe([(0, .004), (.07, .004)], glow(0x63c8ff, 3), 32), (0, -.768, .98))
-    lamp((0, -1.0, .98), (0, -.7, .98), .16, 1.6, 0x63c8ff)
+    lamp((0, -1.0, .98), (0, -.7, .98), .16, 1.6, 0x63c8ff).visible_glossy = False
     for i in range(7):
         up(slab(.42, .018, .012, .006, .002, 3, 0, mat=solid(0x3b444d, .4)), (0, -.768, .36 + i * .045))
 
@@ -793,7 +811,7 @@ def mouse():
         tube(c, .012, s)
     w = lathe([(0, -.05), (.10, -.05), (.13, -.03), (.13, .03), (.10, .05), (0, .05)], solid(0x2f3840, .5, coat=.5), 48)
     w.rotation_euler, w.location = (0, math.radians(90), 0), (0, -.52, .43)
-    up_ = cable([(0, .86, .12), (.05, 1.15, .06), (.35, 1.45, .05), (.95, 1.50, .05)], .035, 0xb8c2cc)
+    up_ = cable([(0, .86, .12), (-.02, 1.08, .07), (.08, 1.30, .05), (.32, 1.38, .05), (.54, 1.24, .05), (.64, .98, .05)], .035, 0xa9b4bf)
     return b
 
 
@@ -919,10 +937,13 @@ def pencil(c=0xffc21c):
 
 def battery(level=.8):
     m = chrome(0xdfe5ea, .16)
-    g = lathe([(.33, .14), (.33, 1.42)], glass(0xeef6fb, 0, 1.3), 96)
-    g.modifiers.new('s', 'SOLIDIFY').thickness = .025
+    c = glass(0xf2f9ff, 0, 1.02)
+    c.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 1
+    lathe([(.33, .14), (.33, 1.42)], c, 96)
     k = gloss(0x57c62e, 1, .2)
     fade(k, 0x2d8c10, 0xa2ec62, 'X', -.3, .3)
+    b = k.node_tree.nodes['Principled BSDF']
+    b.inputs['Emission Color'].default_value, b.inputs['Emission Strength'].default_value = rgb(0x6fe03a), .35
     lathe([(0, .15), (.29, .15), (.295, .17), (.295, .15 + 1.25 * level), (.28, .17 + 1.25 * level), (0, .17 + 1.25 * level)], k, 96)
     lathe([(0, 0), (.34, 0), (.36, .02), (.36, .13), (.34, .15), (0, .15)], m, 96)
     lathe([(0, 1.41), (.34, 1.41), (.36, 1.43), (.36, 1.52), (.33, 1.56), (.14, 1.57), (.135, 1.66), (.12, 1.68), (0, 1.68)], m, 96)
@@ -930,8 +951,7 @@ def battery(level=.8):
 
 def flag(c=0xffffff, pole=1.8):
     m = solid(c, .4, coat=.4)
-    b = m.node_tree.nodes['Principled BSDF']
-    b.inputs['Subsurface Weight'].default_value = .2
+    fade(m, 0x9fc4ea, 0xffffff, 'Y', -.17, .10)
     f = lambda x, y: (x + .62, .16 * math.sin((x + .55) * 4.6) * (x + .60) / 1.2, y + 1.34 + .06 * math.sin((x + .6) * 4.2))
     s = sheet(1.16, .72, 60, 20, f, m, 'flag')
     s.modifiers.new('s', 'SOLIDIFY').thickness = .02

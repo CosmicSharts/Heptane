@@ -383,6 +383,7 @@ void Bar::mouseMoveEvent(QMouseEvent *e) {
 }
 
 void Bar::mousePressEvent(QMouseEvent *e) {
+    unfocus();
     down = at(e->position().toPoint());
     grab = e->position().toPoint();
     if (e->button() == Qt::LeftButton && down.part == Orb) Start::self()->toggle();
@@ -489,14 +490,27 @@ void Bar::context(Hit h, QPoint at) {
     }
 }
 
+static void windows(const char *action) {
+    auto m = QDBusMessage::createMethodCall("org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component", "invokeShortcut");
+    m << QString::fromLatin1(action);
+    QDBusConnection::sessionBus().send(m);
+}
+
 void Bar::barMenu(QPoint at) {
     auto *m = new QMenu(this);
-    auto all = [](auto test, auto act) { for (auto *w : Windows::self()->all) if (!w->skipTaskbar() && test(w)) act(w); };
+    static QString undo;
+    const bool any = std::ranges::any_of(Windows::self()->all, [](Window *w) { return !w->skipTaskbar() && !w->isMinimized(); });
+    for (const auto &[text, back, id] : {std::tuple{tr("Cascade windows"), tr("Undo Cascade"), "heptane cascade"}, {tr("Show windows stacked"), tr("Undo Show stacked"), "heptane stacked"}, {tr("Show windows side by side"), tr("Undo Show side by side"), "heptane beside"}})
+        m->addAction(text, [back, id] { windows(id), undo = back; })->setEnabled(any);
     m->addAction(tr("Show the desktop"), [] { Windows::self()->toggleDesktop(); });
-    m->addAction(tr("Minimize all windows"), [=] { all([](Window *w) { return !w->isMinimized(); }, [](Window *w) { w->requestToggleMinimized(); }); });
+    if (!undo.isEmpty()) m->addAction(undo, [] { windows("heptane undo"), undo.clear(); });
     m->addSeparator();
     m->addAction(tr("Start Task Manager"), [] { launch(QStringLiteral("heptane-taskmgr.desktop")); });
     m->addSeparator();
+    auto *lock = m->addAction(tr("Lock the taskbar"));
+    lock->setCheckable(true);
+    lock->setChecked(settings("Taskbar").readEntry("Locked", true));
+    connect(lock, &QAction::toggled, [](bool on) { auto g = settings("Taskbar"); g.writeEntry("Locked", on); g.sync(); });
     m->addAction(tr("Properties"), [] { control(QStringLiteral("taskbar")); });
     showMenu(m, this, at);
 }
@@ -563,7 +577,64 @@ void Bar::wheelEvent(QWheelEvent *e) {
     if (h.part == Item) Tray::self()->scroll(h.index, e->angleDelta().y());
 }
 
+void Bar::focus(Part part) {
+    auto *l = Layer::get(windowHandle());
+    if (keys && part == Button) return step(1);
+    keys = true;
+    l->setKeyboardInteractivity(Layer::KeyboardInteractivityExclusive);
+    windowHandle()->requestUpdate();
+    setFocusPolicy(Qt::StrongFocus);
+    setFocus();
+    hot = part == Button && tasks.isEmpty() ? Hit{Orb} : Hit{part};
+    showHot();
+}
+
+void Bar::unfocus() {
+    if (!keys) return;
+    keys = false;
+    Layer::get(windowHandle())->setKeyboardInteractivity(Layer::KeyboardInteractivityNone);
+    hot = {};
+    Preview::self()->hideSoon();
+    update();
+}
+
+void Bar::showHot() {
+    if (hot.part == Button && !tasks[hot.index].windows.isEmpty()) Preview::self()->show(hot.index, rectOf(hot).center().x());
+    else Preview::self()->hideNow();
+    update();
+}
+
+void Bar::step(int by) {
+    QList<Hit> order{{Orb}};
+    for (int i = 0; i < tasks.size(); ++i) order << Hit{Button, i};
+    QList<QPair<int, Hit>> tray;
+    for (const auto &[h, r] : std::as_const(zones)) if (h.part != Orb && h.part != Button) tray << qMakePair(r.x(), h);
+    std::ranges::sort(tray, {}, &QPair<int, Hit>::first);
+    for (const auto &t : std::as_const(tray)) order << t.second;
+    const int n = order.size();
+    hot = order[(std::max<int>(order.indexOf(hot), 0) + by + n) % n];
+    showHot();
+}
+
+void Bar::keyPressEvent(QKeyEvent *e) {
+    switch (e->key()) {
+    case Qt::Key_Left: case Qt::Key_Up: case Qt::Key_Backtab: return step(-1);
+    case Qt::Key_Right: case Qt::Key_Down: case Qt::Key_Tab: return step(1);
+    case Qt::Key_Return: case Qt::Key_Enter: case Qt::Key_Space: {
+        const Hit h = hot;
+        unfocus();
+        return h.part == Orb ? Start::self()->toggle() : press(h);
+    }
+    case Qt::Key_Menu: { const Hit h = hot; unfocus(); return context(h, rectOf(h).center()); }
+    case Qt::Key_Escape: return unfocus();
+    default: QWidget::keyPressEvent(e);
+    }
+}
+
+void Bar::focusOutEvent(QFocusEvent *) { unfocus(); }
+
 void Bar::leaveEvent(QEvent *) {
+    if (keys) return;
     if (hot.part == Edge) Windows::self()->peek({});
     hot = {};
     hover.stop();

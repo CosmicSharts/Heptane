@@ -82,3 +82,37 @@ on("tall", "Stretch vertically", "Meta+Shift+Up", active(w => w.maximizable && w
 on("left", "Snap left", "Meta+Left", () => snap("left", "right"));
 on("right", "Snap right", "Meta+Right", () => snap("right", "left"));
 on("home", "Minimize other windows", "Meta+Home", active(shake));
+
+let before = [];
+function tidy(lay) {
+    const screen = workspace.activeScreen, l = workspace.stackingOrder.filter(w => real(w) && !w.minimized && !w.fullScreen && w.output === screen);
+    if (!l.length) return;
+    before = l.map(w => ({w, max: w.maximizeMode, g: Object.assign({}, {x: w.frameGeometry.x, y: w.frameGeometry.y, width: w.frameGeometry.width, height: w.frameGeometry.height})}));
+    const a = workspace.clientArea(KWin.PlacementArea, l[0]);
+    l.forEach((w, i) => {
+        if (w.tile) w.tile = null;
+        if (w.maximizeMode) w.setMaximize(false, false);
+        const r = lay(a, i, l.length), g = w.frameGeometry;
+        w.frameGeometry = {x: Math.round(r.x), y: Math.round(r.y), width: Math.round(w.resizeable ? r.width : g.width), height: Math.round(w.resizeable ? r.height : g.height)};
+    });
+}
+function cells(i, n, a, rows) {
+    const lines = Math.max(1, Math.floor(Math.sqrt(n))), each = Math.floor(n / lines), extra = n % lines;
+    let line = 0, k = i;
+    for (;; ++line) {
+        const here = each + (line >= lines - extra ? 1 : 0);
+        if (k >= here) { k -= here; continue; }
+        return rows ? {x: a.x + a.width * line / lines, y: a.y + a.height * k / here, width: a.width / lines, height: a.height / here}
+                    : {x: a.x + a.width * k / here, y: a.y + a.height * line / lines, width: a.width / here, height: a.height / lines};
+    }
+}
+on("cascade", "Cascade windows", "", () => tidy((a, i) => {
+    const w = a.width * .66, h = a.height * .7, turn = Math.max(1, Math.floor((a.height - h) / 26));
+    return {x: a.x + i % turn * 26 + Math.floor(i / turn) * 52, y: a.y + i % turn * 26, width: w, height: h};
+}));
+on("stacked", "Show windows stacked", "", () => tidy((a, i, n) => cells(n - 1 - i, n, a, true)));
+on("beside", "Show windows side by side", "", () => tidy((a, i, n) => cells(n - 1 - i, n, a, false)));
+on("undo", "Undo arrange", "", () => {
+    before.forEach(b => { try { b.w.frameGeometry = b.g; if (b.max) b.w.setMaximize(!!(b.max & 1), !!(b.max & 2)); } catch (e) {} });
+    before = [];
+});

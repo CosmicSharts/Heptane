@@ -156,7 +156,7 @@ def _():
     bin_()
 
 
-@icon('places/user-trash-full', 'status/user-trash-full', high=17, side=0, at=(0, 0, .92), wide=2.30)
+@icon('places/user-trash-full', 'status/user-trash-full', high=17, side=0, at=(0, 0, .98), wide=2.48)
 def _():
     bin_(True)
 
@@ -276,16 +276,21 @@ def _():
         up(b, (-.86, .34, .16), 0)
         up(flat(rect(0, 0, 1.62, 1.34, .01), .012, .003, paper()), (-.81, .26, .16), 0, -2)
         up(flat(rounded([(0, 0, .05), (1.72, 0, .05), (1.72, 1.20, .09), (0, 1.20, .09)]), .05, .018, manila((0xfbe08c, 0xeebf52))), (-.86, .16, .16), 0, -7)
-    k = gloss(0x3a9cec, 1, .18)
-    fade(k, 0x1258ac, 0x8fd2ff, 'Z', 0, .86)
-    prof = [(-.98, .10), (-.98, .70), (-.90, .78), (.90, .78), (.98, .70), (.98, .10), (.90, 0), (-.90, 0)]
-    f = flat(rounded([(x, y, .11) for x, y in prof][::-1]), .11, .045, k)
-    up(f, (0, -.52, 0), 0, 0)
+    g = tinted((.56, .84, 1), .20, 1.36)
+    e = gloss(0x5cb6f6, 1, .15)
+    fade(e, 0x1a62b8, 0x9edaff, 'Z', 0, .86)
+    n, prof = 40, []
+    for i in range(n + 1):
+        x = -1 + 2 * i / n
+        prof.append((x * .98, .74 + .05 * x * x))
+    f = flat(rounded([(-.98, 0, .12), (.98, 0, .12)] + [(x, y, 0) for x, y in prof[::-1]]), .16, .05, g)
+    up(f, (0, -.50, .02))
+    tube([(x, -.50, y + .02) for x, y in prof], .045, e)
     for x in (-1, 1):
-        s = box((.10, .96, .50), (x * .93, -.02, .27), mat=k, bevel=.04)
-    box((1.90, .98, .07), (0, -.02, .055), mat=k, bevel=.03)
-    h = glass(0xffffff, .02, 1.4)
-    up(slab(1.66, .15, .03, .06, .012, 6, 0, mat=gloss(0xd6efff, 1, .15)), (0, -.582, .60))
+        box((.10, .92, .72), (x * .93, -.04, .40), mat=g, bevel=.04)
+        tube([(x * .965, -.50, .80), (x * .955, -.30, .775), (x * .95, .40, .77)], .040, e)
+        ball(.040, (x * .95, .40, .77), e, 3)
+    box((1.96, 1.02, .10), (0, -.02, .06), mat=e, bevel=.045)
 
 
 @icon('apps/heptane-player', 'apps/multimedia-player', **SIGN)
@@ -349,7 +354,7 @@ def _():
     s = group(scissors())
     s.rotation_mode = 'QUATERNION'
     s.rotation_quaternion = (Matrix.Rotation(math.radians(82), 4, 'X') @ Matrix.Rotation(math.radians(-34), 4, 'Z')).to_quaternion()
-    s.location, s.scale = (.02, -.36, .80), (1.0,) * 3
+    s.location, s.scale = (.06, -.40, .98), (.90,) * 3
 
 
 @icon('apps/heptane-taskmgr', 'apps/utilities-system-monitor', high=9, side=17, at=(0, 0, .82), wide=2.34)
@@ -370,15 +375,15 @@ def _():
     e.rotation_euler = (math.radians(34), 0, math.radians(4))
     b = brush()
     b.rotation_mode = 'QUATERNION'
-    b.rotation_quaternion = (Matrix.Rotation(math.radians(24), 4, 'X') @ Matrix.Rotation(math.radians(-128), 4, 'Y')).to_quaternion()
-    b.location, b.scale = (.98, -.10, 1.34), (1.02,) * 3
+    b.rotation_quaternion = (Matrix.Rotation(math.radians(30), 4, 'X') @ Matrix.Rotation(math.radians(-126), 4, 'Y')).to_quaternion()
+    b.location, b.scale = (1.06, -.34, 1.62), (1.0,) * 3
 
 
 @icon('apps/heptane-photos', 'apps/image-viewer', high=10, side=0, at=(0, 0, .86), wide=2.36)
 def _():
-    stand(print_('dawn', 1.46, 1.10, .07), (-.98, .10, .30), 8, 10)
-    stand(print_('meadow', 1.46, 1.10, .07), (-.62, -.14, .22), 0, 12)
-    stand(print_('lagoon', 1.46, 1.10, .07), (-.34, -.44, .04), -7, 14)
+    stand(print_('dawn', 1.46, 1.10, .07), (-1.06, .10, .36), 8, 10)
+    stand(print_('meadow', 1.46, 1.10, .07), (-.74, -.14, .24), 0, 12)
+    stand(print_('lagoon', 1.46, 1.10, .07), (-.46, -.44, .04), -7, 14)
 
 
 @icon('categories/preferences-system', 'apps/preferences-system', 'apps/systemsettings', high=9, side=14, at=(0, 0, .90), wide=2.36)
@@ -435,14 +440,14 @@ def _():
     stand([ring, tip], (.42, -.55, .66), 0, 6, .78)
 
 
-@icon('mimetypes/package-x-generic', 'mimetypes/application-vnd.debian.binary-package', 'mimetypes/application-x-deb', 'apps/heptane-setup', high=22, side=26, at=(0, 0, .80), wide=2.62)
+@icon('mimetypes/package-x-generic', 'mimetypes/application-vnd.debian.binary-package', 'mimetypes/application-x-deb', 'apps/heptane-setup', high=22, side=26, at=(0, 0, .76), wide=3.06)
 def _():
     carton()
     e = group(cd(.62), (.02, .06, 1.02))
     e.rotation_euler = (math.radians(70), math.radians(8), math.radians(12))
 
 
-@icon('categories/applications-other', 'apps/preferences-desktop-default-applications', high=16, side=18, at=(0, 0, .86), wide=2.50)
+@icon('categories/applications-other', 'apps/preferences-desktop-default-applications', high=16, side=18, at=(.02, 0, .76), wide=2.66)
 def _():
     window_(1.62, 1.26, 'app', z=.42, lean=6).location.x = -.18
     c = group([o for o in [None] if o])
@@ -458,9 +463,9 @@ def _():
     piece('pawn', 0xf6eedd, 1.16).location = (.62, .55, 0)
 
 
-@icon('status/flag', 'apps/action-center', high=6, side=-8, at=(.04, 0, .95), wide=2.24)
+@icon('status/flag', 'apps/action-center', high=6, side=-8, at=(.02, 0, .95), wide=2.24)
 def _():
-    flag()
+    group([flag(), *[o for o in bpy.data.objects if o.name.startswith('lathe')]], (-.52, 0, 0))
 
 
 def bits(*parts):
@@ -565,7 +570,6 @@ def _():
 def _():
     e = earth(.46)
     e.location, e.rotation_euler = (.66, .68, .12), (math.radians(16 - 90), 0, math.radians(-68))
-    q = group([e])
     e.rotation_mode = 'QUATERNION'
     e.rotation_quaternion = (Matrix.Rotation(math.radians(-90), 4, 'X') @ Matrix.Rotation(math.radians(16), 4, 'X') @ Matrix.Rotation(math.radians(-68), 4, 'Z')).to_quaternion()
     e.scale = (1, 1, 1)
@@ -603,7 +607,7 @@ def _():
     g = stand(s, (0, 0, .92), 0, 0, 1.10)
 
 
-@icon('devices/input-mouse', 'apps/preferences-desktop-mouse', high=34, side=0, at=(.14, .12, .24), wide=2.66)
+@icon('devices/input-mouse', 'apps/preferences-desktop-mouse', high=34, side=0, at=(.26, .16, .22), wide=2.50)
 def _():
     e = mouse()
     group([o for o in bpy.data.objects if o.type in ('MESH', 'CURVE') and o.name != 'floor' and o.parent is None], (0, 0, 0), -26, 1.05)
@@ -655,7 +659,7 @@ def _():
 @icon('apps/preferences-system-firewall', 'apps/security-firewall', high=12, side=16, at=(0, 0, .90), wide=2.46)
 def _():
     mortar = solid(0xd8d2c8, .8)
-    box((1.92, .34, 1.46), (-.02, .24, .75), mat=mortar, bevel=.02)
+    box((1.86, .34, 1.45), (-.02, .24, .745), mat=mortar, bevel=.02)
     rng = np.random.default_rng(2)
     for r in range(6):
         for i in range(-1, 5):
@@ -683,7 +687,7 @@ def _():
     b.children[0].rotation_euler.z = b.children[1].rotation_euler.z = .24
 
 
-@icon('apps/preferences-desktop-locale', high=9, side=-10, at=(0, 0, .95), wide=2.36)
+@icon('apps/preferences-desktop-locale', high=9, side=-10, at=(.06, 0, .98), wide=2.44)
 def _():
     e = earth(.86)
     e.location = (-.20, .20, 1.10)
@@ -721,9 +725,10 @@ def _():
 
 @icon('apps/xdg-email', 'apps/internet-mail', 'actions/mail-message-new', high=14, side=10, at=(0, 0, .72), wide=2.36)
 def _():
-    p = paper(0xfefefc)
+    p = solid(0xfff3cf, .5, coat=.2)
+    fade(p, 0xf2d694, 0xfffbec, 'Y', -.7, .7)
     e = [flat(rounded([(-1, -.66, .04), (1, -.66, .04), (1, .66, .04), (-1, .66, .04)]), .05, .015, p)]
-    f = flat(rounded([(-.97, .64, .04), (0, -.16, .10), (.97, .64, .04)]), .03, .010, paper(0xeef3f7))
+    f = flat(rounded([(-.97, .64, .04), (0, -.16, .10), (.97, .64, .04)]), .03, .010, solid(0xfff6dc, .5, coat=.2))
     f.location.z = .045
     s = slab(.30, .36, .02, .01, .004, 3, 0, (.74, .40, .012), mat=paper())
     e.append(f)
@@ -757,7 +762,7 @@ def _():
     stand(gear(.44, 10, .16), (.60, -.98, .52), 0, 6)
 
 
-@icon('devices/scanner', 'apps/org.gnome.SimpleScan', high=26, side=20, at=(0, 0, .42), wide=2.62)
+@icon('devices/scanner', 'apps/org.gnome.SimpleScan', high=22, side=20, at=(0, .1, .78), wide=3.0)
 def _():
     a = solid(0xe9edf0, .3, coat=.5)
     fade(a, 0xb9c3cc, 0xf6f8fa, 'Z', -.15, .15)
@@ -788,7 +793,7 @@ def _():
 @icon('apps/accessories-character-map', high=10, side=14, at=(0, 0, .90), wide=2.34)
 def _():
     k = [gloss(c, 1, .2) for c in (0x2f7fd6, 0x55a81c, 0xe8641c, 0x8a55c8)]
-    for i, (t, x, z) in enumerate((('\u03a9', -.48, 1.36), ('\u00e9', .48, 1.36), ('\u00df', -.48, .44), ('&', .48, .44))):
+    for i, (t, x, z) in enumerate((('@', -.48, 1.36), ('\u00e9', .48, 1.36), ('\u00df', -.48, .44), ('&', .48, .44))):
         c = solid(0xf4f7fa, .3, coat=.8)
         w = words(t, .72, k[i], FONT['semi'], .02, .006)
         w.location = (0, 0, .13)
@@ -806,7 +811,7 @@ def _():
     stand([e, r], (0, 0, .98), 0, 4)
 
 
-@icon('apps/kpat', high=14, side=0, at=(0, 0, .86), wide=2.30)
+@icon('apps/kpat', high=14, side=0, at=(.03, 0, .86), wide=2.56)
 def _():
     R, B = gloss(0xd21f14, .6, .3), gloss(0x1b1d20, .6, .3)
     suit = {'h': [(0, -.36), (.36, .06), (.38, .26), (.24, .36), (.10, .33), (0, .20), (-.10, .33), (-.24, .36), (-.38, .26), (-.36, .06)], 'd': [(0, -.40), (.30, 0), (0, .40), (-.30, 0)]}
@@ -871,6 +876,9 @@ def _():
 
 
 def main():
+    if ARGS[0] == 'names':
+        json.dump({n: v[1] for n, v in ICONS.items()}, open(ARGS[1], 'w'))
+        return
     out, size, samples, names = ARGS[0], int(ARGS[1]), int(ARGS[2]), ARGS[3:] or list(ICONS)
     for n in names:
         f, _, view = ICONS[n]
