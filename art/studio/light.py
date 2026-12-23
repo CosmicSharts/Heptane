@@ -47,8 +47,9 @@ def grid(w=W, h=H):
     return x + .5, y + .5
 
 
-def splat(x, y, v, w=W, h=H):
-    x, y, v = x.ravel() - .5, y.ravel() - .5, v.ravel()
+def splat(x, y, v):
+    w, h = W + 8, H + 8
+    x, y, v = x.ravel() + 3.5, y.ravel() + 3.5, v.ravel()
     k = (x > 0) & (y > 0) & (x < w - 2) & (y < h - 2)
     x, y, v = x[k], y[k], v[k]
     i, j = x.astype(np.int64), y.astype(np.int64)
@@ -56,7 +57,7 @@ def splat(x, y, v, w=W, h=H):
     out = np.zeros(w * h, np.float64)
     for di, dj, q in ((0, 0, (1 - u) * (1 - t)), (1, 0, u * (1 - t)), (0, 1, (1 - u) * t), (1, 1, u * t)):
         out += np.bincount((j + dj) * w + i + di, q * v, w * h)
-    return out.reshape(h, w).astype(np.float32)
+    return out.reshape(h, w)[4:-4, 4:-4].astype(np.float32)
 
 
 def curve(p, n):
@@ -83,14 +84,13 @@ def silk(path, width, turns, spread, threads, seed, n=5200, drift=.6, fade=(.04,
     return c[:, 0] + nx * o, c[:, 1] + ny * o, np.broadcast_to(q, o.shape) / threads
 
 
-def rays(a, reach=.35, steps=8, cx=CX, cy=CY):
-    out = a
+def rays(a, reach=1.4, fade=3.2, steps=8, cx=CX, cy=CY):
+    d, out = reach / 2 ** steps, a
     for k in range(steps):
-        z = 1 + reach * 2. ** -(k + 1) * 2
-        z = 1 + reach / 2 ** (steps - 1 - k)
-        m = nd.affine_transform(out, (1 / z, 1 / z, 1), (cy - cy / z, cx - cx / z, 0), order=1, mode='constant') if a.ndim == 3 else nd.affine_transform(out, (1 / z, 1 / z), (cy - cy / z, cx - cx / z), order=1, mode='constant')
-        out = (out + m * .94) / 2
-    return out
+        t = d * 2 ** k
+        z = np.exp(t)
+        out = out + np.exp(-fade * t) * nd.affine_transform(out, (1 / z, 1 / z, 1), (cy - cy / z, cx - cx / z, 0), order=1, mode='constant')
+    return out * fade * d
 
 
 def base():

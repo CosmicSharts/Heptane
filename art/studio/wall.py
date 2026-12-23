@@ -33,7 +33,7 @@ def comp(a):
     halo[y:y + SIZE, x:x + SIZE] = al
     a = a + soft(halo, 170) * lin(0xa8e8ff) * .30 + soft(halo, 50) * lin(0xc8f2ff) * .20
     g = lit.mean(-1, keepdims=True)
-    a = a + rays(np.clip(g + (lit - g) * 1.2, 0, None), .9) * .42 + rays(soft(halo, 6), .8) * lin(0xb4ecff) * .34
+    a = a + rays(np.clip(g + (lit - g) * .8, 0, None)) * .22 + rays(soft(halo, 5)) * lin(0xb4ecff) * .30
     c = a[y:y + SIZE, x:x + SIZE]
     a[y:y + SIZE, x:x + SIZE] = c * (1 - al) + m * al
     keep = np.ones_like(halo)

@@ -27,17 +27,17 @@ def scene(ior):
     n = c.node_tree
     co, gr, mp, ra = n.nodes.new('ShaderNodeTexCoord'), n.nodes.new('ShaderNodeTexGradient'), n.nodes.new('ShaderNodeMapping'), n.nodes.new('ShaderNodeValToRGB')
     gr.gradient_type = 'SPHERICAL'
-    mp.inputs["Scale"].default_value = (.42, .42, .42)
+    mp.inputs["Scale"].default_value = (.56, .56, .56)
     e = ra.color_ramp.elements
-    e[0].color, e[1].color = rgb(0x3d9fe0), (1.5, 1.7, 1.8, 1)
+    e[0].color, e[1].color = (.62, .74, .84, 1), (1.6, 1.64, 1.66, 1)
     tr, mi = n.nodes.new('ShaderNodeBsdfTransparent'), n.nodes.new('ShaderNodeMixShader')
     n.links.new(co.outputs['Object'], mp.inputs[0]), n.links.new(mp.outputs[0], gr.inputs[0]), n.links.new(gr.outputs[1], ra.inputs[0])
     n.links.new(ra.outputs[0], n.nodes['Emission'].inputs[0])
     n.links.new(gr.outputs[1], mi.inputs[0]), n.links.new(tr.outputs[0], mi.inputs[1]), n.links.new(n.nodes['Emission'].outputs[0], mi.inputs[2]), n.links.new(mi.outputs[0], n.nodes['Material Output'].inputs[0])
-    n.nodes['Emission'].inputs[1].default_value = 2.5
+    n.nodes['Emission'].inputs[1].default_value = 2.1
     q = mesh('card', [(-2.4, -2.4, -.8), (2.4, -2.4, -.8), (2.4, 2.4, -.8), (-2.4, 2.4, -.8)], [(0, 1, 2, 3)], c, False)
     q.visible_camera = False
-    for (x, y), c in (((0, .47), (.98, .075, .012)), ((.47, 0), (.21, .72, .012)), ((0, -.47), (1.0, .47, .008)), ((-.47, 0), (.015, .25, .97))):
+    for (x, y), c in (((0, .47), (.98, .075, .012)), ((.47, 0), (.21, .72, .012)), ((0, -.47), (1.0, .44, .006)), ((-.47, 0), (.015, .25, .97))):
         slab(.592, .592, .30, .11, .05, 14, .04, (x, y, 0), (0, 0, math.pi / 4), tinted(c, .36, ior), 'gem')
     w = glow(0xffffff, 1, 'gloss')
     n = w.node_tree

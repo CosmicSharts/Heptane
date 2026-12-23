@@ -47,6 +47,16 @@ def load(a, name='px'):
 
 def shoot(path, depth='8'):
     s = bpy.context.scene
+    if 'floor' in bpy.data.objects and 'lit' not in bpy.data.collections:
+        c = bpy.data.collections.new('lit')
+        for o in s.objects:
+            if o.type not in ('LIGHT', 'CAMERA', 'EMPTY') and o.name != 'floor':
+                c.objects.link(o)
+        g = bpy.data.collections.new('ground')
+        g.objects.link(bpy.data.objects['floor'])
+        for o in s.objects:
+            if o.type == 'LIGHT' and (o.get('away') or o.get('floor')):
+                o.light_linking.receiver_collection = c if o.get('away') else g
     i = s.render.image_settings
     if path.endswith('.npy'):
         t = path[:-4] + '.exr'
@@ -280,3 +290,155 @@ def sky(stops, power=1, axis='Z', world=None):
     l(c.outputs['Generated'], s.inputs[0]), l(s.outputs[axis], m.inputs[0]), l(m.outputs[0], r.inputs[0]), l(r.outputs[0], b.inputs[0]), l(b.outputs[0], o.inputs[0])
     b.inputs[1].default_value = power
     return t
+
+
+def studio(size=768, samples=96, at=(0, 0, 1), dist=12, lens=110, high=16, side=0, floor=True, key=1, env=1):
+    s = start(size, size, samples, 'Khronos PBR Neutral', clear=True)
+    sky([(0, 0x5d6874), (.46, 0xaebac6), (.54, 0xe6edf3), (.8, 0xffffff), (1, 0xffffff)], .62 * env)
+    a, b = math.radians(high), math.radians(side)
+    eye((at[0] + dist * math.sin(b) * math.cos(a), at[1] - dist * math.cos(b) * math.cos(a), at[2] + dist * math.sin(a)), at, lens)
+    lamp((-4.2, -5.2, 6.4), (0, 0, .8), 3.2, 620 * key, 0xfffaf2)['away'] = 1
+    lamp((-1.5, -1.3, 9), (0, 0, 0), 3.4, 760, 0xffffff)['floor'] = 1
+    lamp((5.4, -2.4, 3.4), (0, 0, 1), 1.2, 150 * key, 0xe8f3ff, 4)['away'] = 1
+    lamp((1.6, 5.2, 5.2), (0, 0, 1), 3, 260 * key, 0xf2f8ff, 1.2)['away'] = 1
+    if floor:
+        p = mesh('floor', [(-30, -30, 0), (30, -30, 0), (30, 30, 0), (-30, 30, 0)], [(0, 1, 2, 3)], solid(0xffffff, .9), False)
+        p.is_shadow_catcher = True
+        p.visible_glossy = p.visible_transmission = False
+    return s
+
+
+def up(o, at=(0, 0, 0), spin=0, lean=0):
+    o.rotation_mode = 'QUATERNION'
+    q = Matrix.Rotation(math.radians(spin), 4, 'Z') @ Matrix.Rotation(math.radians(90 + lean), 4, 'X')
+    o.rotation_quaternion = (q @ o.rotation_euler.to_matrix().to_4x4()).to_quaternion() if o.rotation_euler.x or o.rotation_euler.y or o.rotation_euler.z else q.to_quaternion()
+    o.location = at
+    return o
+
+
+def rounded(pts, seg=8):
+    out = []
+    n = len(pts)
+    for i in range(n):
+        (x, y, *r), a, b = pts[i], pts[i - 1], pts[(i + 1) % n]
+        r = r[0] if r else 0
+        if not r:
+            out.append((x, y))
+            continue
+        ax, ay, bx, by = a[0] - x, a[1] - y, b[0] - x, b[1] - y
+        la, lb = math.hypot(ax, ay), math.hypot(bx, by)
+        ax, ay, bx, by = ax / la, ay / la, bx / lb, by / lb
+        half = math.acos(max(-1, min(1, ax * bx + ay * by))) / 2
+        d = min(r / math.tan(half), la * .5, lb * .5)
+        rr = d * math.tan(half)
+        k = rr / math.sin(half)
+        mx, my = ax + bx, ay + by
+        l = math.hypot(mx, my) or 1
+        cx, cy = x + mx / l * k, y + my / l * k
+        t0 = math.atan2(y + ay * d - cy, x + ax * d - cx)
+        t1 = math.atan2(y + by * d - cy, x + bx * d - cx)
+        t = (t1 - t0 + math.pi) % (2 * math.pi) - math.pi
+        out += [(cx + rr * math.cos(t0 + t * j / seg), cy + rr * math.sin(t0 + t * j / seg)) for j in range(seg + 1)]
+    return out
+
+
+def flat(pts, thick, bevel=.01, mat=None, name='flat', seg=4, holes=()):
+    c = bpy.data.curves.new(name, 'CURVE')
+    c.dimensions, c.fill_mode = '2D', 'BOTH'
+    c.extrude, c.bevel_depth, c.bevel_resolution = max(0, thick / 2 - bevel), bevel, seg
+    c.offset = -bevel
+    for ring in (pts, *holes):
+        s = c.splines.new('POLY')
+        s.points.add(len(ring) - 1)
+        for p, (x, y) in zip(s.points, ring):
+            p.co = (x, y, 0, 1)
+        s.use_cyclic_u = True
+    o = link(bpy.data.objects.new(name, c))
+    if mat:
+        c.materials.append(mat)
+    return o
+
+
+def tube(pts, r, mat=None, name='tube', closed=False, seg=8):
+    c = bpy.data.curves.new(name, 'CURVE')
+    c.dimensions, c.bevel_depth, c.bevel_resolution, c.use_fill_caps = '3D', r, seg, True
+    s = c.splines.new('POLY')
+    s.points.add(len(pts) - 1)
+    for p, q in zip(s.points, pts):
+        p.co = (*q, 1)
+    s.use_cyclic_u, s.use_smooth = closed, True
+    o = link(bpy.data.objects.new(name, c))
+    if mat:
+        c.materials.append(mat)
+    return o
+
+
+def lathe(prof, mat=None, n=96, name='lathe', at=(0, 0, 0), sweep=360):
+    full = sweep >= 360
+    m = n if full else n + 1
+    v = [(r * math.cos(math.radians(sweep) * i / n), r * math.sin(math.radians(sweep) * i / n), z) for r, z in prof for i in range(m)]
+    f = []
+    for a in range(len(prof) - 1):
+        for i in range(n):
+            j = (i + 1) % m
+            f.append((a * m + i, a * m + j, (a + 1) * m + j, (a + 1) * m + i))
+    o = mesh(name, v, f, mat)
+    b = bmesh.new()
+    b.from_mesh(o.data)
+    bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    b.to_mesh(o.data)
+    b.free()
+    o.data.shade_smooth()
+    o.location = at
+    return o
+
+
+def words(t, size, mat=None, font=None, deep=.01, bevel=0, align='CENTER', name='words'):
+    c = bpy.data.curves.new(name, 'FONT')
+    c.body, c.size, c.extrude, c.bevel_depth, c.align_x, c.align_y = t, size, deep, bevel, align, 'CENTER'
+    if font:
+        c.font = bpy.data.fonts.load(font)
+    o = link(bpy.data.objects.new(name, c))
+    if mat:
+        c.materials.append(mat)
+    return o
+
+
+def picture(path_or_pixels, w, h, rough=.35, coat=0, glowing=0, name='picture'):
+    i = bpy.data.images.load(path_or_pixels) if isinstance(path_or_pixels, str) else load(path_or_pixels)
+    m, t, b, o = nodes(name)
+    x = t.nodes.new('ShaderNodeTexImage')
+    x.image, x.interpolation = i, 'Cubic'
+    t.links.new(x.outputs[0], b.inputs['Base Color'])
+    b.inputs['Roughness'].default_value = rough
+    b.inputs['Coat Weight'].default_value = coat
+    if glowing:
+        t.links.new(x.outputs[0], b.inputs['Emission Color'])
+        b.inputs['Emission Strength'].default_value = glowing
+    p = mesh(name, [(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)], [(0, 1, 2, 3)], m, False)
+    p.data.uv_layers.new(name='uv')
+    for l, uv in zip(p.data.uv_layers[0].data, ((0, 0), (1, 0), (1, 1), (0, 1))):
+        l.uv = uv
+    return p
+
+
+def group(objs, at=(0, 0, 0), spin=0, size=1, tilt=(0, 0)):
+    e = link(bpy.data.objects.new('group', None))
+    for o in objs:
+        if o.parent is None:
+            o.parent = e
+    e.location, e.scale = at, (size,) * 3
+    e.rotation_euler = (math.radians(tilt[0]), math.radians(tilt[1]), math.radians(spin))
+    return e
+
+
+def fade(m, low, high, axis='Z', a=0, b=1, space='Object', socket='Base Color'):
+    t = m.node_tree
+    c, s, r, k = t.nodes.new('ShaderNodeTexCoord'), t.nodes.new('ShaderNodeSeparateXYZ'), t.nodes.new('ShaderNodeMapRange'), t.nodes.new('ShaderNodeMix')
+    k.data_type = 'RGBA'
+    r.inputs['From Min'].default_value, r.inputs['From Max'].default_value = a, b
+    k.inputs[6].default_value, k.inputs[7].default_value = rgb(low), rgb(high)
+    t.links.new(c.outputs[space], s.inputs[0]), t.links.new(s.outputs[axis], r.inputs[0]), t.links.new(r.outputs[0], k.inputs[0])
+    t.links.new(k.outputs[2], next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED').inputs[socket])
+    return m

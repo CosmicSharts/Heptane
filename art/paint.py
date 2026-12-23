@@ -237,7 +237,6 @@ def small(name, size, a):
 if __name__ == '__main__':
     todo = sys.argv[2:]
     jobs = {
-        'default': lambda: save(stamp(harmony(), mark(620), W * .5, H * .455), 'wallpaper/default.jpg'),
         'logon': lambda: save(lerp(harmony() * .82, rgb(0x0b4f7a), np.full((H, W), .18, np.float32)), 'logon.jpg'),
         'dawn': lambda: save(dawn(), 'wallpaper/dawn.jpg'),
         'aurora': lambda: save(aurora(), 'wallpaper/aurora.jpg'),
