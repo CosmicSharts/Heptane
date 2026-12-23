@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Screen Saver Settings
+Exec=heptane-saver
+Icon=video-display
+NoDisplay=true

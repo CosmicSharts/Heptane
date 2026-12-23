@@ -9,7 +9,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ${LTO})
-add_compile_options(-Wall -Wextra -Wno-unused-parameter)
+add_compile_options(-Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
 add_link_options(-Wl,--as-needed -Wl,-O1 -Wl,-z,now)
 
 find_package(ECM REQUIRED NO_MODULE)
@@ -46,7 +46,7 @@ target_link_libraries(org.heptane.frame PRIVATE look KDecoration3::KDecoration K
 
 add_subdirectory(glass)
 add_subdirectory(splash)
-foreach(part shell apps logon setup tools)
+foreach(part shell apps saver logon setup tools)
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${part}/CMakeLists.txt)
     add_subdirectory(${part})
   endif()

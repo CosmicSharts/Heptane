@@ -32,6 +32,7 @@ public Q_SLOTS:
         return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
     }
     void Placed(const QString &app, const QString &at) { memory().writeEntry(app, at); }
+    void Idle() { idleRules(); }
     void Snip() { snippingTool(); }
     void Note() { stickyNotes(true); }
     QStringList Tasks() {
@@ -57,15 +58,28 @@ void idleRules() {
     static QHash<int, QString> rules;
     k->removeAllIdleTimeouts();
     rules.clear();
-    const auto g = settings("Power");
+    auto c = KSharedConfig::openConfig(QStringLiteral("heptanerc"));
+    c->reparseConfiguration();
+    const auto g = settings("Power"), v = settings("Saver");
     if (const int m = g.readEntry("DisplayOff", 10)) rules[k->addIdleTimeout(m * 60000)] = QStringLiteral("off");
     if (const int m = g.readEntry("Sleep", 30)) rules[k->addIdleTimeout(m * 60000)] = QStringLiteral("sleep");
+    if (!v.readEntry("Name", QString()).isEmpty()) rules[k->addIdleTimeout(v.readEntry("Wait", 10) * 60000)] = QStringLiteral("saver");
     if (wired) return;
     wired = true;
+    static QProcess show;
     QObject::connect(k, &KIdleTime::timeoutReached, k, [k](int id) {
-        if (rules.value(id) == u"sleep") return Power::act(QStringLiteral("Suspend"));
+        const QString rule = rules.value(id);
+        const bool secure = settings("Saver").readEntry("Secure", false) && !settings("Saver").readEntry("Name", QString()).isEmpty();
+        if (rule == u"sleep") {
+            if (settings("Power").readEntry("Lock", true)) Power::lock();
+            return Power::act(QStringLiteral("Suspend"));
+        }
+        if (rule == u"saver") return dark ? void() : show.start(QStringLiteral("heptane-saver"), secure ? QStringList{QStringLiteral("run"), settings("Saver").readEntry("Name", QString()), QStringLiteral("--lock")} : QStringList{QStringLiteral("run")});
         dark = true;
-        if (settings("Power").readEntry("Lock", true)) Power::lock();
+        if (show.state() != QProcess::NotRunning) {
+            if (secure) Power::lock();
+            show.terminate();
+        }
         QProcess::startDetached(QStringLiteral("kscreen-doctor"), {QStringLiteral("--dpms"), QStringLiteral("off")});
         k->catchNextResumeEvent();
     });

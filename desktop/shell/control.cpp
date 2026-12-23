@@ -1027,7 +1027,7 @@ static QWidget *personalizePage(Explorer *w) {
     s->body->addWidget(g);
     s->body->addStretch();
     auto *f = static_cast<QHBoxLayout *>(s->foot->layout());
-    for (auto [name, page, icon] : {std::tuple{"Desktop Background", "background", "preferences-desktop-wallpaper"}, {"Window Color", "color", "preferences-desktop-color"}, {"Sounds", "sound", "audio-volume-high"}, {"Screen Saver", "power", "video-display"}}) {
+    for (auto [name, page, icon] : {std::tuple{"Desktop Background", "background", "preferences-desktop-wallpaper"}, {"Window Color", "color", "preferences-desktop-color"}, {"Sounds", "sound", "audio-volume-high"}, {"Screen Saver", "saver", "video-display"}}) {
         auto *b = new QToolButton;
         b->setAutoRaise(true);
         b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);

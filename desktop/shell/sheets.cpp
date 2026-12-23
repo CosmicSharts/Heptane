@@ -385,6 +385,10 @@ static QDialog *startup() {
 }
 
 bool controlDialog(const QString &id) {
+    if (id == u"saver") {
+        for (auto *w : std::as_const(Windows::self()->all)) if (w->appId() == u"heptane-saver") return w->requestActivate(), true;
+        return QProcess::startDetached(QStringLiteral("heptane-saver"), {});
+    }
     static const QHash<QString, QDialog *(*)()> all{{"taskbar", taskbar}, {"folders", folders}, {"icons", icons}, {"sound", sound}, {"mouse", mouse}, {"keyboard", keyboard}, {"date", date}, {"region", region}, {"startup", startup}};
     const auto f = all.value(id);
     if (!f) return false;
