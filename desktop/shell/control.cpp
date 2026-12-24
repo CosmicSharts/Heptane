@@ -46,6 +46,7 @@ const QList<ControlPage> &controlPages() {
         {"date", QT_TRANSLATE_NOOP("Control", "Date and Time"), "preferences-system-time", "clock", "clock time zone"},
         {"region", QT_TRANSLATE_NOOP("Control", "Region and Language"), "preferences-desktop-locale", "clock", "keyboard layout language format"},
         {"ease", QT_TRANSLATE_NOOP("Control", "Ease of Access Center"), "preferences-desktop-accessibility", "ease", "magnifier accessibility sticky keys"},
+        {"welcome", QT_TRANSLATE_NOOP("Control", "Getting Started"), "heptane-welcome", "security", "welcome new learn first"},
         {"troubleshoot", QT_TRANSLATE_NOOP("Control", "Troubleshooting"), "help-browser", "security", "fix problems repair network audio"},
     };
     return l;
@@ -61,7 +62,7 @@ static const QList<Category> &categories() {
         {"users", "User Accounts", "system-users", {{"Add or remove user accounts", "users"}}},
         {"appearance", "Appearance and Personalization", "preferences-desktop-theme", {{"Change the theme", "personalize"}, {"Change desktop background", "background"}, {"Adjust screen resolution", "display"}}},
         {"clock", "Clock, Language, and Region", "preferences-system-time", {{"Change keyboards or other input methods", "region"}, {"Set the time and date", "date"}}},
-        {"ease", "Ease of Access", "preferences-desktop-accessibility", {{"Let Heptane suggest settings", "ease"}, {"Optimize visual display", "ease"}}},
+        {"ease", "Ease of Access", "preferences-desktop-accessibility", {{"Let Heptane suggest settings", "ease"}, {"Optimize visual display", "ease-see"}}},
     };
     return l;
 }
@@ -70,6 +71,8 @@ QString controlTitle(const QString &id) {
     if (id.startsWith(u"category-")) {
         for (const auto &c : categories()) if (id.mid(9) == QLatin1String(c.id)) return tr(c.name);
     } else for (const auto &c : controlPages()) if (id == QLatin1String(c.id)) return tr(c.name);
+    static const QHash<QString, const char *> ease{{"ease-nosee", "Use the computer without a display"}, {"ease-see", "Make the computer easier to see"}, {"ease-noinput", "Use the computer without a mouse or keyboard"}, {"ease-mouse", "Make the mouse easier to use"}, {"ease-keyboard", "Make the keyboard easier to use"}, {"ease-focus", "Make it easier to focus on tasks"}};
+    if (const auto *n = ease.value(id)) return tr(n);
     return tr("Control Panel");
 }
 
@@ -1393,31 +1396,6 @@ static QWidget *fontsPage(Explorer *w) {
     return t;
 }
 
-static QWidget *easePage(Explorer *w) {
-    auto *s = new Sheet(w, tr("Make your computer easier to use"), {}, {{tr("Mouse"), QStringLiteral("mouse")}, {tr("Keyboard"), QStringLiteral("keyboard")}});
-    auto kwin = [](const char *name) {
-        auto m = QDBusMessage::createMethodCall("org.kde.kglobalaccel", "/component/kwin", "org.kde.kglobalaccel.Component", "invokeShortcut");
-        m << QString::fromLatin1(name);
-        QDBusConnection::sessionBus().send(m);
-    };
-    s->body->addWidget(section(tr("Quick access to common tools")));
-    auto *zoom = new look::Link(tr("Start Magnifier"), {}, look::icon(QStringLiteral("zoom-in")));
-    QObject::connect(zoom, &QPushButton::clicked, s, [=] { kwin("view_zoom_in"); });
-    auto *off = new look::Link(tr("Stop Magnifier"), {}, look::icon(QStringLiteral("zoom-out")));
-    QObject::connect(off, &QPushButton::clicked, s, [=] { kwin("view_actual_size"); });
-    s->body->addWidget(zoom), s->body->addWidget(off);
-    s->body->addWidget(section(tr("Make the keyboard easier to use")));
-    auto g = KSharedConfig::openConfig(QStringLiteral("kaccessrc"))->group(QStringLiteral("Keyboard"));
-    for (auto [k, name] : {std::pair{"StickyKeys", "Turn on Sticky Keys"}, {"SlowKeys", "Turn on Filter Keys"}, {"BounceKeys", "Ignore repeated keystrokes"}}) {
-        auto *c = new QCheckBox(tr(name));
-        c->setChecked(g.readEntry(k, false));
-        QObject::connect(c, &QCheckBox::toggled, s, [g, k](bool on) mutable { g.writeEntry(k, on, KConfig::Notify); g.sync(); });
-        s->body->addWidget(c);
-    }
-    s->body->addStretch();
-    return s;
-}
-
 static QWidget *troubleshootPage(Explorer *w) {
     auto *s = new Sheet(w, tr("Troubleshoot computer problems"), {}, {{tr("Action Center"), QStringLiteral("action")}});
     for (auto [name, icon, what] : {std::tuple{"Internet Connections", "network-workgroup", "network"}, {"Playing Audio", "audio-volume-high", "audio"}, {"Printer", "printer", "printer"}, {"Heptane Update", "system-software-update", "packages"}}) {
@@ -1441,9 +1419,10 @@ static QWidget *troubleshootPage(Explorer *w) {
 QWidget *controlPage(const QString &id, Explorer *w) {
     if (id.isEmpty()) return home(w);
     if (id.startsWith(u"category-")) return category(id.mid(9), w);
+    if (id.startsWith(u"ease")) return easePage(id, w);
     static const QHash<QString, QWidget *(*)(Explorer *)> pages{
         {"system", systemPage}, {"update", updatePage}, {"power", powerPage}, {"action", actionPage}, {"firewall", firewallPage}, {"network", networkPage}, {"adapters", adaptersPage}, {"devices", devicesPage}, {"hardware", hardwarePage}, {"programs", programsPage},
-        {"defaults", defaultsPage}, {"users", usersPage}, {"personalize", personalizePage}, {"background", backgroundPage}, {"color", colorPage}, {"display", displayPage}, {"notifications", notificationsPage}, {"fonts", fontsPage}, {"ease", easePage}, {"troubleshoot", troubleshootPage}};
+        {"defaults", defaultsPage}, {"users", usersPage}, {"personalize", personalizePage}, {"background", backgroundPage}, {"color", colorPage}, {"display", displayPage}, {"notifications", notificationsPage}, {"fonts", fontsPage}, {"welcome", welcomePage}, {"troubleshoot", troubleshootPage}};
     const auto f = pages.value(id);
     return f ? f(w) : home(w);
 }

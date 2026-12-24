@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Getting Started
+Exec=heptane control welcome
+Icon=heptane-welcome
+Categories=Heptane-Accessories;
+Keywords=welcome;

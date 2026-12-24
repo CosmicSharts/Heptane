@@ -18,6 +18,8 @@ void admin(const QStringList &args, QWidget *w, std::function<void(int, QString)
 void applyGlass(const look::Glass &g);
 void idleRules();
 QDialog *mobility();
+QWidget *easePage(const QString &id, Explorer *w);
+QWidget *welcomePage(Explorer *w);
 QDialog *cleanup();
 QDialog *defrag();
 

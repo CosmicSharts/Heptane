@@ -24,3 +24,4 @@
 | 21 | Card games of our own with felt, engraved court cards, animations, hints, undo, statistics and saved games | yes | The borrowed game looked nothing like 7 and could not open a chosen game ([picture](21.jpg)) |
 | 22 | Minesweeper of our own: lit glass tiles, flags, chain of explosions, three sizes and custom, hints, best times, saved games | yes | The borrowed one looked nothing like 7 ([picture](22.jpg)) |
 | 23 | Drive window with the pie and Tools tab, Disk Cleanup with system files, defragmenter with progress, disk check at next start, On-Screen Keyboard that leaves the focus alone, Sound Recorder | yes | All were missing; every window does the real job ([picture](23.jpg)) |
+| 24 | Narrator window over Orca, Getting Started page, full Ease of Access Center with six working settings pages | yes | Missing in Heptane, all present in 7; settings act at once ([picture](24.jpg)) |

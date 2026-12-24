@@ -44,7 +44,7 @@ case "$verb $what" in
   'disk optimize')
     [[ $3 =~ ^/dev/[a-zA-Z0-9/_-]+$ ]]
     if [[ $(lsblk -ndo ROTA -- "$3") -eq 1 && $(findmnt -no FSTYPE -- "$4") == ext4 ]]; then
-      e4defrag -v "$4" 2> /dev/null | stdbuf -oL tr '\r' '\n' | stdbuf -oL grep -oE '^\[[0-9]+/[0-9]+\]' | awk '{ n = int(substr($0, 2)) } n >= t { print; fflush(); t = n + 200 }' &
+      stdbuf -oL e4defrag -v "$4" 2> /dev/null | stdbuf -oL tr '\r' '\n' | stdbuf -oL grep -oE '^\[[0-9]+/[0-9]+\]' | { t=0; while IFS=/ read -r n all; do n=${n#[}; ((n < t)) || { echo "$n/$all"; t=$((n + 100)); }; done; } &
       while kill -0 $! 2> /dev/null; do if read -rt 1 s && [[ $s == stop ]]; then pkill -x e4defrag; exit 3; fi; done
     else fstrim -- "$4" 2> /dev/null || :; fi;;
   'disk clean')

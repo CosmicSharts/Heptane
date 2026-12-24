@@ -9,3 +9,4 @@ QWidget *photos();
 QWidget *paint();
 QWidget *wordpad();
 QWidget *recorder();
+QWidget *narrator();

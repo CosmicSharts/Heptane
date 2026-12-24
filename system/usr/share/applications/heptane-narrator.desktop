@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Narrator
+Exec=heptane-narrator
+Icon=heptane-narrator
+Categories=Heptane-Ease;
+Keywords=screen reader;speech;voice;
