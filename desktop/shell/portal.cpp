@@ -90,6 +90,18 @@ private:
     }
 };
 
+static const QMap<QString, QVariantMap> &offered() {
+    static const QMap<QString, QVariantMap> all{
+        {QStringLiteral("org.freedesktop.appearance"), {{QStringLiteral("color-scheme"), 2u}}},
+        {QStringLiteral("org.gnome.desktop.interface"), {{QStringLiteral("gtk-theme"), QStringLiteral("Heptane")}, {QStringLiteral("icon-theme"), QStringLiteral("Heptane")},
+            {QStringLiteral("cursor-theme"), QStringLiteral("Heptane-Cursors")}, {QStringLiteral("cursor-size"), 24}, {QStringLiteral("font-name"), QStringLiteral("Segoe UI 9")},
+            {QStringLiteral("document-font-name"), QStringLiteral("Segoe UI 9")}, {QStringLiteral("monospace-font-name"), QStringLiteral("Consolas 10")},
+            {QStringLiteral("enable-animations"), false}, {QStringLiteral("overlay-scrolling"), false}, {QStringLiteral("gtk-enable-primary-paste"), false}}},
+        {QStringLiteral("org.gnome.desktop.wm.preferences"), {{QStringLiteral("button-layout"), QStringLiteral("icon:minimize,maximize,close")}}},
+        {QStringLiteral("org.gnome.desktop.sound"), {{QStringLiteral("event-sounds"), false}}}};
+    return all;
+}
+
 class Settings : public QDBusAbstractAdaptor {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.freedesktop.impl.portal.Settings")
@@ -99,9 +111,15 @@ public:
     uint version() const { return 1; }
 
 public Q_SLOTS:
-    QMap<QString, QVariantMap> ReadAll(const QStringList &) { return {{QStringLiteral("org.freedesktop.appearance"), {{QStringLiteral("color-scheme"), 2u}}}}; }
+    QMap<QString, QVariantMap> ReadAll(const QStringList &wanted) {
+        auto out = offered();
+        out.removeIf([&](auto i) {
+            return !wanted.isEmpty() && std::none_of(wanted.begin(), wanted.end(), [&](const QString &w) { return w.isEmpty() || (w.endsWith(u'*') ? i.key().startsWith(w.chopped(1)) : i.key() == w); });
+        });
+        return out;
+    }
     QDBusVariant Read(const QString &group, const QString &key, const QDBusMessage &m) {
-        if (group == u"org.freedesktop.appearance" && key == u"color-scheme") return QDBusVariant(2u);
+        if (const auto v = offered().value(group).value(key); v.isValid()) return QDBusVariant(v);
         QDBusConnection::sessionBus().send(m.createErrorReply(QStringLiteral("org.freedesktop.portal.Error.NotFound"), {}));
         m.setDelayedReply(true);
         return {};

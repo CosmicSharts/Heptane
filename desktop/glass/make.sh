@@ -39,6 +39,13 @@ BlurEffect::BlurEffect()
             path.addRoundedRect(sheet.toRectF(), 7, 7);
             content = Region(QRegion(path.toFillPolygon().toPolygon()));
         }'''),
+     ('    if (auto internal = w->internalWindow()) {\n        const auto property', '''    if (!content && w->caption().endsWith(QChar(0x200c))) content = Region(Rect(0, 0, int(std::ceil(w->contentsRect().width())), 33));
+
+    if (auto internal = w->internalWindow()) {
+        const auto property'''),
+     ('    setupDecorationConnections(w);\n    connect(w, &EffectWindow::windowDecorationChanged', '''    if (w->isWaylandClient()) connect(w->window(), &Window::captionChanged, w, [this, w] { updateBlurRegion(w); });
+    setupDecorationConnections(w);
+    connect(w, &EffectWindow::windowDecorationChanged'''),
      ('internal->installEventFilter(this);', '''internal->installEventFilter(this);
         if (const int i = internal->metaObject()->indexOfProperty("glass"); i >= 0)
             connect(internal, internal->metaObject()->property(i).notifySignal(), this, metaObject()->method(metaObject()->indexOfSlot("sheetMoved()")));'''),

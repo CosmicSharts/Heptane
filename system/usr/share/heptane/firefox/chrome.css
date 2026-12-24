@@ -1,0 +1,186 @@
+@namespace html url("http://www.w3.org/1999/xhtml");
+@namespace xul url("http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul");
+
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+
+:root:not([lwtheme]) {
+  --line: rgba(20, 40, 70, .5);
+  --hot: linear-gradient(#f8fbfe, #edf2fa 49%, #d7e4f4 50%, #c1d2e8);
+  --down: linear-gradient(#c9d4e4, #b7c9e0 49%, #afc3dd 50%, #cee0f5);
+  --row: linear-gradient(#fafbfd, #ebf3fd);
+  --bar: linear-gradient(#f4f9fe, #e6f0fa 49%, #dce6f4 50%, #dde9f7);
+  --tab-min-height: 28px !important;
+  --tab-margin-block: 0px !important;
+  --tab-border-radius: 3px 3px 0 0 !important;
+  --tab-margin-overflow-clip: 0px !important;
+  --tab-padding-inline: 8px !important;
+  --tab-min-width: 90px !important;
+  --tab-max-width: 220px !important;
+  --tab-label-line-height: 1.3 !important;
+  --toolbar-text-color: #1e395b !important;
+  --toolbox-text-color: #000 !important;
+  --toolbox-text-color-inactive: #000 !important;
+  --tab-text-color-selected: #000 !important;
+  --toolbarbutton-border-radius: 3px !important;
+  --toolbarbutton-padding-inner: 5px !important;
+  --toolbarbutton-padding-outer: 1px !important;
+  --toolbarbutton-outline: none !important;
+  --toolbarbutton-icon-fill: #3a4b63 !important;
+  --chrome-content-separator-color: #a0afc3 !important;
+  --urlbar-height: 24px !important;
+  --urlbar-border-radius: 1px !important;
+  --urlbar-inner-border-radius: 1px !important;
+  --urlbarview-border-radius: 0px !important;
+  --urlbar-background-overhang-open: 0px !important;
+  --urlbar-padding-block: 0px !important;
+  --urlbar-margin-inline: 4px !important;
+  --urlbar-input-container-padding: 1px !important;
+  --urlbar-input-container-border-width-open: 1px !important;
+  --urlbar-background-color: rgba(255, 255, 255, .86) !important;
+  --urlbar-background-color-focus: #fff !important;
+  --toolbar-field-border-color: #8ba0bc !important;
+  --toolbar-field-border-color-focus: #5a86b8 !important;
+  --toolbar-field-text-color: #000 !important;
+  --panel-border-radius: 2px !important;
+  --panel-border-color: #979797 !important;
+  --panel-background-color: #fcfcfc !important;
+  --panel-text-color: #000 !important;
+  --panel-separator-color: #d5dfe5 !important;
+  --panel-box-shadow: 3px 3px 5px rgba(0, 0, 0, .32) !important;
+  --button-border-radius: 3px !important;
+  --menuitem-border-radius: 3px !important;
+  --arrowpanel-menuitem-border-radius: 3px !important;
+  background: transparent !important;
+}
+:root:not([lwtheme]) body { background: transparent !important; transition: none !important; }
+:root:not([lwtheme]) #browser { background: #f0f0f0 !important; }
+
+:root:not([lwtheme]) #navigator-toolbox { display: flex !important; flex-direction: column !important; border: 0 !important; background: none !important; }
+:root:not([lwtheme]) #navigator-toolbox > :is(#toolbar-menubar, #nav-bar, #PersonalToolbar) { order: 1; }
+:root:not([lwtheme]) #TabsToolbar {
+  min-height: 33px !important; max-height: 33px !important; margin: 0 !important; padding: 0 !important;
+  color: #000 !important; background: none !important; box-shadow: inset 0 -1px var(--line) !important;
+}
+:root:not([lwtheme]) #TabsToolbar:-moz-window-inactive { background: rgba(255, 255, 255, .18) !important; }
+:root:not([lwtheme], [aero]) #TabsToolbar { background: var(--flat) !important; }
+:root:not([lwtheme]) #TabsToolbar :is(.titlebar-spacer, .titlebar-buttonbox-container) { display: none !important; }
+:root:not([lwtheme]) #tabbrowser-tabs { min-height: 28px !important; margin: 5px 0 0 !important; padding: 0 0 0 2px !important; }
+:root:not([lwtheme]) .tabbrowser-tab { margin: 0 -1px 0 0 !important; padding: 0 !important; }
+:root:not([lwtheme]) .tabbrowser-tab[selected] { z-index: 2; }
+:root:not([lwtheme]) .tab-background {
+  margin: 1px 0 1px !important; border: 1px solid rgba(20, 40, 70, .48) !important; border-bottom: 0 !important; outline: 0 !important;
+  background: linear-gradient(rgba(255, 255, 255, .56), rgba(240, 247, 254, .34) 48%, rgba(205, 222, 240, .24) 50%, rgba(214, 229, 244, .34)) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .75), inset 1px 0 rgba(255, 255, 255, .45), inset -1px 0 rgba(255, 255, 255, .45) !important;
+}
+:root:not([lwtheme]) .tab-background::before, :root:not([lwtheme]) .tab-background::after { display: none !important; }
+:root:not([lwtheme]) .tabbrowser-tab:not([selected]):hover .tab-background {
+  background: linear-gradient(rgba(255, 255, 255, .86), rgba(236, 246, 255, .70) 48%, rgba(206, 230, 252, .62) 50%, rgba(196, 230, 255, .74)) !important;
+}
+:root:not([lwtheme]) .tabbrowser-tab[selected] .tab-background {
+  margin: 0 !important; border-color: rgba(20, 40, 70, .55) !important; background: linear-gradient(#fff, #f4f9fe) !important;
+  box-shadow: inset 0 1px #fff, inset 1px 0 #fff, inset -1px 0 #fff !important;
+}
+:root:not([lwtheme]) .tab-label { color: #000 !important; text-shadow: 0 0 5px rgba(255, 255, 255, .8), 0 0 2px rgba(255, 255, 255, .6); }
+:root:not([lwtheme]) .tabbrowser-tab[selected] .tab-label { text-shadow: none; }
+:root:not([lwtheme]) .tab-close-button { width: 16px !important; height: 16px !important; padding: 0 !important; margin-inline-end: -2px !important; border: 1px solid transparent !important; border-radius: 2px !important; outline: 0 !important; content: url("close.svg") !important; object-fit: none !important; background: none !important; }
+:root:not([lwtheme]) .tab-close-button:hover { border-color: #7a2416 !important; content: url("close-hot.svg") !important; background: linear-gradient(#e8a596, #d2624c 49%, #b93a22 50%, #dd8062) !important; }
+:root:not([lwtheme]) .tab-close-button:hover:active { background: linear-gradient(#b8705f, #9c3724 49%, #7f1f0d 50%, #b0563a) !important; }
+:root:not([lwtheme]) #tabs-newtab-button, :root:not([lwtheme]) #new-tab-button, :root:not([lwtheme]) #tabbrowser-arrowscrollbox-periphery .toolbarbutton-1 { margin: 1px 0 1px !important; padding: 0 !important; align-items: stretch !important; }
+:root:not([lwtheme]) :is(#tabs-newtab-button, #TabsToolbar-customization-target > #new-tab-button) > .toolbarbutton-icon {
+  box-sizing: border-box !important; width: 30px !important; height: 27px !important; padding: 0 !important; content: url("plus.svg") !important; object-fit: none !important;
+  border: 1px solid rgba(20, 40, 70, .48) !important; border-bottom: 0 !important; border-radius: 3px 3px 0 0 !important;
+  background: linear-gradient(rgba(255, 255, 255, .50), rgba(240, 247, 254, .28) 48%, rgba(205, 222, 240, .18) 50%, rgba(214, 229, 244, .28)) !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .7), inset 1px 0 rgba(255, 255, 255, .45), inset -1px 0 rgba(255, 255, 255, .45) !important;
+}
+:root:not([lwtheme]) :is(#tabs-newtab-button, #TabsToolbar-customization-target > #new-tab-button):hover > .toolbarbutton-icon { background: linear-gradient(rgba(255, 255, 255, .86), rgba(236, 246, 255, .70) 48%, rgba(206, 230, 252, .62) 50%, rgba(196, 230, 255, .74)) !important; }
+
+:root:not([lwtheme]) #toolbar-menubar:not([autohide][inactive]) { min-height: 21px !important; background: linear-gradient(#fff, #e5eaf5 49%, #d4dbed 50%, #e1e6f6) !important; box-shadow: inset 0 -1px #b6bccc !important; }
+:root:not([lwtheme]) #main-menubar > menu { padding: 2px 7px !important; border: 1px solid transparent !important; border-radius: 3px !important; color: #000 !important; }
+:root:not([lwtheme]) #main-menubar > menu:is([_moz-menuactive], [open]) { border-color: #9bb1cc !important; background: linear-gradient(rgba(255, 255, 255, .8), rgba(195, 215, 240, .6)) !important; }
+
+:root:not([lwtheme]) #nav-bar { min-height: 36px !important; padding: 0 3px !important; border: 0 !important; background: var(--bar) !important; box-shadow: inset 0 -1px #a0afc3, inset 0 -2px #e4effb !important; }
+:root:not([lwtheme]) #nav-bar toolbarspring { display: none !important; }
+:root:not([lwtheme]) #PersonalToolbar { padding: 1px 4px 2px !important; background: linear-gradient(#dfe9f6, #d5e2f1) !important; box-shadow: inset 0 -1px #a0afc3 !important; }
+:root:not([lwtheme]) :is(#nav-bar, #PersonalToolbar) toolbarbutton:not([disabled], #back-button, #forward-button):is(:hover, [open]) > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack),
+:root:not([lwtheme]) #PersonalToolbar .bookmark-item:is(:hover, [open]) { background: var(--hot) !important; box-shadow: 0 0 0 1px #bbcadb, inset 0 0 0 1px rgba(255, 255, 255, .8) !important; }
+:root:not([lwtheme]) :is(#nav-bar, #PersonalToolbar) toolbarbutton:not([disabled], #back-button, #forward-button):is(:hover:active, [open]) > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack),
+:root:not([lwtheme]) #PersonalToolbar .bookmark-item:is(:hover:active, [open]) { background: var(--down) !important; box-shadow: 0 0 0 1px #9db0c6, inset 0 1px 2px rgba(40, 60, 90, .3) !important; }
+:root:not([lwtheme]) #PersonalToolbar .bookmark-item { min-height: 21px !important; margin: 0 1px !important; padding: 0 5px !important; border-radius: 3px !important; color: #1e395b !important; }
+
+:root:not([lwtheme]) #nav-bar :is(#back-button, #forward-button) { padding: 0 !important; margin: 0 1px 0 2px !important; opacity: 1 !important; }
+:root:not([lwtheme]) #nav-bar #forward-button { margin-inline: 0 4px !important; }
+:root:not([lwtheme]) #nav-bar :is(#back-button, #forward-button) > .toolbarbutton-icon {
+  box-sizing: border-box !important; width: 27px !important; height: 27px !important; padding: 0 !important; content: url("back.svg") !important; object-fit: none !important;
+  border: 1px solid rgba(16, 36, 70, .86) !important; border-radius: 50% !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), 0 0 0 1px rgba(20, 40, 70, .16) !important;
+  background: linear-gradient(#a9c8ea, #4d86c4 49%, #164f9c 50%, #3f9be0) !important;
+}
+:root:not([lwtheme]) #nav-bar #forward-button > .toolbarbutton-icon { width: 25px !important; height: 25px !important; content: url("forward.svg") !important; }
+:root:not([lwtheme]) #nav-bar :is(#back-button, #forward-button):not([disabled]):hover > .toolbarbutton-icon { background: linear-gradient(#d3ecff, #64b0ea 49%, #1f76cc 50%, #7ee0ff) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .8), 0 0 5px 1px rgba(90, 180, 250, .8) !important; }
+:root:not([lwtheme]) #nav-bar :is(#back-button, #forward-button):not([disabled]):is(:hover:active, [open]) > .toolbarbutton-icon { background: linear-gradient(#6f8fae, #2c5a8c 49%, #0c3468 50%, #2b7ab4) !important; }
+:root:not([lwtheme]) #nav-bar :is(#back-button, #forward-button)[disabled] > .toolbarbutton-icon { border-color: rgba(16, 36, 70, .38) !important; background: linear-gradient(#e6eef7, #cfdcea 50%, #bccde0 51%, #d6e3f1) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7) !important; }
+
+:root:not([lwtheme]) .urlbar-background { box-shadow: none !important; }
+:root:not([lwtheme]) .urlbar:hover:not([focused]) > .urlbar-background { background: #fff !important; }
+:root:not([lwtheme]) :is(#identity-box, #page-action-buttons) > *, :root:not([lwtheme]) .identity-box-button { border-radius: 1px !important; }
+:root:not([lwtheme]) #identity-box.chromeUI > #identity-icon-box, :root:not([lwtheme]) #identity-box.extensionPage > #identity-icon-box { color: #1e395b !important; background: linear-gradient(#f6f9fd, #dde7f3) !important; box-shadow: 1px 0 #b7c7da !important; }
+:root:not([lwtheme]) .urlbar-icon { fill: #51647f !important; }
+:root:not([lwtheme]) #star-button[starred] { fill: #2f7fd6 !important; }
+:root:not([lwtheme]) #TabsToolbar :is(#alltabs-button, #firefox-view-button, #scrollbutton-up, #scrollbutton-down) { fill: #1c2b40 !important; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 3px rgba(255, 255, 255, .9)); }
+:root:not([lwtheme]) .urlbarView-row { border-radius: 0 !important; }
+:root:not([lwtheme]) .urlbarView-row:hover > .urlbarView-row-inner { border-radius: 2px !important; background: var(--row) !important; box-shadow: 0 0 0 1px #b8d6fb !important; }
+:root:not([lwtheme]) .urlbarView-row[selected] > .urlbarView-row-inner { border-radius: 2px !important; color: #000 !important; background: linear-gradient(#dcebfd, #c2dcfd) !important; box-shadow: 0 0 0 1px #7da2ce !important; }
+
+:root:not([lwtheme]) .searchmode-switcher {
+  --button-background-color-muted: transparent !important; --button-background-color-muted-hover: transparent !important; --button-background-color-muted-active: transparent !important; --button-background-color-muted-selected: transparent !important;
+  --button-border-radius: 1px !important; border-radius: 1px !important; background: linear-gradient(#f6f9fd, #dde7f3) !important; box-shadow: 1px 0 #b7c7da !important;
+}
+:root:not([lwtheme]) .searchmode-switcher:hover { background: linear-gradient(#f3f9ff, #cfe5fb) !important; }
+
+:root:not([lwtheme]) findbar { --findbar-container-height: 24px !important; --findbar-padding-block: 4px !important; border-top-color: #a0afc3 !important; background: var(--bar) !important; box-shadow: inset 0 1px #fff !important; color: #1e395b !important; }
+:root:not([lwtheme]) .findbar-textbox { min-height: 22px !important; padding: 1px 5px !important; border: 1px solid #8ba0bc !important; border-radius: 1px !important; outline: 0 !important; background-color: #fff !important; }
+:root:not([lwtheme]) .findbar-textbox:focus { border-color: #5a86b8 !important; }
+:root:not([lwtheme]) .findbar-textbox[status="notfound"] { background-color: #f66 !important; color: #fff !important; }
+:root:not([lwtheme]) :is(.findbar-find-previous, .findbar-find-next, .findbar-closebutton) { border-radius: 3px !important; }
+:root:not([lwtheme]) :is(.findbar-find-previous, .findbar-find-next, .findbar-closebutton):not([disabled]):hover { background: var(--hot) !important; box-shadow: inset 0 0 0 1px #bbcadb !important; }
+
+:root:not([lwtheme]) :is(#appMenu-fxa-sign-in-promo, #appMenu-menu-message, #PanelUI-fxa-menu-message, #appMenu-fxa-separator) { display: none !important; }
+:root:not([lwtheme]) #appMenu-popup .panel-subview-body { padding: 2px !important; }
+:root:not([lwtheme]) .subviewbutton:not(.subviewbutton-back) { min-height: 24px !important; margin: 0 !important; padding: 2px 10px !important; border: 1px solid transparent !important; border-radius: 3px !important; outline: 0 !important; }
+:root:not([lwtheme]) .subviewbutton:not([disabled]):is(:hover, :focus-visible, [open]) { color: #000 !important; border-color: #aecff7 !important; background: linear-gradient(rgba(168, 216, 248, .13), rgba(144, 200, 246, .32)) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6) !important; }
+:root:not([lwtheme]) :is(panelview, .panel-subview-body) > toolbarseparator { margin: 3px 1px !important; border: 0 !important; border-top: 1px solid #e0e0e0 !important; border-image: none !important; background: none !important; }
+:root:not([lwtheme]) :is(panelview, .panel-subview-body) > toolbarseparator::before { display: none !important; }
+:root:not([lwtheme]) panelview .subviewbutton-nav::after { content: "" !important; width: 4px !important; height: 7px !important; background: url("more.svg") no-repeat !important; }
+}
+
+xul|checkbox > .checkbox-check {
+  appearance: none !important; box-sizing: border-box !important; width: 13px !important; height: 13px !important; border: 1px solid #8e8f8f !important; border-radius: 0 !important; outline: 0 !important;
+  background: linear-gradient(135deg, #cbcfd5, #f6f6f6) #fff !important; box-shadow: inset 0 0 0 1px #f4f4f4, inset 0 0 0 2px rgba(150, 158, 168, .35) !important;
+}
+xul|checkbox:hover > .checkbox-check { border-color: #3c7fb1 !important; background: linear-gradient(135deg, #b1dffd, #e9f7fe) !important; box-shadow: inset 0 0 0 1px #def9fa, inset 0 0 0 2px rgba(80, 150, 200, .45) !important; }
+xul|checkbox[checked] > .checkbox-check { background-image: url("tick.svg"), linear-gradient(135deg, #cbcfd5, #f6f6f6) !important; }
+xul|checkbox[checked]:hover > .checkbox-check { background-image: url("tick.svg"), linear-gradient(135deg, #b1dffd, #e9f7fe) !important; }
+
+xul|tooltip { appearance: none !important; margin-top: 21px !important; padding: 2px 5px 3px !important; border: 1px solid #767676 !important; border-radius: 3px !important; color: #575757 !important; background: linear-gradient(#fff, #e4e5f0) !important; }
+xul|menupopup { font: menu !important; }
+xul|menupopup::part(content) {
+  --panel-text-color: #000 !important; padding: 2px !important; border: 1px solid #979797 !important; border-radius: 0 !important; color: #000 !important;
+  background: linear-gradient(to right, #f0f0f0 29px, #e2e3e3 29px 30px, #fff 30px 31px, #f0f0f0 31px) !important; box-shadow: 3px 3px 4px rgba(0, 0, 0, .34) !important;
+}
+xul|menupopup:not(:has(> xul|menupopup)) > :is(xul|menuitem, xul|menu, xul|menucaption) { box-sizing: border-box !important; position: relative !important; min-height: 22px !important; margin: 0 1px !important; padding: 0 18px 0 33px !important; border: 1px solid transparent !important; border-radius: 3px !important; }
+xul|menupopup > :is(xul|menuitem, xul|menu)[_moz-menuactive] { color: #000 !important; border-color: #aecff7 !important; background: linear-gradient(rgba(168, 216, 248, .13), rgba(144, 200, 246, .32)) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6) !important; }
+xul|menupopup > :is(xul|menuitem, xul|menu)[disabled] { color: #6d6d6d !important; }
+xul|menupopup > :is(xul|menuitem, xul|menu)[_moz-menuactive][disabled] { border-color: rgba(0, 0, 0, .25) !important; background: linear-gradient(rgba(0, 0, 0, .06), rgba(0, 0, 0, .10)) !important; }
+xul|menupopup > :is(xul|menuitem, xul|menu) > .menu-icon { position: absolute !important; left: 5px !important; margin: 0 !important; }
+xul|menupopup > :is(xul|menuitem, xul|menu) > .menu-accel { margin-inline-start: 24px !important; color: inherit !important; }
+xul|menupopup > xul|menuitem:is([type="checkbox"], [type="radio"], [checked]) > .menu-icon { visibility: hidden !important; }
+xul|menupopup > xul|menuitem[checked="true"]:is([type="checkbox"], [type="radio"]) > .menu-icon {
+  visibility: inherit !important; appearance: none !important; left: 1px !important; top: 0 !important; width: 20px !important; height: 20px !important; content: url("check.svg") !important; object-fit: none !important;
+  border: 1px solid #b8d6e8 !important; border-radius: 3px !important; background: #e6eff4 !important;
+}
+xul|menupopup > xul|menuitem[checked="true"][type="radio"] > .menu-icon { content: url("dot.svg") !important; }
+xul|menupopup > xul|menu::after { width: 4px !important; height: 7px !important; margin: 0 -10px 0 14px !important; background: url("more.svg") !important; }
+xul|menupopup > xul|menuseparator { min-height: 7px !important; margin: 0 0 0 29px !important; padding: 3px 0 0 !important; }
+xul|menupopup > xul|menuseparator::before { height: 0 !important; margin: 0 !important; border: 0 solid #fff !important; border-width: 1px 0 !important; border-top-color: #e0e0e0 !important; }
+xul|menulist > xul|menupopup::part(content) { padding: 0 !important; background: #fff !important; }
+xul|menulist > xul|menupopup > xul|menuitem { min-height: 18px !important; margin: 0 !important; padding: 0 6px !important; border: 0 !important; border-radius: 0 !important; }
+xul|menulist > xul|menupopup > xul|menuitem[_moz-menuactive] { color: #fff !important; background: #39f !important; }
