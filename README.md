@@ -41,8 +41,8 @@ It needs a 64-bit PC, 2 GB of memory (4 GB is comfortable) and 16 GB of disk. UE
 ## Say thank you
 
 Heptane is free, and every part of it works whether you pay or not. If it's useful to you, you can
-**[pay what you like for it by card](https://buy.stripe.com/7sY9AU05e2sGfv57ge6g801)**. The payment page is run by Stripe
-and shows the name Taleform, so you know you are in the right place.
+**[pay what you like for it by card](https://buy.stripe.com/7sY9AU05e2sGfv57ge6g801)**. The payment page is run by Stripe.
+It shows the names Taleform and Papermoth, another free program from the same maker, so you know you are in the right place.
 
 Or with crypto. Please send only the coins named, on the network named; anything else may be lost.
 
