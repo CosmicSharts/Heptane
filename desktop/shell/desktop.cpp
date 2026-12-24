@@ -1,5 +1,6 @@
 #include "files.h"
 #include <KDesktopFile>
+#include "folds.h"
 #include <KIO/PreviewJob>
 #include <QtConcurrent>
 
@@ -15,6 +16,7 @@ Desktop::Desktop(QScreen *s) : primary(s == QGuiApplication::primaryScreen()) {
     setMouseTracking(true);
     setAcceptDrops(true);
     setFocusPolicy(Qt::StrongFocus);
+    connect(Folds::self(), &Folds::ready, this, [this] { update(); });
     winId();
     windowHandle()->setScreen(s);
     auto *l = Layer::get(windowHandle());
@@ -210,7 +212,8 @@ void Desktop::paintEvent(QPaintEvent *e) {
             look::panel(&p, b, 3, look::vertical(b, {{0, on ? over ? 0x80d4e8fb : 0x68c8e0f8 : 0x40e4f0fc}, {1, on ? over ? 0x90a8d0f8 : 0x7090c0f0 : 0x4cc0dcf8}}), on ? 0xb0a8d4fc : 0x90b8dcfc, 0x60ffffff);
         }
         const QPoint c(r.center().x() - size / 2 + 1, r.top() + 4);
-        if (!i.thumb.isNull()) {
+        if (const QPixmap m = i.icon.name() == u"folder" ? Folds::self()->get(KFileItem(i.url), size, this) : QPixmap(); !m.isNull()) p.drawPixmap(c, m);
+        else if (!i.thumb.isNull()) {
             const QSizeF s = i.thumb.deviceIndependentSize();
             p.drawPixmap(QPointF(r.center().x() - s.width() / 2 + 1, r.top() + 4 + size - s.height()), i.thumb);
         } else p.drawPixmap(c, look::pixmap(i.icon, size, this));

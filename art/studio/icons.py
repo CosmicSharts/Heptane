@@ -460,7 +460,6 @@ def _():
 @icon('categories/applications-other', 'apps/preferences-desktop-default-applications', high=16, side=18, at=(.02, 0, .76), wide=2.66)
 def _():
     window_(1.62, 1.26, 'app', z=.42, lean=6).location.x = -.18
-    c = group([o for o in [None] if o])
     before = set(bpy.data.objects)
     carton(False)
     b = group([o for o in bpy.data.objects if o not in before and o.parent is None], (.46, -.62, 0), 0, .62)

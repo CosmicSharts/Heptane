@@ -83,7 +83,7 @@ def diamond(cx, cy, s, hi, lo, edge):
     b = rr(cx - s, cy - s, 2 * s, 2 * s, s * .34)
     c = clip(b)
     o = path(b, lin(cx - s, cy - s, cx + s, cy + s, (0, hi), (1, lo)), edge, s * .10, transform=r)
-    return o + g(g(oval(cx, cy - s * 1.05, s * 1.7, s * 1.1, lin(0, cy - s * 2, 0, cy + s * .1, (0, '#ffffffb0'), (1, '#ffffff28'))), ''), '', clip_path='none') if False else o + path(f'M{cx - s * 1.1},{cy + s * .02} Q{cx},{cy - s * .42} {cx + s * 1.1},{cy + s * .02} L{cx},{cy - s * 1.12} Z', lin(0, cy - s * 1.2, 0, cy, (0, '#ffffffa8'), (1, '#ffffff22')))
+    return o + path(f'M{cx - s * 1.1},{cy + s * .02} Q{cx},{cy - s * .42} {cx + s * 1.1},{cy + s * .02} L{cx},{cy - s * 1.12} Z', lin(0, cy - s * 1.2, 0, cy, (0, '#ffffffa8'), (1, '#ffffff22')))
 
 
 def mark(cx, cy, r):
@@ -201,7 +201,7 @@ def bin_(full):
     s += path('M80,92 L94,218 M110,97 L116,224 M146,97 L140,224 M176,92 L162,218', 'none', '#ffffff66', 3)
     tri = ''
     for a in (0, 120, 240):
-        tri += g(path('M108,128 L120,107 Q128,95 136,107 L149,129 L160,122 L151,154 L120,146 L131,140 L128,133 L120,146 Z' if False else 'M106,133 L119,110 Q128,97 137,110 L147,127 L158,121 L148,150 L118,143 L130,137 L128,131 L121,143 Z', lin(0, 98, 0, 152, (0, '#7ad0f8'), (1, '#1567b4')), '#0d4a86', 1.8), f'rotate({a} 128 158)')
+        tri += g(path('M106,133 L119,110 Q128,97 137,110 L147,127 L158,121 L148,150 L118,143 L130,137 L128,131 L121,143 Z', lin(0, 98, 0, 152, (0, '#7ad0f8'), (1, '#1567b4')), '#0d4a86', 1.8), f'rotate({a} 128 158)')
     s += g(tri, 'translate(12.8 15.8) scale(.9)')
     s += path('M56,64 a72,20 0 0 1 144,0 a72,20 0 0 1 -144,0 Z M64,64 a64,14 0 0 0 128,0 a64,14 0 0 0 -128,0 Z', lin(56, 0, 200, 0, (0, '#8fa2b2'), (.25, '#ffffff'), (.6, '#b8c8d4'), (1, '#7a8d9e')), '#5a6c7c', 1.8, fill_rule='evenodd')
     return s
@@ -386,7 +386,7 @@ def icons():
     d['status/dialog-error'] = disc('#ff9a80', '#dc2c14', '#8c0c00', '#6a0800', path('M92,92 L164,164 M164,92 L92,164', 'none', '#ffffff', 26, stroke_linecap='round'))
     tri = 'M128,24 Q136,24 141,33 L238,206 Q246,224 228,226 H28 Q10,224 18,206 L115,33 Q120,24 128,24 Z'
     d['status/dialog-warning'] = path(tri, '#00000066', transform='translate(3 6)', filter=soft(5)) + path(tri, lin(0, 24, 0, 226, (0, '#fff6a8'), (.5, '#ffdc30'), (1, '#f0a804')), '#a06c04', 4) + path('M128,34 L70,140 Q128,150 186,140 Z', '#ffffff70') + path('M112,84 Q112,74 128,74 Q144,74 144,84 L137,160 Q136,168 128,168 Q120,168 119,160 Z', '#2c2408') + oval(128, 192, 13, 13, '#2c2408')
-    d['actions/edit-find'] = g(path('M156,156 L224,224', 'none', '#33506e', 34, stroke_linecap='round') + path('M156,156 L222,222', 'none', lin(156, 156, 222, 222, (0, '#e8eff6'), (1, '#8ea6be')), 22, stroke_linecap='round') if False else path('M160,160 L220,220', 'none', '#33506e', 36, stroke_linecap='round') + path('M160,160 L220,220', 'none', '#b4c8dc', 22, stroke_linecap='round') + oval(104, 104, 72, 72, rad(92, 84, 90, (0, '#ffffffe0'), (.6, '#d4ebfbd0'), (1, '#8cc4eec0')), '#33506e', 20) + oval(104, 104, 72, 72, 'none', '#a4bcd4', 9) + path('M60,96 Q66,58 104,54', 'none', '#ffffff', 11, stroke_linecap='round'))
+    d['actions/edit-find'] = g(path('M160,160 L220,220', 'none', '#33506e', 36, stroke_linecap='round') + path('M160,160 L220,220', 'none', '#b4c8dc', 22, stroke_linecap='round') + oval(104, 104, 72, 72, rad(92, 84, 90, (0, '#ffffffe0'), (.6, '#d4ebfbd0'), (1, '#8cc4eec0')), '#33506e', 20) + oval(104, 104, 72, 72, 'none', '#a4bcd4', 9) + path('M60,96 Q66,58 104,54', 'none', '#ffffff', 11, stroke_linecap='round'))
     arc = path('M54,120 A76,76 0 0 1 184,72 L206,50 V122 H134 L158,98 A44,44 0 0 0 88,120 Z', lin(54, 40, 206, 122, (0, '#a8e48c'), (1, '#2f8c1c')), '#1c5c10', 9)
     d['actions/view-refresh'] = arc + g(arc.replace('#1c5c10', '#0f4a86').replace('#a8e48c', '#8cd0f8'), 'rotate(180 128 128)')
     d['actions/go-next'] = path('M34,100 H128 V52 L226,128 L128,204 V156 H34 Z', lin(0, 52, 0, 204, (0, '#b4ec8c'), (.5, '#4cac24'), (1, '#2c7c10')), '#1c5408', 9) + path('M42,108 H136 V68 L210,124 H42 Z', '#ffffff50')
@@ -417,7 +417,7 @@ def icons():
     for m in ('application-vnd.debian.binary-package', 'application-x-deb'):
         d['mimetypes/' + m] = d['mimetypes/package-x-generic']
     d['apps/heptane-setup'] = d['mimetypes/package-x-generic']
-    d['apps/system-software-update'] = shield((blue, gold)).replace('scale', 'scale') + at(oval(128, 128, 104, 104, lin(0, 24, 0, 232, (0, '#c8f09c'), (1, '#3c8c18')), '#245c0c', 6) + path('M128,60 L190,128 H152 V196 H104 V128 H66 Z', '#ffffff', '#2c6a10', 5), 120, 120, .52)
+    d['apps/system-software-update'] = shield((blue, gold)) + at(oval(128, 128, 104, 104, lin(0, 24, 0, 232, (0, '#c8f09c'), (1, '#3c8c18')), '#245c0c', 6) + path('M128,60 L190,128 H152 V196 H104 V128 H66 Z', '#ffffff', '#2c6a10', 5), 120, 120, .52)
     d['apps/preferences-desktop-theme'] = monitor() + g(''.join(box(140 + i * 9, 150 - i * 3, 34, 84, 3, c, '#ffffff', 2.4, transform=f'rotate({-16 + i * 17} 157 226)') for i, c in enumerate(['#e8502c', '#f0b01c', '#68b428', '#2c80cc'])))
     d['apps/preferences-desktop-wallpaper'] = at(monitor(lin(0, 47, 0, 165, (0, '#3f94dc'), (.6, '#cdeaf8'), (.61, '#7cb95a'), (1, '#3d7f2a'))), 0, 0, 1)
     d['actions/system-run'] = window(44, 48, 190, 158, lines(66, 100, 140, 4, 22, '#8ca4bc', 7)) + path('M8,96 H40 M0,128 H36 M10,160 H40', 'none', '#3c86c8', 9, stroke_linecap='round')
@@ -427,27 +427,6 @@ def icons():
     d['places/start-here'] = d['apps/heptane']
     d['places/start-here-kde'] = d['apps/heptane']
     return d
-
-
-def orb(state):
-    lift = {'normal': 0, 'hot': 1, 'down': 2}[state]
-    deep, mid, low = [('#24607e', '#1a98c0', '#9af4ff'), ('#2f82a8', '#38c0e6', '#effeff'), ('#184a64', '#127a9e', '#5cd0e6')][lift]
-    s = oval(27, 28.1, 18.9, 18.9, '#00101c', filter=soft(1.3), opacity=.5)
-    if lift == 1:
-        s += oval(27, 27, 20.6, 20.6, '#a8ecff', filter=soft(2.3), opacity=.9)
-    s += oval(27, 27, 18.8, 18.8, lin(0, 8, 0, 46, (0, '#dfeaf0'), (.45, '#8aa9b8'), (1, '#d2f8ff')), '#0c2c3c', .5)
-    s += oval(27, 27, 17.8, 17.8, rad(27, 45, 33, (0, low), (.34, mid), (.78, deep), (1, '#54788a')))
-    s += g(oval(16, 21, 8, 7, '#ff8a5a', filter=soft(4), opacity=.5) + oval(39, 25, 7, 8, '#a6ec5c', filter=soft(4), opacity=.55), clip_path=clip('M9.2,27 a17.8,17.8 0 1 0 35.6,0 a17.8,17.8 0 1 0 -35.6,0 Z'))
-    s += oval(27, 27.2, 10.5, 10.5, '#ffffff', filter=soft(3.6), opacity=.95 if lift == 1 else .6)
-    s += mark(27, 27.3, 15.4)
-    s += path('M9.6,25.6 A17.5,17.5 0 0 1 44.4,25.6 Q36,28.6 27,28.6 Q18,28.6 9.6,25.6 Z', lin(0, 9.4, 0, 28.6, (0, '#ffffffc8'), (.35, '#ffffff66'), (1, '#ffffff14')))
-    return s
-
-
-def svg(body, view=256):
-    global defs
-    out = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {view} {view}" width="{view}" height="{view}"><defs>{"".join(defs)}</defs>{body}</svg>'
-    return out
 
 
 def render(src, size, out):
@@ -493,13 +472,6 @@ def main():
             for c in contexts:
                 rng = 'Threshold\nThreshold=1' if s < 256 else 'Scalable\nMinSize=129\nMaxSize=512'
                 f.write(f'\n[{s}/{c}]\nSize={s}\nContext={kinds[c]}\nType={rng}\n')
-    defs.clear()
-    for st in ('normal', 'hot', 'down'):
-        body = orb(st)
-        src = svg(body, 54)
-        render(src, 54, f'{share}/heptane/orb-{st}.png')
-        render(src, 108, f'{share}/heptane/orb-{st}@2x.png')
-        defs.clear()
     print(len(pics), 'icons')
 
 

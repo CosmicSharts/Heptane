@@ -326,7 +326,7 @@ private:
         if (over) return;
         if (r->won()) return over = true, live = false, emit changed(), fall();
         if (conf.value("auto", true).toBool() && r->id == u"freecell" && !past.isEmpty())
-            if (auto *q = r; true) for (int p = 0; p < q->s.piles.size(); ++p) if (const int h = q->home(p); h >= 0 && safe(p)) return play({p, 1, h}, true);
+            for (int p = 0; p < r->s.piles.size(); ++p) if (const int h = r->home(p); h >= 0 && safe(p)) return play({p, 1, h}, true);
         if (!told && !past.isEmpty() && r->moves().isEmpty()) sad();
     }
     bool safe(int p) const {

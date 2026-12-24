@@ -147,15 +147,6 @@ public:
         for (int i = 4; i < 8; ++i) if (drop(p, int(l.size()) - 1, i)) return i;
         return -1;
     }
-    bool safe(int p) const {
-        const Card c = top(p);
-        if (c.rank <= 2) return true;
-        int low[2]{13, 13};
-        QSet<int> seen;
-        for (int i = 4; i < 8; ++i) if (!s.piles[i].cards.isEmpty()) seen << top(i).suit, low[art::red(top(i).suit)] = std::min(low[art::red(top(i).suit)], top(i).rank);
-        for (int k = 0; k < 4; ++k) if (!seen.contains(k)) low[art::red(k)] = 0;
-        return c.rank <= low[!art::red(c.suit)] + 1;
-    }
     void after(const Move &) override { }
     QList<Move> moves() const override {
         QList<Move> best, fair, last;

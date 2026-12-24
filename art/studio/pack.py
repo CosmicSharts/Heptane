@@ -77,6 +77,22 @@ def sheet(n, pad, lines):
 HAND = {'apps/heptane-notepad': (1, 1), 'mimetypes/text-x-generic': (0, 1), 'mimetypes/unknown': (0, 0)}
 
 
+ALSO = {
+    'devices/media-optical': 'application-x-cd-image application-vnd.efi.iso application-x-iso application-x-raw-disk-image application-x-k3b application-x-cue',
+    'mimetypes/text-x-generic': 'text-x-log text-x-readme text-x-changelog text-x-copying text-x-credits text-x-authors text-x-install text-x-nfo text-x-plain text-enriched text-x-ldif text-x-hex text-x-katefilelist application-x-subrip application-x-srt text-x-tex text-x-bibtex text-troff application-x-troff-man text-x-texinfo text-sgml application-postscript application-x-gzpostscript application-epub+zip application-vnd.amazon.ebook application-x-mobipocket-ebook',
+    'mimetypes/text-x-script': 'text-x-c++hdr text-x-c++src text-x-chdr text-x-csrc text-x-csharp text-csharp text-x-java text-x-java-source text-x-javascript application-x-javascript application-x-perl application-x-php application-x-ruby application-x-awk application-x-m4 application-x-executable-script text-css text-x-cmake text-x-makefile text-x-patch text-x-pascal text-x-haskell text-x-qml text-x-sql text-x-tcl text-x-po text-x-rpm-spec text-x-adasrc text-x-objchdr text-x-objcsrc text-x-dtd text-x-opml text-x-opml+xml text-rdf text-rdf+xml text-mathml application-xsd application-xslt+xml application-atom+xml application-rss+xml application-x-designer application-x-python-bytecode application-x-object application-x-java application-x-kcsrc application-sql text-x-sql',
+    'mimetypes/application-zip': 'application-gzip application-x-gzip application-x-bzip application-x-bzip-compressed-tar application-x-xz-compressed-tar application-x-lzma-compressed-tar application-x-xz-pkg application-x-compress application-x-tarz application-x-cpio application-x-archive application-x-ar application-x-arc application-x-arj application-x-ace application-x-lha application-x-lzop application-x-tzo application-x-zoo application-x-jar application-x-java-archive application-x-pak',
+    'mimetypes/x-office-document': 'application-msword-template application-vnd.oasis.opendocument.text-master application-vnd.oasis.opendocument.text-template application-vnd.oasis.opendocument.web.template application-vnd.sun.xml.writer application-vnd.sun.xml.writer.global application-vnd.sun.xml.writer.template application-vnd.wordperfect application-x-abiword application-x-kword application-x-mswrite application-sxw libreoffice-text libreoffice-text-template libreoffice-oasis-text libreoffice-oasis-text-template libreoffice-oasis-web-template',
+    'mimetypes/x-office-spreadsheet': 'application-vnd.oasis.opendocument.spreadsheet-template application-vnd.sun.xml.calc application-vnd.sun.xml.calc.template application-x-gnumeric application-x-quattropro libreoffice-spreadsheet libreoffice-spreadsheet-template libreoffice-oasis-spreadsheet libreoffice-oasis-spreadsheet-template',
+    'mimetypes/x-office-presentation': 'application-vnd.oasis.opendocument.presentation-template application-vnd.sun.xml.impress application-vnd.sun.xml.impress.template libreoffice-presentation libreoffice-presentation-template libreoffice-oasis-presentation libreoffice-oasis-presentation-template',
+    'mimetypes/image-x-generic': 'image-svg+xml-compressed image-jpeg2000 image-vnd.adobe.photoshop image-x-adobe-dng image-x-compressed-xcf image-x-emf image-x-eps image-x-krita application-x-krita image-x-portable-bitmap image-x-psd image-x-tga image-x-win-bitmap image-x-win-bmp image-x-wmf image-x-xcf image-x-xfig application-x-wmf application-illustrator application-vnd.oasis.opendocument.graphics application-vnd.oasis.opendocument.image application-vnd.sun.xml.draw libreoffice-drawing libreoffice-oasis-drawing x-office-drawing',
+    'mimetypes/audio-x-generic': 'audio-ac3 audio-midi audio-mp2 audio-mp3 audio-mp4 audio-x-adpcm audio-x-aiff audio-x-flac audio-x-flac+ogg audio-x-monkey audio-x-mp2 audio-x-mpeg audio-x-speex+ogg application-ogg application-x-cda',
+    'mimetypes/video-x-generic': 'video-x-flv video-x-ms-wmp video-x-ms-wmv video-x-msvideo video-x-ogm+ogg video-x-theor+ogg video-x-wmv video-x-anim video-x-flic video-x-mng video-vivo video-vnd.rn-realvideo application-vnd.rn-realmedia application-x-flash-video application-x-shockwave-flash',
+    'mimetypes/font-x-generic': 'application-x-font-afm application-x-font-bdf application-x-font-otf application-x-font-pcf application-x-font-snf application-x-font-type1 fonts-package',
+    'mimetypes/unknown': 'application-x-trash application-x-zerosize encrypted application-pgp application-pgp-encrypted application-pgp-keys application-pgp-signature application-x-pem-key application-pkcs7-mime application-pkcs7-signature application-x-sqlite2 application-x-sqlite3 application-vnd.sqlite3 application-x-bittorrent',
+}
+
+
 def masters(src, out):
     out.mkdir(parents=True, exist_ok=True)
     for f in sorted(Path(src).glob('*.png')):
@@ -85,6 +101,11 @@ def masters(src, out):
 
 def theme(src, out, small):
     names = json.loads((src / 'names.json').read_text())
+    for first, more in ALSO.items():
+        if first not in names:
+            print('no', first)
+        else:
+            names[first] += ['mimetypes/' + m for m in more.split() if 'mimetypes/' + m not in names[first]]
     for first, every in names.items():
         f = src / (first.replace('/', '_') + '.png')
         if not f.exists():

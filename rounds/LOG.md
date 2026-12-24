@@ -26,3 +26,4 @@
 | 23 | Drive window with the pie and Tools tab, Disk Cleanup with system files, defragmenter with progress, disk check at next start, On-Screen Keyboard that leaves the focus alone, Sound Recorder | yes | All were missing; every window does the real job ([picture](23.jpg)) |
 | 24 | Narrator window over Orca, Getting Started page, full Ease of Access Center with six working settings pages | yes | Missing in Heptane, all present in 7; settings act at once ([picture](24.jpg)) |
 | 25 | Notepad, text and unknown files drawn pixel by pixel at small sizes, firmer edges on other documents | yes | Readable at title-bar size, where the shrunk renders washed out ([picture](25.jpg)) |
+| 26 | Two-layer folder render with real thumbnails between, empty folders shown empty, desktop too; our icons for 200 more file types; dead art code removed | yes | The most recognisable Explorer look still missing; no more borrowed icons ([picture](26.jpg)) |

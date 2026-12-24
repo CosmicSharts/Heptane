@@ -496,7 +496,7 @@ def page_art(w=600, h=420, kind='doc'):
 def shield_(q, rim=True):
     n = 40
     e = lambda t: (.86 * (1 - .06 * t) if t < .25 else .86 * math.sqrt(max(0, 1 - ((t - .25) / .75) ** 2.05)) ** 1.05 * .985)
-    top = lambda s: .92 - .17 * math.sin(math.pi / 2 * abs(s)) ** .8 if 0 else .95 - .14 * abs(s) ** .6 + .02 * math.sin(abs(s) * math.pi)
+    top = lambda s: .95 - .14 * abs(s) ** .6 + .02 * math.sin(abs(s) * math.pi)
     pts = [(e(i / n), .81 - 1.78 * i / n) for i in range(n + 1)]
     pts += [(-x, y) for x, y in pts[-2::-1]]
     pts += [(-.86 + 1.72 * i / 24, top(-1 + 2 * i / 24)) for i in range(1, 24)]

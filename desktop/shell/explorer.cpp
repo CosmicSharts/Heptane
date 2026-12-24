@@ -7,6 +7,7 @@
 #include <KDirLister>
 #include <KDirNotify>
 #include <KDirModel>
+#include "folds.h"
 #include <KFilePreviewGenerator>
 #include <KIO/PreviewJob>
 #include <KWindowEffects>
@@ -884,8 +885,9 @@ public:
 private:
     static void draw(QPainter *p, const QModelIndex &x, const KFileItem &f, const QRect &at, int s, const QWidget *w) {
         QIcon icon = x.siblingAtColumn(0).data(Qt::DecorationRole).value<QIcon>();
-        if (icon.isNull() || (s <= 16 && f.isDir())) icon = f.isDir() ? files::iconFor(f.url()) : look::icon(f.iconName(), QStringLiteral("text-x-generic"));
-        const QPixmap m = look::pixmap(icon, s, w);
+        if (icon.isNull() || f.isDir()) icon = f.isDir() ? files::iconFor(f.url()) : look::icon(f.iconName(), QStringLiteral("text-x-generic"));
+        QPixmap m = f.isDir() ? Folds::self()->get(f, s, w) : QPixmap();
+        if (m.isNull()) m = look::pixmap(icon, s, w);
         const QSizeF z = m.deviceIndependentSize();
         if (f.isHidden() || files::guarded(f)) p->setOpacity(.5);
         const QRectF to(at.center().x() - z.width() / 2 + .5, at.bottom() + 1 - z.height() - (at.height() - z.height()) / (s > 32 ? 2 : 2), z.width(), z.height());
@@ -1414,7 +1416,10 @@ Explorer::Explorer(const QUrl &start) {
 
     list->setModel(sorted);
     thumbs = new KFilePreviewGenerator(list);
+    auto plugins = KIO::PreviewJob::defaultPlugins();
+    plugins.removeAll(QStringLiteral("directorythumbnail")), thumbs->setEnabledPlugins(plugins);
     list->setModel(shelf), tree->setModel(shelf);
+    connect(Folds::self(), &Folds::ready, list, [this] { list->viewport()->update(); });
     list->setSelectionModel(tree->selectionModel());
     connect(tree->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] {
         if (shelf->grouped()) view()->viewport()->update();
