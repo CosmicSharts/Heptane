@@ -83,7 +83,8 @@ void Desktop::scan() {
     size = g.readEntry("IconSize", 48);
     QHash<QString, Icon> old;
     for (const auto &i : std::as_const(icons)) old[i.key] = i;
-    icons.clear();
+    const QString held = focus >= 0 && focus < icons.size() ? icons[focus].key : QString();
+    icons.clear(), focus = hot = -1;
     if (g.readEntry("ShowIcons", true)) {
         const auto wanted = g.readEntry("Icons", QStringList{QStringLiteral("trash")});
         auto fixed = [&](const char *id, const QString &name, const QString &icon, const QUrl &u) {
@@ -125,6 +126,7 @@ void Desktop::scan() {
             return a.name.localeAwareCompare(b.name) < 0;
         });
     }
+    if (!held.isEmpty()) for (int i = 0; i < icons.size(); ++i) if (icons[i].key == held) focus = i;
     KFileItemList want;
     for (auto &i : icons) {
         const auto o = old.value(i.key);
@@ -298,7 +300,7 @@ void Desktop::mouseDoubleClickEvent(QMouseEvent *e) {
 void Desktop::launch(const Icon &i) { open(i.url); }
 
 void Desktop::rename(int n) {
-    if (n < 0 || icons[n].key.startsWith(u':')) return;
+    if (n < 0 || n >= icons.size() || icons[n].key.startsWith(u':')) return;
     const Icon i = icons[n];
     const QRect r = iconRect(i);
     const QString ext = i.link || QFileInfo(i.url.toLocalFile()).isDir() ? QString() : files::suffix(i.url.fileName());
@@ -390,7 +392,7 @@ void Desktop::menu(QPoint at, int n) {
         if (!i.key.startsWith(u':')) {
             KFileItemList l;
             for (const auto &u : selection()) l << KFileItem(u);
-            files::itemMenu(m, l, this, [this] { for (const auto &x : std::as_const(icons)) if (x.selected) launch(x); }, [=, this] { rename(n); });
+            files::itemMenu(m, l, this, [this] { for (const auto &x : std::as_const(icons)) if (x.selected) launch(x); }, [=, this] { for (int k = 0; k < icons.size(); ++k) if (icons[k].key == i.key) return rename(k); });
             return showMenu(m, this, at);
         }
         m->setDefaultAction(m->addAction(tr("Open"), this, [=, this] { launch(i); }));

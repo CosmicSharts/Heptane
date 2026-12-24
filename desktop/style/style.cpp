@@ -216,6 +216,7 @@ public:
             || qobject_cast<QAbstractSlider *>(w) || qobject_cast<QTabBar *>(w) || qobject_cast<QHeaderView *>(w)
             || qobject_cast<QLineEdit *>(w) || qobject_cast<QGroupBox *>(w))
             w->setAttribute(Qt::WA_Hover);
+        if (auto *b = qobject_cast<QPushButton *>(w); b && !qobject_cast<QDialog *>(b->window())) b->setAutoDefault(true);
         if (auto *v = qobject_cast<QAbstractItemView *>(w)) {
             v->viewport()->setAttribute(Qt::WA_Hover);
             if (!isComboPopup(v->window())) {

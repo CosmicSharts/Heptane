@@ -166,10 +166,11 @@ public:
     void scan();
 Q_SIGNALS:
     void changed();
-    void failed(const QString &ssid);
+    void failed(const QString &ssid, bool key);
 
 private:
     Network();
+    QString wanted, made;
     void update();
 };
 

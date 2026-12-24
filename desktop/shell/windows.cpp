@@ -1,3 +1,4 @@
+#include <KShell>
 #include "shell.h"
 #include "files.h"
 #include <KIO/FileCopyJob>
@@ -283,6 +284,12 @@ KService::Ptr Windows::app(Window *w) const {
                 break;
             }
         }
+    if (!s && !id.isEmpty())
+        for (const auto &c : KService::allServices())
+            if (c->isApplication() && !c->noDisplay() && QFileInfo(KShell::splitArgs(c->exec()).value(0)).fileName() == id) {
+                s = c;
+                break;
+            }
     return cache[id] = s;
 }
 

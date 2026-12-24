@@ -63,6 +63,11 @@ void Preview::hideNow() {
 }
 
 void Preview::grab() {
+    if (windows.removeIf([](const auto &w) { return !w; })) {
+        hot = -1;
+        if (windows.isEmpty()) return hideNow();
+        setFixedSize(int(windows.size()) * TileW + 2 * Pad, TileH + 2 * Pad);
+    }
     for (const auto &w : std::as_const(windows)) {
         if (!w) continue;
         const QString id = QString::fromUtf8(w->uuid());

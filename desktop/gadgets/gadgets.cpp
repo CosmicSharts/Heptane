@@ -156,10 +156,12 @@ public:
         face(p, r, std::clamp(o.readEntry("Face", 0), 0, 3), id.isEmpty() ? QTime(10, 9) : now.time(), o.readEntry("Label", QString()), o.readEntry("Second", false));
     }
     void showEvent(QShowEvent *) override { tick(); }
-    void timerEvent(QTimerEvent *e) override { killTimer(e->timerId()), tick(), update(); }
+    void timerEvent(QTimerEvent *) override { tick(), update(); }
+    int beat = 0;
     void tick() {
         const auto t = QTime::currentTime();
-        startTimer(conf().readEntry("Second", false) ? 1000 - t.msec() : 60000 - t.second() * 1000 - t.msec() + 20, Qt::PreciseTimer);
+        if (beat) killTimer(beat);
+        beat = startTimer(conf().readEntry("Second", false) ? 1000 - t.msec() : 60000 - t.second() * 1000 - t.msec() + 20, Qt::PreciseTimer);
     }
 
     void options(QWidget *on) override {
@@ -608,7 +610,7 @@ public:
     QNetworkAccessManager net;
 
     static QString scene(int code, bool light) {
-        const QString s = code >= 95 ? "storm" : code >= 71 && code <= 77 || code == 85 || code == 86 ? "snow" : code >= 51 ? "rain" : code >= 45 ? "fog" : code == 3 ? "cloudy" : code == 2 ? "partly" : "clear";
+        const QString s = code >= 95 ? "storm" : (code >= 71 && code <= 77) || code == 85 || code == 86 ? "snow" : code >= 51 ? "rain" : code >= 45 ? "fog" : code == 3 ? "cloudy" : code == 2 ? "partly" : "clear";
         return s + (light ? "" : "-night");
     }
     static QString words(int c) {
@@ -618,7 +620,7 @@ public:
         if (c == 3) return QStringLiteral("Cloudy");
         if (c <= 48) return QStringLiteral("Fog");
         if (c <= 57) return QStringLiteral("Drizzle");
-        if (c <= 67 || c >= 80 && c <= 82) return QStringLiteral("Rain");
+        if (c <= 67 || (c >= 80 && c <= 82)) return QStringLiteral("Rain");
         if (c <= 77 || c == 85 || c == 86) return QStringLiteral("Snow");
         return QStringLiteral("Thunderstorms");
     }

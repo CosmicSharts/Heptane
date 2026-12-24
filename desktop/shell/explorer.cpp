@@ -174,7 +174,7 @@ void Tiles::keyPressEvent(QKeyEvent *e) {
     case Qt::Key_Left: --to; break;
     case Qt::Key_Down: to += cols; break;
     case Qt::Key_Up: to -= cols; break;
-    case Qt::Key_Return: if (const auto *t = current(); t && t->open) return t->open(); return;
+    case Qt::Key_Return: case Qt::Key_Enter: if (const auto *t = current(); t && t->open) return t->open(); return;
     default: return QAbstractScrollArea::keyPressEvent(e);
     }
     if (flat.isEmpty()) return;
@@ -323,6 +323,7 @@ protected:
             x += 16;
         }
         zones << Zone{{width() - 46, 1, 18, height() - 2}, History, true} << Zone{{width() - 26, 1, 25, height() - 2}, Reload, false};
+        if (hot >= zones.size()) hot = -1;
     }
     void resizeEvent(QResizeEvent *) override {
         measure();
@@ -1622,7 +1623,7 @@ void Explorer::fold() {
 void Explorer::send(Qt::DropAction how) {
     const auto urls = selected().urlList();
     auto *e = new Explorer({});
-    e->choose(Choice{.kind = Choice::Folder, .title = how == Qt::MoveAction ? tr("Move Items") : tr("Copy Items"), .done = [=, this](const QList<QUrl> &l, int) { if (!l.isEmpty()) files::transfer(urls, l.first(), how, this); }});
+    e->choose(Choice{.kind = Choice::Folder, .title = how == Qt::MoveAction ? tr("Move Items") : tr("Copy Items"), .done = [=, w = QPointer(this)](const QList<QUrl> &l, int) { if (!l.isEmpty()) files::transfer(urls, l.first(), how, w); }});
     e->go(url);
     present(e, "heptane-explorer");
 }
@@ -1741,7 +1742,15 @@ void Explorer::accept() {
     QList<QUrl> urls;
     const QString text = name->text().trimmed();
     const auto l = selected();
-    if (choice->kind == Choice::Folder) urls << (l.size() == 1 && l.first().isDir() ? l.first().url() : url);
+    if (choice->kind == Choice::Folder) {
+        QUrl u = l.size() == 1 && l.first().isDir() ? l.first().url() : url;
+        if (const QString shown = l.size() == 1 ? l.first().name() : files::label(url); !text.isEmpty() && text != shown) {
+            u = files::parse(text, url);
+            if (!QFileInfo(u.toLocalFile()).isDir()) return void(QMessageBox::warning(this, choice->title, tr("%1\nFolder not found.\nCheck the folder name and try again.").arg(text)));
+        }
+        if (!u.isLocalFile() && !choice->anywhere) return;
+        urls << u;
+    }
     else if (l.size() > 1) urls = l.urlList();
     else {
         if (text.isEmpty()) return;
@@ -2337,7 +2346,7 @@ void Explorer::made(const QUrl &u) {
 
 void Explorer::choose(QList<QUrl> l) {
     fresh.clear();
-    if (searching || l.first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash) != url) return;
+    if (l.isEmpty() || searching || l.first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash) != url) return;
     QItemSelection s;
     for (const auto &u : l) {
         const auto i = find(u);
@@ -2546,7 +2555,7 @@ void Explorer::again(int id) {
     if (id == 2) go(seek::url(QUrl(QStringLiteral("computer:/")), text));
     if (id == 3) {
         auto *e = new Explorer({});
-        e->choose(Choice{.kind = Choice::Folder, .title = tr("Choose Search Location"), .done = [=, this](const QList<QUrl> &l, int) { if (!l.isEmpty()) go(seek::url(l.first(), text)); }});
+        e->choose(Choice{.kind = Choice::Folder, .title = tr("Choose Search Location"), .done = [text, w = QPointer(this)](const QList<QUrl> &l, int) { if (w && !l.isEmpty()) w->go(seek::url(l.first(), text)); }, .anywhere = true});
         e->go(QUrl(QStringLiteral("computer:/")));
         present(e, "heptane-explorer");
     }
@@ -2735,8 +2744,9 @@ void explore(const QUrl &u, const QList<QUrl> &pick) {
     warm();
 }
 
-void control(const QString &page) {
-    if (controlDialog(page)) return;
+void control(const QString &id) {
+    if (controlDialog(id)) return;
+    const QString page = controlTitle(id) == controlTitle({}) ? QString() : id;
     for (auto *w : QApplication::topLevelWidgets())
         if (auto *e = qobject_cast<Explorer *>(w); e && e->isVisible() && e->url.scheme() == u"control" && e->isActiveWindow()) return e->go(QUrl(QStringLiteral("control:/") + page));
     explore(QUrl(QStringLiteral("control:/") + page));

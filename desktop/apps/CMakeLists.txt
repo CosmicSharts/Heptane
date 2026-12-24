@@ -1,5 +1,6 @@
 add_executable(heptane-apps main.cpp taskmgr.cpp notepad.cpp calc.cpp photos.cpp paint.cpp wordpad.cpp rtf.cpp recorder.cpp narrator.cpp charmap.cpp)
-target_link_libraries(heptane-apps PRIVATE prints ribbon look Qt6::Widgets Qt6::DBus Qt6::PrintSupport Qt6::Concurrent icuuc)
+pkg_check_modules(EXIV REQUIRED IMPORTED_TARGET exiv2)
+target_link_libraries(heptane-apps PRIVATE PkgConfig::EXIV prints ribbon look Qt6::Widgets Qt6::DBus Qt6::PrintSupport Qt6::Concurrent icuuc)
 install(TARGETS heptane-apps DESTINATION bin)
 foreach(name taskmgr notepad calc photos paint wordpad recorder narrator charmap)
   install(CODE "file(CREATE_LINK heptane-apps \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin/heptane-${name} SYMBOLIC)")

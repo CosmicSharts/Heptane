@@ -89,6 +89,7 @@ public:
 
 signals:
     void changed();
+    void solved();
     void won();
     void stuck();
 
@@ -324,7 +325,7 @@ private:
         if (any) return;
         beat.stop();
         if (over) return;
-        if (r->won()) return over = true, live = false, emit changed(), fall();
+        if (r->won()) return over = true, live = false, emit changed(), emit solved(), fall();
         if (conf.value("auto", true).toBool() && r->id == u"freecell" && !past.isEmpty())
             for (int p = 0; p < r->s.piles.size(); ++p) if (const int h = r->home(p); h >= 0 && safe(p)) return play({p, 1, h}, true);
         if (!told && !past.isEmpty() && r->moves().isEmpty()) sad();
@@ -393,7 +394,7 @@ private:
         auto *g = QRandomGenerator::global();
         body.v = {(g->bounded(5.) + 2) * (g->bounded(3) ? -1 : 1), -g->bounded(6.)};
     }
-    void finish() { if (trail.isNull()) return; trail = {}, update(), QTimer::singleShot(0, this, &Table::won); }
+    void finish() { if (trail.isNull()) return; trail = {}, update(), QTimer::singleShot(0, this, [this] { if (over) emit won(); }); }
 
     QSize card{100, 143};
     qreal gap = 16, left = 0;
@@ -437,6 +438,7 @@ public:
         h->addAction(tr("&About %1").arg(r->title), this, [] { QDBusConnection::sessionBus().send(QDBusMessage::createMethodCall("org.heptane.Shell", "/Shell", "org.heptane.Shell", "About")); });
         undo->setEnabled(false);
         connect(t, &Table::changed, this, [this, undo] { undo->setEnabled(t->canUndo()); });
+        connect(t, &Table::solved, this, [this] { scores::add(this->r->key(), true, this->r->final(t->time), t->time); });
         connect(t, &Table::won, this, &Game::won);
         connect(t, &Table::stuck, this, &Game::stuck);
         QTimer::singleShot(0, this, [this] {
@@ -476,7 +478,6 @@ private:
     }
     void won() {
         const int score = r->final(t->time);
-        scores::add(r->key(), true, score, t->time);
         if (scores::won(this, r->key(), r->title, score, t->time)) t->start();
         else close();
     }

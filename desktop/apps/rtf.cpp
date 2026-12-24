@@ -202,7 +202,7 @@ private:
         const bool has = at > num;
         const int n = has ? d.mid(num, at - num).toInt() : 1;
         if (at < d.size() && d[at] == ' ') ++at;
-        if (w == "bin") return bin = d.mid(at, n), void(at += n);
+        if (w == "bin") return bin = d.mid(at, std::max(0, n)), void(at += std::max(0, n));
         if (hush > 0 && w != "u") return void(--hush);
         const bool starred = std::exchange(star, false);
         act(w, n, has, starred);

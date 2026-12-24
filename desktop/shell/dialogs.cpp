@@ -256,6 +256,8 @@ private:
 };
 
 static void leave(const QString &then) {
+    static bool gone = false;
+    if (std::exchange(gone, true)) return;
     for (auto *s : QGuiApplication::screens()) (new Leaving(s, then.isEmpty() ? tr("Logging off...") : then == u"Reboot" ? tr("Restarting...") : tr("Shutting down...")))->show();
     const bool heard = sound(then.isEmpty() ? QStringLiteral("desktop-logout") : QStringLiteral("system-shutdown"));
     QTimer::singleShot(heard ? 1000 : 60, qApp, [then] { then.isEmpty() ? QCoreApplication::exit(0) : Power::act(then); });
@@ -314,5 +316,5 @@ void endSession(const QString &then) {
     QObject::connect(force, &QPushButton::clicked, f, [=] { leave(then); });
     QObject::connect(cancel, &QPushButton::clicked, f, &QWidget::close);
     QObject::connect(f, &QObject::destroyed, [] { busy = false; });
-    QTimer::singleShot(1200, f, [=] { fill(), f->show(); });
+    QTimer::singleShot(1200, f, [=] { if (fill(); !remaining().isEmpty()) f->show(); });
 }

@@ -155,6 +155,8 @@ void Bar::rebuild() {
     for (auto &t : next)
         for (const auto &old : std::as_const(tasks)) if (old.id == t.id) t.progress = old.progress, t.badge = old.badge;
     tasks = next;
+    if (hot.part == Button && hot.index >= tasks.size()) hot = {};
+    if (down.part == Button && down.index >= tasks.size()) down = {}, dragging = false;
     arrange();
 }
 
@@ -372,7 +374,7 @@ void Bar::mouseMoveEvent(QMouseEvent *e) {
         case Item: tip = items[now.index].tip; break;
         case Action: tip = Notes::self()->log.isEmpty() ? tr("No new messages") : tr("%n new message(s)", nullptr, Notes::self()->log.size()); break;
         case Battery: tip = Power::self()->text(); break;
-        case Net: tip = Network::self()->kind == Network::Offline ? tr("Not connected - No connections are available") : Network::self()->name + QLatin1Char('\n') + (Network::self()->kind == Network::Limited ? tr("No Internet access") : tr("Internet access")); break;
+        case Net: tip = Network::self()->kind == Network::Offline ? (Network::self()->spots.isEmpty() ? tr("Not connected - No connections are available") : tr("Not connected - Connections are available")) : Network::self()->name + QLatin1Char('\n') + (Network::self()->kind == Network::Limited ? tr("No Internet access") : tr("Internet access")); break;
         case Sound: tip = tr("%1: %2").arg(Audio::self()->device.isEmpty() ? tr("Speakers") : Audio::self()->device, Audio::self()->muted ? tr("Muted") : QStringLiteral("%1%").arg(Audio::self()->volume)); break;
         case Clock: tip = QLocale().toString(QDate::currentDate(), QLocale::LongFormat); break;
         case Edge: tip = tr("Show desktop"); break;

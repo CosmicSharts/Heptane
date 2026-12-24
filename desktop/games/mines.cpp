@@ -33,7 +33,7 @@ public:
         const auto was = std::move(cells);
         cells.assign(s.wide * s.high, {});
         if (same && was.size() == cells.size()) { for (size_t i = 0; i < cells.size(); ++i) cells[i].mine = was[i].mine; count(); }
-        laid = same, state = Fresh, time = 0, at = -1, pressed.clear(), boom.clear(), measure(), bake();
+        ++game, laid = same, state = Fresh, time = 0, at = -1, pressed.clear(), boom.clear(), measure(), bake();
         born = clock.elapsed(), beat.start(), update();
     }
 
@@ -61,6 +61,7 @@ public:
     }
 
 signals:
+    void scored(bool won);
     void ended(bool won);
 
 protected:
@@ -148,7 +149,7 @@ protected:
             x = std::clamp(x + (k == Qt::Key_Right) - (k == Qt::Key_Left), 0, s.wide - 1), y = std::clamp(y + (k == Qt::Key_Down) - (k == Qt::Key_Up), 0, s.high - 1);
             at = y * s.wide + x, update(board);
         } else if (at >= 0 && (state == Fresh || state == Live) && (k == Qt::Key_Space || k == Qt::Key_Return)) {
-            if (e->modifiers() & Qt::ShiftModifier) { if (!cells[at].open) cells[at].mark = (cells[at].mark + 1) % 3; update(); }
+            if (e->modifiers() & Qt::ShiftModifier) { if (!cells[at].open) cells[at].mark = (cells[at].mark + 1) % (conf.value("question", true).toBool() ? 3 : 2); update(); }
             else if (cells[at].open) spread(at);
             else if (cells[at].mark != 1) open(at);
         } else QWidget::keyPressEvent(e);
@@ -197,7 +198,7 @@ private:
         beat.start(), update();
         if (std::ranges::all_of(cells, [](const Cell &c) { return c.open || c.mine; })) {
             for (auto &c : cells) if (c.mine) c.mark = 1;
-            state = Won, QTimer::singleShot(900, this, [this] { emit ended(true); });
+            state = Won, finish(true, 900);
         }
     }
     void spread(int i) {
@@ -217,7 +218,11 @@ private:
         for (int k = 0; k < l.size(); ++k) boom << Blast{l[k], now + k * gap};
         for (auto &c : cells) if (c.mark == 1 && !c.mine) c.shown = true;
         beat.start(), update();
-        QTimer::singleShot(l.size() * gap + 700, this, [this] { if (state == Lost) emit ended(false); });
+        finish(false, int(l.size()) * gap + 700);
+    }
+    void finish(bool won, int wait) {
+        emit scored(won);
+        QTimer::singleShot(wait, this, [this, won, g = game] { if (g == game) emit ended(won); });
     }
 
     void step() {
@@ -349,7 +354,7 @@ private:
     QElapsedTimer clock;
     QTimer beat, second;
     qint64 born = 0, tipped = 0;
-    int cell = 30, at = -1, tip = -1;
+    int cell = 30, at = -1, tip = -1, game = 0;
     bool laid = false, chord = false;
 };
 
@@ -376,6 +381,7 @@ public:
         });
         h->addSeparator();
         h->addAction(gt("&About Minesweeper"), this, [] { QDBusConnection::sessionBus().send(QDBusMessage::createMethodCall("org.heptane.Shell", "/Shell", "org.heptane.Shell", "About")); });
+        connect(t, &Field::scored, this, [this](bool won) { scores::add(key(), won, 0, t->time); });
         connect(t, &Field::ended, this, &Mines::ended);
         t->start(), resize(t->ideal() + QSize(0, 22));
         QTimer::singleShot(0, this, [this] {
@@ -411,7 +417,6 @@ private:
         return scores::add(key(), false), true;
     }
     void ended(bool won) {
-        scores::add(key(), won, 0, t->time);
         if (won) return scores::won(this, key(), gt("Minesweeper"), 0, t->time, true) ? t->start() : void(close());
         look::Dialog d(gt("Game Lost"), 400, this);
         d.head(gt("Sorry, you lost this game. Better luck next time!")), d.say(gt("Time: %1 seconds").arg(t->time));

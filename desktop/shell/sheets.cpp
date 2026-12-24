@@ -534,8 +534,7 @@ static QDialog *keyboard() {
 static QDBusMessage timedate(const QString &method, const QVariantList &args) {
     auto m = QDBusMessage::createMethodCall("org.freedesktop.timedate1", "/org/freedesktop/timedate1", "org.freedesktop.timedate1", method);
     m.setArguments(args);
-    m.setInteractiveAuthorizationAllowed(true);
-    return QDBusConnection::systemBus().call(m, QDBus::BlockWithGui, 120000);
+    return permitted(m);
 }
 
 static QDialog *date() {

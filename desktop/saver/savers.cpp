@@ -188,7 +188,8 @@ class Text : public Saver {
         build();
     }
     void build() {
-        const QString t = options().readEntry("Clock", false) ? QLocale().toString(QTime::currentTime(), QStringLiteral("h:mm:ss")) : options().readEntry("Text", QStringLiteral("Heptane"));
+        QString t = options().readEntry("Clock", false) ? QLocale().toString(QTime::currentTime(), QStringLiteral("h:mm:ss")) : options().readEntry("Text", QStringLiteral("Heptane"));
+        if (t.trimmed().isEmpty()) t = QStringLiteral("Heptane");
         if (t == words && !rings.isEmpty()) return;
         words = t;
         QPainterPath path;
@@ -255,12 +256,12 @@ class Photos : public Saver {
     QStringList files;
     QPixmap now, next;
     qreal age = 0, fade = 1;
-    int i = 0;
+    int i = 0, bad = 0;
     QFuture<QImage> load;
 
     void resize(QSize s) override {
         Saver::resize(s);
-        files.clear(), now = {}, next = {}, age = 0, fade = 1, i = 0;
+        files.clear(), now = {}, next = {}, age = 0, fade = 1, i = bad = 0;
         const QString folder = options().readEntry("Folder", QStandardPaths::writableLocation(QStandardPaths::PicturesLocation));
         QDirIterator it(folder, {"*.jpg", "*.jpeg", "*.png", "*.webp", "*.bmp"}, QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext() && files.size() < 2000) files << it.next();
@@ -278,7 +279,11 @@ class Photos : public Saver {
         });
     }
     QRegion step(qreal dt) override {
-        if (load.isFinished() && load.resultCount() && next.isNull()) next = QPixmap::fromImage(load.result());
+        if (load.isFinished() && load.resultCount() && next.isNull()) {
+            next = QPixmap::fromImage(load.result());
+            if (next.isNull() && ++bad < files.size()) fetch();
+            else if (!next.isNull()) bad = 0;
+        }
         age += dt;
         if (!next.isNull() && (now.isNull() || age > 6)) {
             fade = std::max(0.0, fade - dt * .9);

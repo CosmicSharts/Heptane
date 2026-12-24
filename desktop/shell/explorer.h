@@ -131,6 +131,7 @@ struct Choice {
     QList<Filter> filters;
     int filter = 0;
     std::function<void(const QList<QUrl> &, int)> done;
+    bool anywhere = false;
 };
 
 void choose(const Choice &c, const QString &at);

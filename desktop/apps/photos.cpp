@@ -1,6 +1,7 @@
 #include "apps.h"
 #include "../lib/print.h"
 #include <QtConcurrent>
+#include <exiv2/exiv2.hpp>
 
 class Photos : public QMainWindow {
     Q_OBJECT
@@ -27,7 +28,7 @@ public:
     void right() { turn(90); }
 
     void turn(int by) {
-        if (image.isNull()) return;
+        if (image.isNull() || !ready) return;
         image = image.transformed(QTransform().rotate(by)), angle = (angle + by + 360) % 360;
         scaled = {}, view->update();
     }
@@ -100,8 +101,17 @@ private:
         QImageReader r(f);
         const auto kind = r.format();
         if (kind != "svg" && kind != "gif" && QImageWriter::supportedImageFormats().contains(kind)) {
+            const std::string name = QFile::encodeName(f).toStdString();
+            Exiv2::Image::UniquePtr old;
+            if (kind == "jpeg" || kind == "png" || kind == "webp") try { old = Exiv2::ImageFactory::open(name), old->readMetadata(); } catch (const Exiv2::Error &) { old.reset(); }
             QSaveFile out(f);
-            if (out.open(QIODevice::WriteOnly) && image.save(&out, kind.constData(), 95)) out.commit();
+            if (!out.open(QIODevice::WriteOnly) || !image.save(&out, kind.constData(), 95) || !out.commit()) old.reset(), QMessageBox::warning(this, tr("Photo Viewer"), tr("You can't rotate this picture. The file might be in use or open in another program, or the file or folder might be read-only.") + u'\n' + look::path(f));
+            if (old) try {
+                const auto to = Exiv2::ImageFactory::open(name);
+                to->readMetadata(), to->setMetadata(*old);
+                if (auto &x = to->exifData(); !x.empty()) x["Exif.Image.Orientation"] = uint16_t(1);
+                to->writeMetadata();
+            } catch (const Exiv2::Error &) {}
         }
         angle = 0;
     }
@@ -111,15 +121,15 @@ private:
         const QString f = files[at];
         edited = f;
         setWindowTitle(tr("%1 - Photo Viewer").arg(QFileInfo(f).fileName()));
-        delete movie;
+        delete movie, ready = false;
         if (QImageReader m(f); m.supportsAnimation() && m.imageCount() > 1) {
             movie = new QMovie(f, {}, this);
-            connect(movie, &QMovie::frameChanged, this, [this] { image = movie->currentImage(), scaled = {}, view->update(); });
+            connect(movie, &QMovie::frameChanged, this, [this] { if (!angle) image = movie->currentImage(), ready = true; scaled = {}, view->update(); });
             movie->start();
             return view->fit();
         }
         const int ticket = ++serial;
-        auto show = [this](const QImage &i) { image = i, failed = i.isNull(), scaled = {}, view->fit(); };
+        auto show = [this](const QImage &i) { image = i, ready = true, failed = i.isNull(), scaled = {}, view->fit(); };
         if (cache.contains(f)) show(cache[f]);
         else QtConcurrent::run(read, f).then(this, [this, ticket, f, show](const QImage &i) { cache[f] = i; if (ticket == serial) show(i); });
         QSet<QString> keep{f};
@@ -341,7 +351,7 @@ private:
     QPointer<QMovie> movie;
     QTimer show_;
     Qt::WindowStates was;
-    bool failed = false;
+    bool failed = false, ready = false;
 };
 
 QWidget *photos() {

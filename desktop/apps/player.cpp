@@ -52,7 +52,7 @@ public:
 Q_SIGNALS:
     void moved();
     void changed();
-    void ended();
+    void ended(bool bad);
 
 private:
     void drain() {
@@ -60,7 +60,7 @@ private:
             if (e->event_id == MPV_EVENT_NONE) break;
             if (e->event_id == MPV_EVENT_END_FILE) {
                 const auto why = static_cast<mpv_event_end_file *>(e->data)->reason;
-                if (why == MPV_END_FILE_REASON_EOF || why == MPV_END_FILE_REASON_ERROR) Q_EMIT ended();
+                if (why == MPV_END_FILE_REASON_EOF || why == MPV_END_FILE_REASON_ERROR) Q_EMIT ended(why == MPV_END_FILE_REASON_ERROR);
             }
             if (e->event_id != MPV_EVENT_PROPERTY_CHANGE) continue;
             const auto *p = static_cast<mpv_event_property *>(e->data);
@@ -253,7 +253,7 @@ class Player : public QMainWindow {
     QString waiting;
     QList<Track> all;
     QList<Track> order;
-    int now = -1;
+    int now = -1, broken = 0;
     QSettings conf{QStringLiteral("heptane"), QStringLiteral("player")};
     QTimer hide_;
 
@@ -288,7 +288,8 @@ public:
             m->addAction(tr("Save list..."), this, [this] {
                 const QString f = QFileDialog::getSaveFileName(this, tr("Save As"), QStandardPaths::writableLocation(QStandardPaths::MusicLocation) + QStringLiteral("/Playlist.m3u"), tr("Playlist (*.m3u)"));
                 QFile o(f);
-                if (f.isEmpty() || !o.open(QIODevice::WriteOnly)) return;
+                if (f.isEmpty()) return;
+                if (!o.open(QIODevice::WriteOnly)) return void(QMessageBox::critical(this, tr("Media Player"), o.errorString()));
                 for (const auto &t : std::as_const(order)) o.write(t.file.toUtf8() + '\n');
             });
             m->addAction(tr("Clear list"), this, [this] { empty(); });
@@ -363,7 +364,12 @@ public:
         };
         connect(&mpv, &Mpv::moved, this, [this] { bar->at = mpv.position, bar->length = mpv.duration, bar->update(); });
         connect(&mpv, &Mpv::changed, this, &Player::sync);
-        connect(&mpv, &Mpv::ended, this, [this] { step(1, true); });
+        connect(&mpv, &Mpv::ended, this, [this](bool bad) {
+            broken = bad ? broken + 1 : 0;
+            if (broken < std::max<int>(1, order.size())) return step(1, true);
+            broken = 0, stop();
+            QMessageBox::warning(this, tr("Media Player"), tr("Media Player cannot play the file. The Player might not support the file type or might not support the codec that was used to compress the file."));
+        });
         connect(bar, &Transport::seek, this, [this](double t) { mpv.run({"seek", QString::number(t), "absolute"}); });
         connect(bar, &Transport::level, this, [this](int n) { mpv.set("volume", QString::number(n)), conf.setValue("volume", n); });
         connect(bar, &Transport::hit, this, &Player::act);
@@ -382,9 +388,18 @@ public:
         list->setFocus();
     }
 
+    static QList<Track> read(const QString &a) {
+        if (a.contains(u"://") && !a.startsWith(u"file:")) return {Track{.file = a, .title = a, .video = true}};
+        const QFileInfo i(a.startsWith(u"file:") ? QUrl(a).toLocalFile() : a);
+        QFile f(i.absoluteFilePath());
+        if (!i.suffix().startsWith(u"m3u", Qt::CaseInsensitive) || !f.open(QIODevice::ReadOnly)) return {inspect(i.absoluteFilePath())};
+        QList<Track> t;
+        for (const auto &x : f.readAll().split('\n')) if (const QString s = QString::fromUtf8(x).trimmed(); !s.isEmpty() && !s.startsWith(u'#')) t << (s.contains(u"://") ? read(s) : QList<Track>{inspect(i.dir().absoluteFilePath(s))});
+        return t;
+    }
     void openFiles(const QStringList &l) {
         QList<Track> t;
-        for (const auto &a : l) t << (a.contains(u"://") && !a.startsWith(u"file:") ? Track{.file = a, .title = a, .video = true} : inspect(a.startsWith(u"file:") ? QUrl(a).toLocalFile() : QFileInfo(a).absoluteFilePath()));
+        for (const auto &a : l) t << read(a);
         if (!t.isEmpty()) start(t, 0);
     }
     void act(int a) {

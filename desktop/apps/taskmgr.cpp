@@ -196,6 +196,7 @@ class TaskManager : public QMainWindow {
     QHash<int, Row *> rows;
     QHash<QString, QString> pretty;
     QSettings conf{QStringLiteral("heptane"), QStringLiteral("taskmgr")};
+    QStringList listed;
     int tick = 0;
 
     static QString size(qint64 b) { return QLocale().toString(b / 1024) + QStringLiteral(" K"); }
@@ -279,7 +280,7 @@ public:
             if (!i) return;
             QMenu m(this);
             m.addAction(tr("Switch To"), go, &QPushButton::click), m.addAction(tr("End Task"), end, &QPushButton::click), m.addSeparator();
-            m.addAction(tr("Go To Process"), this, [this, i] { reveal(i->data(0, Qt::UserRole + 2).toInt()); });
+            m.addAction(tr("Go To Process"), this, [this, pid = i->data(0, Qt::UserRole + 2).toInt()] { reveal(pid); });
             m.exec(apps->viewport()->mapToGlobal(q));
         });
 
@@ -388,6 +389,8 @@ private:
 
     void tasks() {
         const auto l = shell("Tasks").arguments().value(0).toStringList();
+        if (l == listed && !l.isEmpty()) return;
+        listed = l;
         const QString was = apps->currentItem() ? apps->currentItem()->data(0, Qt::UserRole + 1).toString() : QString();
         apps->clear();
         for (int i = 0; i + 3 < l.size(); i += 4) {
@@ -454,8 +457,8 @@ private:
     void kill(bool tree) {
         auto *i = procs->currentItem();
         if (!i) return;
-        if (look::ask(this, tr("Task Manager"), tree ? tr("Do you want to end the process tree of '%1'?").arg(i->text(0)) : tr("Do you want to end '%1'?").arg(i->text(0)), {{tree ? tr("End process tree") : tr("End process"), QMessageBox::Yes}, {tr("Cancel"), QMessageBox::Cancel}}, tr("If an open program is associated with this process, it will close and you will lose any unsaved data.")) != QMessageBox::Yes) return;
         QList<int> l{i->data(0, Qt::UserRole + 1).toInt()};
+        if (look::ask(this, tr("Task Manager"), tree ? tr("Do you want to end the process tree of '%1'?").arg(i->text(0)) : tr("Do you want to end '%1'?").arg(i->text(0)), {{tree ? tr("End process tree") : tr("End process"), QMessageBox::Yes}, {tr("Cancel"), QMessageBox::Cancel}}, tr("If an open program is associated with this process, it will close and you will lose any unsaved data.")) != QMessageBox::Yes) return;
         for (int n = 0; tree && n < l.size(); ++n)
             for (const auto &c : slurp(QStringLiteral("/proc/%1/task/%1/children").arg(l[n])).split(' ')) if (c.toInt()) l << c.toInt();
         bool denied = false;

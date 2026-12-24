@@ -15,6 +15,7 @@ QLabel *title(const QString &t);
 QLabel *section(const QString &t);
 QLabel *link(const QString &t, std::function<void()> go, const char *color = "#0066cc");
 void admin(const QStringList &args, QWidget *w, std::function<void(int, QString)> then = {});
+QDBusMessage permitted(QDBusMessage m);
 void applyGlass(const look::Glass &g);
 void idleRules();
 QDialog *mobility();

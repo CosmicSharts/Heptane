@@ -81,6 +81,15 @@ QString controlParent(const QString &id) {
     return {};
 }
 
+QDBusMessage permitted(QDBusMessage m) {
+    m.setInteractiveAuthorizationAllowed(true);
+    QDBusPendingCallWatcher c(QDBusConnection::systemBus().asyncCall(m, 120000));
+    QEventLoop l;
+    QObject::connect(&c, &QDBusPendingCallWatcher::finished, &l, &QEventLoop::quit);
+    if (!c.isFinished()) l.exec();
+    return c.reply();
+}
+
 void admin(const QStringList &args, QWidget *w, std::function<void(int, QString)> then) {
     auto *p = new QProcess(w ? static_cast<QObject *>(w) : qApp);
     QObject::connect(p, &QProcess::finished, p, [=](int code) {
@@ -832,8 +841,7 @@ static QWidget *defaultsPage(Explorer *w) {
 static QDBusMessage account(const QString &path, const QString &method, const QVariantList &args) {
     auto m = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.Accounts"), path, path.contains(u"User") ? QStringLiteral("org.freedesktop.Accounts.User") : QStringLiteral("org.freedesktop.Accounts"), method);
     m.setArguments(args);
-    m.setInteractiveAuthorizationAllowed(true);
-    return QDBusConnection::systemBus().call(m, QDBus::BlockWithGui, 120000);
+    return method.startsWith(u"Find") ? QDBusConnection::systemBus().call(m) : permitted(m);
 }
 
 static void setPassword(const QString &path, Explorer *w) {
@@ -851,7 +859,12 @@ static void setPassword(const QString &path, Explorer *w) {
         if (a->text() != b->text()) return void(QMessageBox::critical(&d, tr("User Accounts"), tr("The passwords you typed do not match. Please retype the new password in both boxes.")));
         d.accept();
     });
-    if (d.exec() != QDialog::Accepted || a->text().isEmpty()) return;
+    if (d.exec() != QDialog::Accepted) return;
+    if (a->text().isEmpty()) {
+        const auto r = account(path, QStringLiteral("SetPasswordMode"), {2});
+        if (r.type() == QDBusMessage::ErrorMessage) QMessageBox::critical(w, tr("User Accounts"), r.errorMessage());
+        return;
+    }
     char salt[CRYPT_GENSALT_OUTPUT_SIZE];
     crypt_gensalt_rn("$y$", 0, nullptr, 0, salt, sizeof salt);
     const auto r = account(path, QStringLiteral("SetPassword"), {QString::fromLatin1(crypt(a->text().toUtf8().constData(), salt)), hint->text().trimmed()});
@@ -869,7 +882,7 @@ static QWidget *usersPage(Explorer *w) {
         if (r.type() == QDBusMessage::ErrorMessage) QMessageBox::critical(w, tr("User Accounts"), r.errorMessage());
         w->reload();
     };
-    links->addWidget(link(tr("Change your password"), [=] { setPassword(path, w); }));
+    links->addWidget(link(tr("Change your password"), [=] { setPassword(path, w), w->reload(); }));
     links->addWidget(link(tr("Change your picture"), [=] {
         choose(Choice{.title = tr("Choose a new picture for your account"), .filters = {{tr("Pictures"), {"*.png", "*.jpg", "*.jpeg", "*.bmp"}, {}}}, .done = [=, w = QPointer(w)](const QList<QUrl> &l, int) {
         if (l.isEmpty() || !w) return;
@@ -891,11 +904,18 @@ static QWidget *usersPage(Explorer *w) {
         bool ok;
         const QString n = QInputDialog::getText(w, tr("Create New Account"), tr("New account name:"), QLineEdit::Normal, {}, &ok);
         if (!ok || n.isEmpty()) return;
-        const auto r = account(QStringLiteral("/org/freedesktop/Accounts"), QStringLiteral("CreateUser"), {n.toLower().remove(QRegularExpression(QStringLiteral("[^a-z0-9]"))), n, 0});
-        if (r.type() == QDBusMessage::ReplyMessage) setPassword(r.arguments().value(0).value<QDBusObjectPath>().path(), w);
+        QString login = n.normalized(QString::NormalizationForm_D).toLower().remove(QRegularExpression(QStringLiteral("[^a-z0-9]")));
+        if (login.isEmpty() || login[0].isDigit()) login.prepend(QStringLiteral("user"));
+        for (const QString first = login.left(28); getpwnam(login.toLatin1().constData()) || getgrnam(login.toLatin1().constData());) login = first + QString::number(login.mid(first.size()).toInt() + 1);
+        const auto r = account(QStringLiteral("/org/freedesktop/Accounts"), QStringLiteral("CreateUser"), {login, n, 0});
+        if (r.type() == QDBusMessage::ReplyMessage) {
+            const QString made = r.arguments().value(0).value<QDBusObjectPath>().path();
+            account(made, QStringLiteral("SetPasswordMode"), {2});
+            setPassword(made, w);
+        }
         say(r);
     }));
-    row->addLayout(links, 1);
+    row->addLayout(links, 1), row->addSpacing(40);
     auto card = [&](const QPixmap &p, const QString &name, const QString &kind) {
         auto *c = new QHBoxLayout;
         auto *pic = new QLabel;

@@ -1518,6 +1518,11 @@ private:
 
     bool store(QString p, const QString &ext) {
         sheet->settle();
+        const auto kind = [](const QString &f) {
+            const QByteArray s = QFileInfo(f).suffix().toLower().toLatin1();
+            return s == "jpe" || s == "jfif" ? QByteArray("jpg") : s == "dib" ? QByteArray("bmp") : s;
+        };
+        if (!QImageWriter::supportedImageFormats().contains(kind(p))) p.clear();
         if (p.isEmpty()) {
             const QList<QPair<QString, QString>> kinds{{"png", tr("PNG (*.png)")}, {"jpg", tr("JPEG (*.jpg *.jpeg *.jpe *.jfif)")}, {"bmp", tr("24-bit Bitmap (*.bmp *.dib)")}, {"tif", tr("TIFF (*.tif *.tiff)")}, {"webp", tr("WebP (*.webp)")}};
             QStringList l;
@@ -1528,8 +1533,8 @@ private:
             if (p.isEmpty()) return false;
             if (QFileInfo(p).suffix().isEmpty()) for (const auto &k : kinds) if (k.second == first) p += u'.' + k.first;
         }
-        QImageWriter w(p);
-        w.setQuality(QFileInfo(p).suffix().startsWith(u'j') ? 92 : -1);
+        QImageWriter w(p, kind(p));
+        w.setQuality(kind(p).startsWith('j') ? 92 : -1);
         if (!w.write(sheet->img)) return QMessageBox::critical(this, tr("Paint"), w.errorString()), false;
         name = QFileInfo(p).absoluteFilePath();
         sheet->saved(), note();
