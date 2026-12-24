@@ -25,3 +25,4 @@
 | 22 | Minesweeper of our own: lit glass tiles, flags, chain of explosions, three sizes and custom, hints, best times, saved games | yes | The borrowed one looked nothing like 7 ([picture](22.jpg)) |
 | 23 | Drive window with the pie and Tools tab, Disk Cleanup with system files, defragmenter with progress, disk check at next start, On-Screen Keyboard that leaves the focus alone, Sound Recorder | yes | All were missing; every window does the real job ([picture](23.jpg)) |
 | 24 | Narrator window over Orca, Getting Started page, full Ease of Access Center with six working settings pages | yes | Missing in Heptane, all present in 7; settings act at once ([picture](24.jpg)) |
+| 25 | Notepad, text and unknown files drawn pixel by pixel at small sizes, firmer edges on other documents | yes | Readable at title-bar size, where the shrunk renders washed out ([picture](25.jpg)) |

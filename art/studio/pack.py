@@ -1,7 +1,7 @@
 import json, os, sys
 from pathlib import Path
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 SHARP = {16: .75, 20: .7, 24: .6, 32: .5, 40: .42, 48: .36, 64: .28, 96: .18, 128: .12}
@@ -23,7 +23,7 @@ def tidy(img):
     return a
 
 
-def shrink(a, n):
+def shrink(a, n, firm=1):
     p = a.copy()
     p[..., :3] *= p[..., 3:]
     c = [np.asarray(Image.fromarray(p[..., i]).resize((n, n), Image.LANCZOS)) for i in range(4)]
@@ -40,9 +40,41 @@ def shrink(a, n):
         q = np.pad(alpha[..., 0], 1)
         out = 1 - np.minimum(np.minimum(q[:-2, 1:-1], q[2:, 1:-1]), np.minimum(q[1:-1, :-2], q[1:-1, 2:]))
         pale = ramp(.62, .9, rgb.min(-1)) * ramp(.3, .75, out) * ramp(.25, .6, alpha[..., 0])
-        m = (pale * {16: .62, 20: .60, 24: .56, 32: .46, 40: .36, 48: .30}[n])[..., None]
+        m = (pale * {16: .62, 20: .60, 24: .56, 32: .46, 40: .36, 48: .30}[n] * firm).clip(0, .95)[..., None]
         rgb = rgb * (1 - m) + np.array([.36, .47, .60]) * m
     return Image.fromarray((np.concatenate([rgb, alpha], -1) * 255 + .5).astype(np.uint8), 'RGBA')
+
+
+def sheet(n, pad, lines):
+    k = 8
+    im = Image.new('RGBA', (n * k, n * k))
+    d = ImageDraw.Draw(im)
+    u = lambda v: round(v * n / 16) * k
+    l, t, r, b, c = u(2), u(2 if pad else 1), u(14), u(15), u(4)
+    shape = [(l, t), (r, t), (r, b), (l, b)] if pad else [(l, t), (r - c, t), (r, t + c), (r, b), (l, b)]
+    d.polygon([(x + (k if x > l else 0), y + (k if y > t else 0)) for x, y in shape], fill=(20, 34, 60, 44))
+    d.polygon(shape, fill=(92, 118, 156))
+    page = Image.new('RGBA', im.size)
+    g = ImageDraw.Draw(page)
+    for y in range(t, b):
+        f = (y - t) / (b - t)
+        g.line([(l, y), (r, y)], fill=tuple(int(p + (q - p) * f) for p, q in zip((255, 255, 255), (206, 226, 246) if pad else (226, 236, 247))))
+    m = Image.new('L', im.size)
+    i = [(l + k, t + k), (r - k, t + k), (r - k, b - k), (l + k, b - k)] if pad else [(l + k, t + k), (r - c - k // 2, t + k), (r - k, t + c + k // 2), (r - k, b - k), (l + k, b - k)]
+    ImageDraw.Draw(m).polygon([(x - (x > l + k), y - (y > t + k)) for x, y in i], fill=255)
+    im.paste(page, (0, 0), m)
+    if pad:
+        for x in range(l + k, r - k, 2 * k):
+            d.rectangle((x, t - k, x + k - 1, t + k - 1), fill=(120, 132, 150)), d.rectangle((x, t - k, x + k - 1, t - 1), fill=(178, 188, 204))
+    else:
+        d.polygon([(r - c, t), (r - c, t + c), (r, t + c)], fill=(92, 118, 156)), d.polygon([(r - c + k, t + 2 * k), (r - c + k, t + c - k), (r - 2 * k, t + c - k)], fill=(232, 240, 250))
+    if lines:
+        for q, y in enumerate(range(t + (3 if pad else u(4) // k) * k, b - 2 * k, 2 * k)):
+            d.rectangle((l + 2 * k, y, r - (2 if pad else (2, 4, 3)[q % 3]) * k - 1 - (0 if pad or y > t + c else c - k), y + k - 1), fill=(120, 164, 214) if pad else (150, 163, 182))
+    return im.resize((n, n), Image.BOX)
+
+
+HAND = {'apps/heptane-notepad': (1, 1), 'mimetypes/text-x-generic': (0, 1), 'mimetypes/unknown': (0, 0)}
 
 
 def masters(src, out):
@@ -59,12 +91,13 @@ def theme(src, out, small):
             continue
         a = np.asarray(Image.open(f)).astype(np.float32) / 255
         for n in SIZES:
-            if n < small.get(first, small['*']):
+            hand = n < 25 and first in HAND
+            if not hand and n < small.get(first, small['*']):
                 continue
             home = out / str(n) / f'{first}.png'
             home.parent.mkdir(parents=True, exist_ok=True)
             home.unlink(missing_ok=True)
-            shrink(a, n).save(home, optimize=True)
+            (sheet(n, *HAND[first]) if hand else shrink(a, n, 1.4 if first.startswith("mimetypes") and n < 32 else 1)).save(home, optimize=True)
             for other in every[1:]:
                 link = out / str(n) / f'{other}.png'
                 link.parent.mkdir(parents=True, exist_ok=True)
