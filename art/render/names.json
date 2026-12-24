@@ -1,1 +1,416 @@
-{"places/folder": ["places/folder", "places/folder-open", "mimetypes/inode-directory"], "places/folder-documents": ["places/folder-documents", "places/folder-text"], "places/folder-music": ["places/folder-music", "places/folder-sound"], "places/folder-pictures": ["places/folder-pictures", "places/folder-image"], "places/folder-videos": ["places/folder-videos", "places/folder-video"], "places/folder-downloads": ["places/folder-downloads", "places/folder-download"], "places/folder-favorites": ["places/folder-favorites", "places/user-bookmarks"], "places/user-home": ["places/user-home", "places/folder-home"], "places/folder-publicshare": ["places/folder-publicshare"], "places/folder-network": ["places/folder-network", "places/folder-remote"], "places/folder-games": ["places/folder-games"], "places/folder-templates": ["places/folder-templates"], "mimetypes/application-zip": ["mimetypes/application-zip", "mimetypes/application-x-compressed-tar", "mimetypes/application-x-tar", "mimetypes/application-x-7z-compressed", "mimetypes/application-x-rar", "mimetypes/application-vnd.rar", "mimetypes/package-x-archive", "apps/ark", "apps/archive-extract"], "places/library": ["places/library"], "devices/computer": ["devices/computer", "places/computer", "devices/video-display"], "places/user-desktop": ["places/user-desktop", "places/desktop"], "places/network": ["places/network", "places/network-workgroup", "devices/network-workgroup", "apps/preferences-system-network"], "places/user-trash": ["places/user-trash"], "places/user-trash-full": ["places/user-trash-full", "status/user-trash-full"], "devices/drive-harddisk": ["devices/drive-harddisk"], "devices/drive-harddisk-system": ["devices/drive-harddisk-system"], "devices/drive-optical": ["devices/drive-optical"], "devices/media-optical": ["devices/media-optical", "mimetypes/application-x-cd-image"], "devices/drive-removable-media": ["devices/drive-removable-media", "devices/drive-removable-media-usb"], "devices/drive-network": ["devices/drive-network"], "devices/network-server": ["devices/network-server"], "status/dialog-information": ["status/dialog-information"], "status/dialog-question": ["status/dialog-question", "apps/help-browser", "actions/help-contents"], "status/dialog-error": ["status/dialog-error"], "status/dialog-warning": ["status/dialog-warning"], "status/security-high": ["status/security-high", "apps/preferences-security"], "status/security-medium": ["status/security-medium"], "status/security-low": ["status/security-low"], "status/security-ok": ["status/security-ok"], "apps/heptane-explorer": ["apps/heptane-explorer", "apps/system-file-manager"], "apps/heptane-player": ["apps/heptane-player", "apps/multimedia-player"], "apps/heptane-calc": ["apps/heptane-calc", "apps/accessories-calculator"], "apps/heptane-notepad": ["apps/heptane-notepad", "apps/accessories-text-editor"], "apps/heptane-notes": ["apps/heptane-notes"], "apps/heptane-snip": ["apps/heptane-snip", "apps/accessories-screenshot"], "apps/heptane-taskmgr": ["apps/heptane-taskmgr", "apps/utilities-system-monitor"], "apps/utilities-terminal": ["apps/utilities-terminal", "apps/org.kde.konsole"], "apps/kolourpaint": ["apps/kolourpaint", "apps/org.kde.kolourpaint"], "apps/heptane-photos": ["apps/heptane-photos", "apps/image-viewer"], "categories/preferences-system": ["categories/preferences-system", "apps/preferences-system", "apps/systemsettings"], "apps/preferences-desktop-theme": ["apps/preferences-desktop-theme"], "apps/preferences-desktop-wallpaper": ["apps/preferences-desktop-wallpaper"], "apps/preferences-system-time": ["apps/preferences-system-time"], "apps/system-software-update": ["apps/system-software-update"], "mimetypes/package-x-generic": ["mimetypes/package-x-generic", "mimetypes/application-vnd.debian.binary-package", "mimetypes/application-x-deb", "apps/heptane-setup"], "categories/applications-other": ["categories/applications-other", "apps/preferences-desktop-default-applications"], "categories/applications-games": ["categories/applications-games", "apps/preferences-desktop-gaming"], "status/flag": ["status/flag", "apps/action-center"], "mimetypes/text-x-generic": ["mimetypes/text-x-generic", "mimetypes/text-plain"], "mimetypes/unknown": ["mimetypes/unknown", "mimetypes/application-octet-stream"], "mimetypes/x-office-document": ["mimetypes/x-office-document", "mimetypes/application-vnd.openxmlformats-officedocument.wordprocessingml.document", "mimetypes/application-msword", "mimetypes/application-vnd.oasis.opendocument.text", "mimetypes/application-rtf", "mimetypes/text-rtf"], "mimetypes/x-office-spreadsheet": ["mimetypes/x-office-spreadsheet", "mimetypes/application-vnd.openxmlformats-officedocument.spreadsheetml.sheet", "mimetypes/application-vnd.ms-excel", "mimetypes/application-vnd.oasis.opendocument.spreadsheet", "mimetypes/text-csv"], "mimetypes/x-office-presentation": ["mimetypes/x-office-presentation", "mimetypes/application-vnd.openxmlformats-officedocument.presentationml.presentation", "mimetypes/application-vnd.ms-powerpoint", "mimetypes/application-vnd.oasis.opendocument.presentation"], "mimetypes/application-pdf": ["mimetypes/application-pdf"], "mimetypes/image-x-generic": ["mimetypes/image-x-generic", "mimetypes/image-jpeg", "mimetypes/image-png", "mimetypes/image-gif", "mimetypes/image-bmp", "mimetypes/image-tiff", "mimetypes/image-webp", "mimetypes/image-svg+xml"], "mimetypes/audio-x-generic": ["mimetypes/audio-x-generic", "mimetypes/audio-mpeg", "mimetypes/audio-x-wav", "mimetypes/audio-flac", "mimetypes/audio-ogg"], "mimetypes/video-x-generic": ["mimetypes/video-x-generic", "mimetypes/video-mp4", "mimetypes/video-x-matroska", "mimetypes/video-quicktime", "mimetypes/video-webm"], "mimetypes/text-html": ["mimetypes/text-html", "mimetypes/application-xhtml+xml", "mimetypes/application-x-mswinurl"], "mimetypes/text-x-script": ["mimetypes/text-x-script", "mimetypes/application-x-shellscript", "mimetypes/text-x-python", "mimetypes/application-x-ms-dos-batch", "mimetypes/application-javascript", "mimetypes/application-json", "mimetypes/application-xml", "mimetypes/text-xml", "mimetypes/application-x-sharedlib", "mimetypes/text-x-ini", "mimetypes/application-x-yaml"], "mimetypes/font-x-generic": ["mimetypes/font-x-generic", "mimetypes/font-ttf", "mimetypes/font-otf", "mimetypes/application-x-font-ttf"], "mimetypes/application-x-executable": ["mimetypes/application-x-executable", "mimetypes/application-x-desktop", "mimetypes/application-x-ms-dos-executable", "mimetypes/application-vnd.microsoft.portable-executable", "mimetypes/application-x-pie-executable"], "devices/printer": ["devices/printer", "apps/printer", "apps/system-config-printer", "devices/printer-network"], "devices/audio-card": ["devices/audio-card", "apps/audio-card", "apps/preferences-desktop-sound"], "devices/input-mouse": ["devices/input-mouse", "apps/preferences-desktop-mouse"], "devices/input-keyboard": ["devices/input-keyboard", "apps/preferences-desktop-keyboard", "apps/input-keyboard-virtual"], "apps/system-users": ["apps/system-users", "apps/preferences-system-users", "categories/system-users"], "places/user-identity": ["places/user-identity", "apps/user-info"], "apps/preferences-desktop-accessibility": ["apps/preferences-desktop-accessibility"], "apps/preferences-system-power-management": ["apps/preferences-system-power-management", "apps/preferences-system-power", "devices/battery"], "apps/preferences-desktop-font": ["apps/preferences-desktop-font"], "apps/preferences-system-firewall": ["apps/preferences-system-firewall", "apps/security-firewall"], "apps/computer-manage": ["apps/computer-manage", "apps/preferences-system-hardware", "apps/heptane-devices"], "apps/preferences-other": ["apps/preferences-other", "apps/heptane-admin"], "apps/preferences-desktop-locale": ["apps/preferences-desktop-locale"], "apps/preferences-system-troubleshoot": ["apps/preferences-system-troubleshoot"], "devices/network-wired": ["devices/network-wired", "status/network-wired"], "devices/network-wireless": ["devices/network-wireless", "status/network-wireless"], "apps/xdg-email": ["apps/xdg-email", "apps/internet-mail", "actions/mail-message-new"], "apps/dialog-password": ["apps/dialog-password", "status/dialog-password", "apps/preferences-desktop-user-password"], "status/object-locked": ["status/object-locked", "apps/preferences-desktop-screensaver", "actions/system-lock-screen"], "apps/zoom-in": ["apps/zoom-in", "apps/heptane-magnify"], "apps/org.gnome.DiskUtility": ["apps/org.gnome.DiskUtility"], "devices/scanner": ["devices/scanner", "apps/org.gnome.SimpleScan"], "apps/org.remmina.Remmina": ["apps/org.remmina.Remmina", "apps/krdc", "apps/preferences-desktop-remote-desktop"], "apps/accessories-character-map": ["apps/accessories-character-map"], "apps/blueman": ["apps/blueman", "apps/blueman-device", "apps/preferences-system-bluetooth", "status/bluetooth"], "apps/kpat": ["apps/kpat"], "apps/kmines": ["apps/kmines"], "apps/kmahjongg": ["apps/kmahjongg"]}
+{
+ "places/folder": [
+  "places/folder",
+  "places/folder-open",
+  "mimetypes/inode-directory"
+ ],
+ "places/folder-documents": [
+  "places/folder-documents",
+  "places/folder-text"
+ ],
+ "places/folder-music": [
+  "places/folder-music",
+  "places/folder-sound"
+ ],
+ "places/folder-pictures": [
+  "places/folder-pictures",
+  "places/folder-image"
+ ],
+ "places/folder-videos": [
+  "places/folder-videos",
+  "places/folder-video"
+ ],
+ "places/folder-downloads": [
+  "places/folder-downloads",
+  "places/folder-download"
+ ],
+ "places/folder-favorites": [
+  "places/folder-favorites",
+  "places/user-bookmarks"
+ ],
+ "places/user-home": [
+  "places/user-home",
+  "places/folder-home"
+ ],
+ "places/folder-publicshare": [
+  "places/folder-publicshare"
+ ],
+ "places/folder-network": [
+  "places/folder-network",
+  "places/folder-remote"
+ ],
+ "places/folder-games": [
+  "places/folder-games"
+ ],
+ "places/folder-templates": [
+  "places/folder-templates"
+ ],
+ "mimetypes/application-zip": [
+  "mimetypes/application-zip",
+  "mimetypes/application-x-compressed-tar",
+  "mimetypes/application-x-tar",
+  "mimetypes/application-x-7z-compressed",
+  "mimetypes/application-x-rar",
+  "mimetypes/application-vnd.rar",
+  "mimetypes/package-x-archive",
+  "apps/ark",
+  "apps/archive-extract"
+ ],
+ "places/library": [
+  "places/library"
+ ],
+ "devices/computer": [
+  "devices/computer",
+  "places/computer",
+  "devices/video-display"
+ ],
+ "places/user-desktop": [
+  "places/user-desktop",
+  "places/desktop"
+ ],
+ "places/network": [
+  "places/network",
+  "places/network-workgroup",
+  "devices/network-workgroup",
+  "apps/preferences-system-network"
+ ],
+ "places/user-trash": [
+  "places/user-trash"
+ ],
+ "places/user-trash-full": [
+  "places/user-trash-full",
+  "status/user-trash-full"
+ ],
+ "devices/drive-harddisk": [
+  "devices/drive-harddisk"
+ ],
+ "devices/drive-harddisk-system": [
+  "devices/drive-harddisk-system"
+ ],
+ "devices/drive-optical": [
+  "devices/drive-optical"
+ ],
+ "devices/media-optical": [
+  "devices/media-optical",
+  "mimetypes/application-x-cd-image"
+ ],
+ "devices/drive-removable-media": [
+  "devices/drive-removable-media",
+  "devices/drive-removable-media-usb"
+ ],
+ "devices/drive-network": [
+  "devices/drive-network"
+ ],
+ "devices/network-server": [
+  "devices/network-server"
+ ],
+ "status/dialog-information": [
+  "status/dialog-information"
+ ],
+ "status/dialog-question": [
+  "status/dialog-question",
+  "apps/help-browser",
+  "actions/help-contents"
+ ],
+ "status/dialog-error": [
+  "status/dialog-error"
+ ],
+ "status/dialog-warning": [
+  "status/dialog-warning"
+ ],
+ "status/security-high": [
+  "status/security-high",
+  "apps/preferences-security"
+ ],
+ "status/security-medium": [
+  "status/security-medium"
+ ],
+ "status/security-low": [
+  "status/security-low"
+ ],
+ "status/security-ok": [
+  "status/security-ok"
+ ],
+ "apps/heptane-explorer": [
+  "apps/heptane-explorer",
+  "apps/system-file-manager"
+ ],
+ "apps/heptane-player": [
+  "apps/heptane-player",
+  "apps/multimedia-player"
+ ],
+ "apps/heptane-calc": [
+  "apps/heptane-calc",
+  "apps/accessories-calculator"
+ ],
+ "apps/heptane-notepad": [
+  "apps/heptane-notepad",
+  "apps/accessories-text-editor"
+ ],
+ "apps/heptane-notes": [
+  "apps/heptane-notes"
+ ],
+ "apps/heptane-snip": [
+  "apps/heptane-snip",
+  "apps/accessories-screenshot"
+ ],
+ "apps/heptane-taskmgr": [
+  "apps/heptane-taskmgr",
+  "apps/utilities-system-monitor"
+ ],
+ "apps/utilities-terminal": [
+  "apps/utilities-terminal",
+  "apps/org.kde.konsole"
+ ],
+ "apps/kolourpaint": [
+  "apps/kolourpaint",
+  "apps/org.kde.kolourpaint"
+ ],
+ "apps/heptane-photos": [
+  "apps/heptane-photos",
+  "apps/image-viewer"
+ ],
+ "categories/preferences-system": [
+  "categories/preferences-system",
+  "apps/preferences-system",
+  "apps/systemsettings"
+ ],
+ "apps/preferences-desktop-theme": [
+  "apps/preferences-desktop-theme"
+ ],
+ "apps/preferences-desktop-wallpaper": [
+  "apps/preferences-desktop-wallpaper"
+ ],
+ "apps/preferences-system-time": [
+  "apps/preferences-system-time"
+ ],
+ "apps/system-software-update": [
+  "apps/system-software-update"
+ ],
+ "mimetypes/package-x-generic": [
+  "mimetypes/package-x-generic",
+  "mimetypes/application-vnd.debian.binary-package",
+  "mimetypes/application-x-deb",
+  "apps/heptane-setup"
+ ],
+ "categories/applications-other": [
+  "categories/applications-other",
+  "apps/preferences-desktop-default-applications"
+ ],
+ "categories/applications-games": [
+  "categories/applications-games",
+  "apps/preferences-desktop-gaming"
+ ],
+ "status/flag": [
+  "status/flag",
+  "apps/action-center"
+ ],
+ "mimetypes/text-x-generic": [
+  "mimetypes/text-x-generic",
+  "mimetypes/text-plain"
+ ],
+ "mimetypes/unknown": [
+  "mimetypes/unknown",
+  "mimetypes/application-octet-stream"
+ ],
+ "mimetypes/x-office-document": [
+  "mimetypes/x-office-document",
+  "mimetypes/application-vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "mimetypes/application-msword",
+  "mimetypes/application-vnd.oasis.opendocument.text",
+  "mimetypes/application-rtf",
+  "mimetypes/text-rtf"
+ ],
+ "mimetypes/x-office-spreadsheet": [
+  "mimetypes/x-office-spreadsheet",
+  "mimetypes/application-vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "mimetypes/application-vnd.ms-excel",
+  "mimetypes/application-vnd.oasis.opendocument.spreadsheet",
+  "mimetypes/text-csv"
+ ],
+ "mimetypes/x-office-presentation": [
+  "mimetypes/x-office-presentation",
+  "mimetypes/application-vnd.openxmlformats-officedocument.presentationml.presentation",
+  "mimetypes/application-vnd.ms-powerpoint",
+  "mimetypes/application-vnd.oasis.opendocument.presentation"
+ ],
+ "mimetypes/application-pdf": [
+  "mimetypes/application-pdf"
+ ],
+ "mimetypes/image-x-generic": [
+  "mimetypes/image-x-generic",
+  "mimetypes/image-jpeg",
+  "mimetypes/image-png",
+  "mimetypes/image-gif",
+  "mimetypes/image-bmp",
+  "mimetypes/image-tiff",
+  "mimetypes/image-webp",
+  "mimetypes/image-svg+xml"
+ ],
+ "mimetypes/audio-x-generic": [
+  "mimetypes/audio-x-generic",
+  "mimetypes/audio-mpeg",
+  "mimetypes/audio-x-wav",
+  "mimetypes/audio-flac",
+  "mimetypes/audio-ogg"
+ ],
+ "mimetypes/video-x-generic": [
+  "mimetypes/video-x-generic",
+  "mimetypes/video-mp4",
+  "mimetypes/video-x-matroska",
+  "mimetypes/video-quicktime",
+  "mimetypes/video-webm"
+ ],
+ "mimetypes/text-html": [
+  "mimetypes/text-html",
+  "mimetypes/application-xhtml+xml",
+  "mimetypes/application-x-mswinurl"
+ ],
+ "mimetypes/text-x-script": [
+  "mimetypes/text-x-script",
+  "mimetypes/application-x-shellscript",
+  "mimetypes/text-x-python",
+  "mimetypes/application-x-ms-dos-batch",
+  "mimetypes/application-javascript",
+  "mimetypes/application-json",
+  "mimetypes/application-xml",
+  "mimetypes/text-xml",
+  "mimetypes/application-x-sharedlib",
+  "mimetypes/text-x-ini",
+  "mimetypes/application-x-yaml"
+ ],
+ "mimetypes/font-x-generic": [
+  "mimetypes/font-x-generic",
+  "mimetypes/font-ttf",
+  "mimetypes/font-otf",
+  "mimetypes/application-x-font-ttf"
+ ],
+ "mimetypes/application-x-executable": [
+  "mimetypes/application-x-executable",
+  "mimetypes/application-x-desktop",
+  "mimetypes/application-x-ms-dos-executable",
+  "mimetypes/application-vnd.microsoft.portable-executable",
+  "mimetypes/application-x-pie-executable"
+ ],
+ "devices/printer": [
+  "devices/printer",
+  "apps/printer",
+  "apps/system-config-printer",
+  "devices/printer-network"
+ ],
+ "devices/audio-card": [
+  "devices/audio-card",
+  "apps/audio-card",
+  "apps/preferences-desktop-sound"
+ ],
+ "devices/input-mouse": [
+  "devices/input-mouse",
+  "apps/preferences-desktop-mouse"
+ ],
+ "devices/input-keyboard": [
+  "devices/input-keyboard",
+  "apps/preferences-desktop-keyboard",
+  "apps/input-keyboard-virtual"
+ ],
+ "apps/system-users": [
+  "apps/system-users",
+  "apps/preferences-system-users",
+  "categories/system-users"
+ ],
+ "places/user-identity": [
+  "places/user-identity",
+  "apps/user-info"
+ ],
+ "apps/preferences-desktop-accessibility": [
+  "apps/preferences-desktop-accessibility"
+ ],
+ "apps/preferences-system-power-management": [
+  "apps/preferences-system-power-management",
+  "apps/preferences-system-power",
+  "devices/battery"
+ ],
+ "apps/preferences-desktop-font": [
+  "apps/preferences-desktop-font"
+ ],
+ "apps/preferences-system-firewall": [
+  "apps/preferences-system-firewall",
+  "apps/security-firewall"
+ ],
+ "apps/computer-manage": [
+  "apps/computer-manage",
+  "apps/preferences-system-hardware",
+  "apps/heptane-devices"
+ ],
+ "apps/preferences-other": [
+  "apps/preferences-other",
+  "apps/heptane-admin"
+ ],
+ "apps/preferences-desktop-locale": [
+  "apps/preferences-desktop-locale"
+ ],
+ "apps/preferences-system-troubleshoot": [
+  "apps/preferences-system-troubleshoot"
+ ],
+ "devices/network-wired": [
+  "devices/network-wired",
+  "status/network-wired"
+ ],
+ "devices/network-wireless": [
+  "devices/network-wireless",
+  "status/network-wireless"
+ ],
+ "apps/xdg-email": [
+  "apps/xdg-email",
+  "apps/internet-mail",
+  "actions/mail-message-new"
+ ],
+ "apps/dialog-password": [
+  "apps/dialog-password",
+  "status/dialog-password",
+  "apps/preferences-desktop-user-password"
+ ],
+ "status/object-locked": [
+  "status/object-locked",
+  "apps/preferences-desktop-screensaver",
+  "actions/system-lock-screen"
+ ],
+ "apps/zoom-in": [
+  "apps/zoom-in",
+  "apps/heptane-magnify"
+ ],
+ "apps/org.gnome.DiskUtility": [
+  "apps/org.gnome.DiskUtility"
+ ],
+ "devices/scanner": [
+  "devices/scanner",
+  "apps/org.gnome.SimpleScan"
+ ],
+ "apps/org.remmina.Remmina": [
+  "apps/org.remmina.Remmina",
+  "apps/krdc",
+  "apps/preferences-desktop-remote-desktop"
+ ],
+ "apps/accessories-character-map": [
+  "apps/accessories-character-map"
+ ],
+ "apps/blueman": [
+  "apps/blueman",
+  "apps/blueman-device",
+  "apps/preferences-system-bluetooth",
+  "status/bluetooth"
+ ],
+ "apps/kpat": [
+  "apps/kpat"
+ ],
+ "apps/kmines": [
+  "apps/kmines"
+ ],
+ "apps/kmahjongg": [
+  "apps/kmahjongg"
+ ],
+ "apps/heptane": [
+  "apps/heptane",
+  "places/start-here",
+  "places/start-here-kde"
+ ]
+}

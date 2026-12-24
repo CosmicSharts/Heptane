@@ -230,23 +230,13 @@ def meadow():
     return layers(a, [(82, .52, .10, 5, 0x9cc4c0, 0xb4d6c4), (83, .58, .11, 4, 0x74ae88, 0x98c888), (84, .67, .13, 3, 0x4f9a4a, 0x7cbc50), (85, .80, .16, 2, 0x3a8c2c, 0x5cb030), (86, .97, .12, 2, 0x1f6a1c, 0x2f8a22)], 0xe6f4c4)
 
 
-def small(name, size, a):
-    Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).resize(size, Image.LANCZOS).save(os.path.join(OUT, name))
-
-
 if __name__ == '__main__':
-    todo = sys.argv[2:]
     jobs = {
-        'logon': lambda: save(lerp(harmony() * .82, rgb(0x0b4f7a), np.full((H, W), .18, np.float32)), 'logon.jpg'),
         'dawn': lambda: save(dawn(), 'wallpaper/dawn.jpg'),
         'aurora': lambda: save(aurora(), 'wallpaper/aurora.jpg'),
         'dunes': lambda: save(dunes(), 'wallpaper/dunes.jpg'),
         'lagoon': lambda: save(lagoon(), 'wallpaper/lagoon.jpg'),
         'meadow': lambda: save(meadow(), 'wallpaper/meadow.jpg'),
     }
-    if not todo:
-        for n in (512, 256, 128, 64, 48, 32, 24, 16):
-            m = mark(max(n, 64))
-            Image.fromarray((m * 255).astype(np.uint8)).resize((n, n), Image.LANCZOS).save(os.path.join(OUT, f'logo-{n}.png'))
-    for t in todo:
+    for t in sys.argv[2:] or jobs:
         jobs[t]()

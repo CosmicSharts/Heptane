@@ -7,3 +7,4 @@
 | 4 | Desktop gadgets: Calendar, Clock, CPU Meter, Picture Puzzle, Slide Show, Weather, with the gallery | yes | Was missing |
 | 5 | Projector panel (Win+P), Mobility Center (Win+X), more Run names, KDE screen panel removed | yes | Win+P opened a settings page before |
 | 6 | 94 icons modelled and ray-traced in Blender; glass Start orb with rest, hot and pressed states | yes | Photo-real against flat drawings ([pair](06.jpg)) |
+| 7 | Logon and setup picture, twelve rendered user pictures, glass logo, boot animation with light trails | yes | Photographs instead of clip art ([picture](07.jpg)) |

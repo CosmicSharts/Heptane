@@ -1,6 +1,7 @@
 import sys, os, math, subprocess, zipfile
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
+from scipy import ndimage as nd
 exec(open(os.path.join(os.path.dirname(__file__), 'icons.py')).read().rsplit('\nmain()\n', 1)[0])
 
 share = OUT + '/usr/share'
@@ -16,29 +17,71 @@ def draw(body, w, h, out, scale=1):
 
 def splash():
     os.makedirs(theme, exist_ok=True)
-    pic = np.asarray(draw(mark(S / 2, S / 2, 52), S, S, '/tmp/mark.png').convert('RGBA'), float) / 255
-    flat = pic[..., :3] * pic[..., 3:]
-    halo = np.asarray(Image.fromarray((flat * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(11)), float) / 255
-    y, x = np.mgrid[0:S, 0:S]
-    lights = [((1, .30, .12), -90), ((.46, .86, .10), 0), ((1, .74, .08), 90), ((.12, .52, 1), 180)]
+    here = os.path.dirname(os.path.abspath(__file__))
+    side, big = 112, 2
+    n = S * big
+    m = Image.open(here + '/render/logo.png').convert('RGBa').resize((side * big,) * 2, Image.LANCZOS)
+    pic = np.zeros((n, n, 4), np.float32)
+    o = (n - side * big) // 2
+    pic[o:o + side * big, o:o + side * big] = np.asarray(m, np.float32) / 255
+    flat = pic[..., :3] ** 2.2
+    soft = lambda a, r: np.stack([nd.gaussian_filter(a[..., k], r * big, mode='constant') for k in range(3)], -1)
+    clear = 1 - pic[..., 3:] * .86
+    halo = (soft(flat, 3) * .5 + soft(flat, 9) * 1.0 + soft(flat, 20) * .9) * clear
+    beams, d = flat.copy(), .012
+    for k in range(6):
+        z = math.exp(d * 2 ** k)
+        beams = beams + .93 ** (2 ** k) * nd.affine_transform(beams, (1 / z, 1 / z, 1), (n / 2 - n / 2 / z,) * 2 + (0,), order=1)
+    beams = soft(beams * .035, 1.2) * clear
+    y, x = (np.mgrid[0:n, 0:n].astype(np.float32) + .5) / big - S / 2
+    edge = np.clip((S / 2 - 2 - np.hypot(x, y)) / 46, 0, 1)[..., None]
+    edge = edge * edge * (3 - 2 * edge)
+    lights = [((1, .16, .03), -90), ((.26, .85, .03), 0), ((1, .52, .02), 90), ((.03, .30, 1), 180)]
     smooth = lambda t: max(0, min(1, t)) ** 2 * (3 - 2 * max(0, min(1, t)))
+    rng = np.random.default_rng(7)
+    grain = rng.random((S, S, 1)) * .9
+    dust = [(q, rng.uniform(.10, .92), rng.uniform(-1, 1, 2), rng.uniform(.5, 1.1), rng.uniform(.18, .42)) for q in range(4) for _ in range(26)]
+
+    def place(end, t):
+        e = 1 - (1 - max(0, min(1, t))) ** 2.4
+        r, q = 27 + 64 * (1 - e), math.radians(end + 330 * (1 - e))
+        return r * math.cos(q), r * math.sin(q), e
+
+    def dot(px, py, core, wide, k, far=1.7):
+        d2 = (x - px) ** 2 + (y - py) ** 2
+        return k * (np.exp(-d2 / (2 * core * core)) + far * .10 / (1 + d2 / (wide * wide)) ** 1.8)
+
     for i in range(96):
-        a = np.zeros((S, S, 3))
-        done = smooth((i - 42) / 14)
-        for c, end in lights:
-            for j in range(14):
-                t = i / 50 - j * .014
-                if t < 0:
-                    continue
-                e = 1 - (1 - min(1, t)) ** 2.4
-                r = 27 + 66 * (1 - e)
-                q = math.radians(end + 300 * (1 - e))
-                size = (5 + 5 * e) * (1 - .05 * j)
-                k = np.exp(-((x - S / 2 - r * math.cos(q)) ** 2 + (y - S / 2 - r * math.sin(q)) ** 2) / (2 * size * size)) * min(1, t * 6) * (1 if j == 0 else .16 * (1 - j / 14))
-                a += k[..., None] * np.array(c) + (k ** 5)[..., None] * (.55 if j == 0 else 0)
+        a = np.zeros((n, n, 3), np.float32)
+        done, flash = smooth((i - 41) / 15), math.exp(-((i - 46) / 5.5) ** 2)
+        if done < 1:
+            for c, end in lights:
+                c = np.array(c, np.float32)
+                now = i / 50
+                px, py, e = place(end, now)
+                k = min(1, now * 7)
+                head = dot(px, py, 3.0 + 2.6 * e, 10 + 5 * e, 1.5 * k)
+                a += head[..., None] * c + (dot(px, py, 1.6 + 1.6 * e, 1, .95 * k, 0))[..., None] * (c * .35 + .65)
+                for j in range(1, 46):
+                    t = now - j * .0052
+                    if t < 0:
+                        break
+                    tx, ty, _ = place(end, t)
+                    a += (dot(tx, ty, (2.7 + 2.0 * e) * (1 - j / 60), 1, .135 * (1 - j / 46) ** 1.5 * k * (1 - e * .55), 0))[..., None] * c
+            for q, born, (vx, vy), size, life in dust:
+                age = i / 50 - born
+                if 0 <= age < life:
+                    sx, sy, _ = place(lights[q][1], born)
+                    f = 1 - age / life
+                    a += dot(sx + vx * age * 26, sy + vy * age * 26 + 9 * age * age, size * .62, 1, .55 * f * f, 0)[..., None] * (np.array(lights[q][0], np.float32) * .6 + .4)
         beat = .5 - .5 * math.cos(2 * math.pi * max(0, i - 56) / 40)
-        a = a * (1 - done) + (flat * (.92 + .08 * beat) + halo * (.75 + .85 * beat)) * done
-        Image.fromarray((np.clip(a, 0, 1) * 255).astype('uint8')).save(f'{theme}/f{i}.png', optimize=True)
+        lit = flat * (.92 + .20 * beat) + halo * (.30 + .50 * beat) + beams * (.30 + .70 * beat)
+        a = a * (1 - done) + lit * done + (halo * 1.2 + flat * .7 + beams * 1.6) * flash * done
+        a = np.where(a < .7, a, .7 + .3 * (1 - np.exp(-(a - .7) / .3))) * edge
+        a = np.clip(a, 0, 1) ** (1 / 2.2)
+        a = np.stack([np.asarray(Image.fromarray(a[..., k].astype(np.float32)).resize((S, S), Image.LANCZOS)) for k in range(3)], -1) * 255
+        Image.fromarray((a + grain * (a > 1.5)).clip(0, 255).astype('uint8')).save(f'{theme}/f{i}.png', optimize=True)
+
     def label(t, s, o):
         i = draw(f'<text x="150" y="26" text-anchor="middle" font-family="Selawik" font-size="{s}" fill="#ffffff">{t}</text>', 300, 38, f'{theme}/{o}.png')
         a, _, b, _ = i.getbbox()
@@ -47,7 +90,7 @@ def splash():
     for k in range(18):
         arc = ''.join(path(f'M{12 + 8 * math.cos(a):.2f},{12 + 8 * math.sin(a):.2f} A8,8 0 0 1 {12 + 8 * math.cos(b):.2f},{12 + 8 * math.sin(b):.2f}', 'none', '#ffffff', 3, opacity=f'{(n / 23) ** 1.5:.2f}') for n in range(24) for a, b in [((n + k * 4 / 3) * math.pi / 12, (n + 1.15 + k * 4 / 3) * math.pi / 12)])
         draw(arc, 24, 24, f'{theme}/r{k}.png')
-    Image.open(share + '/heptane/logon.jpg').convert('RGB').resize((960, 600), Image.LANCZOS).save(theme + '/logon.png', optimize=True)
+    Image.open(here + '/../system/usr/share/heptane/logon.jpg').convert('RGB').resize((960, 600), Image.LANCZOS).save(theme + '/logon.png', optimize=True)
 
 
 W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'

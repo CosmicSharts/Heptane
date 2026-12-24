@@ -47,8 +47,29 @@ def orb(state, path, size, samples):
     shoot(path)
 
 
+def logo(path, size, samples):
+    s = start(size, size, samples, 'Khronos PBR Neutral', clear=True)
+    t = sky([(0, 0x5a7a96), (.30, 0x0a1017), (.60, 0x141c26), (.70, 0xc4d8e8), (1, 0xffffff)], 1, 'Y')
+    ray, mix = t.nodes.new('ShaderNodeLightPath'), t.nodes.new('ShaderNodeMapRange')
+    mix.inputs['To Min'].default_value, mix.inputs['To Max'].default_value = .75, 3.2
+    t.links.new(ray.outputs['Is Glossy Ray'], mix.inputs[0])
+    t.links.new(mix.outputs[0], next(n for n in t.nodes if n.type == 'BACKGROUND').inputs[1])
+    eye((0, 0, 9), (0, 0, 0), ortho=1.0)
+    for o in gem_mark(1.06, .22):
+        o.data.materials[0].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0
+        k = o.data.materials[0].node_tree
+        b = k.nodes['Principled BSDF']
+        k.links.new(b.inputs['Base Color'].links[0].from_socket, b.inputs['Emission Color'])
+        b.inputs['Emission Strength'].default_value = .30
+        b.inputs['Roughness'].default_value = .30
+    lamp((0, 4.4, 5.6), (0, 0, 0), 4.4, 170, 0xffffff, 1.6).visible_glossy = False
+    lamp((-2.6, 1.0, 4.6), (0, 0, 0), .7, 60, 0xffffff)
+    lamp((0, -4.4, 3), (0, 0, 0), 3, 40, 0xe0f2ff).visible_glossy = False
+    shoot(path)
+
+
 if __name__ == '__main__':
     out, size, samples = ARGS[0], int(ARGS[1]), int(ARGS[2])
-    for n in ARGS[3:] or STATES:
-        orb(n, f'{out}/orb-{n}.png', size, samples)
+    for n in ARGS[3:] or [*STATES, 'logo']:
+        logo(f'{out}/logo.png', size, samples) if n == 'logo' else orb(n, f'{out}/orb-{n}.png', size, samples)
         print('MADE', n)
