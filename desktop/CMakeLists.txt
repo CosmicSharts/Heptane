@@ -32,6 +32,9 @@ pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
 add_library(look STATIC lib/look.cpp)
 target_link_libraries(look PUBLIC Qt6::Widgets KF6::ConfigCore KF6::ConfigGui)
 
+add_library(ribbon STATIC lib/ribbon.cpp)
+target_link_libraries(ribbon PUBLIC look Qt6::DBus)
+
 add_library(heptanestyle MODULE style/style.cpp)
 target_link_libraries(heptanestyle PRIVATE look KF6::WindowSystem)
 install(TARGETS heptanestyle DESTINATION ${KDE_INSTALL_QTPLUGINDIR}/styles)
@@ -42,7 +45,7 @@ target_link_libraries(heptanetheme PRIVATE look Qt6::GuiPrivate Qt6::DBus)
 install(TARGETS heptanetheme DESTINATION ${KDE_INSTALL_QTPLUGINDIR}/platformthemes)
 
 kcoreaddons_add_plugin(org.heptane.frame SOURCES deco/deco.cpp INSTALL_NAMESPACE "org.kde.kdecoration3")
-target_link_libraries(org.heptane.frame PRIVATE look KDecoration3::KDecoration KF6::CoreAddons)
+target_link_libraries(org.heptane.frame PRIVATE look Qt6::DBus KDecoration3::KDecoration KF6::CoreAddons)
 
 add_subdirectory(glass)
 add_subdirectory(splash)

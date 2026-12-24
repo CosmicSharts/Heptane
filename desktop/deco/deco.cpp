@@ -8,6 +8,7 @@
 #include <KPluginFactory>
 #include <KSharedConfig>
 #include <QVariantAnimation>
+#include <QtDBus>
 
 using namespace KDecoration3;
 using Kind = DecorationButtonType;
@@ -142,6 +143,30 @@ private:
     }
 };
 
+class Quick : public DecorationButton {
+    Q_OBJECT
+public:
+    Quick(int index, bool on, Decoration *d) : DecorationButton(Kind::Custom, d, d), index(index), on(on) {
+        setEnabled(on);
+        for (auto s : {&DecorationButton::hoveredChanged, &DecorationButton::pressedChanged}) connect(this, s, this, [this] { update(); });
+        connect(this, &DecorationButton::clicked, this, [index] {
+            QDBusConnection::sessionBus().send(QDBusMessage::createSignal(QStringLiteral("/Frame"), QStringLiteral("org.heptane.Frame"), QStringLiteral("Quick")) << index);
+        });
+    }
+    void paint(QPainter *p, const QRectF &) override {
+        static const char *const names[] = {"document-save", "edit-undo", "edit-redo"};
+        const QRect r = geometry().toRect();
+        if (isHovered() && on) look::panel(p, r, 2.5, isPressed() ? look::vertical(r, {{0, 0x90587ea8}, {1, 0x60a8d0f0}}) : look::vertical(r, {{0, 0xc0ffffff}, {.5, 0x70ffffff}, {1, 0xa0dcf0ff}}), 0xa0405a78, 0xb0ffffff);
+        if (index < 3) return look::icon(QLatin1String(names[index])).paint(p, QRect(r.left() + 3, r.top() + 2, 16, 16), Qt::AlignCenter, on ? QIcon::Normal : QIcon::Disabled);
+        p->fillRect(QRectF(r.center().x() - 2, r.top() + 7, 6, 1), QColor(0x2b3a50));
+        look::arrow(p, QPointF(r.center().x() + 1, r.top() + 11.5), 6, Qt::DownArrow, QColor(0x2b3a50));
+    }
+
+private:
+    const int index;
+    const bool on;
+};
+
 class Frame : public Decoration {
     Q_OBJECT
 public:
@@ -157,6 +182,7 @@ public:
         connect(w, &DecoratedWindow::activeChanged, this, [this] { cast(); update(); });
         connect(w, &DecoratedWindow::captionChanged, this, [this] {
             const int was = std::exchange(strip, stripOf(window()->caption()));
+            arrange();
             was == strip ? update(titleBar()) : update();
         });
         strip = stripOf(w->caption());
@@ -227,11 +253,13 @@ public:
 
         for (auto *b : buttons) b->paint(p, area);
         if (w->caption().endsWith(QChar(0x200b))) return p->restore();
-        const int left = max ? 26 : 30;
+        for (auto *b : quick) b->paint(p, area);
+        const int first = max ? 26 : 30, left = quick.isEmpty() ? first : int(quick.last()->geometry().right()) + 8;
+        if (!quick.isEmpty()) for (const int x : {first, left - 5}) p->fillRect(QRect(x, max ? 4 : 8, 1, 15), QColor(40, 60, 85, 110)), p->fillRect(QRect(x + 1, max ? 4 : 8, 1, 15), QColor(255, 255, 255, 130));
         const int right = int(r.width() - buttonsLeft) + 8;
         const QRect title(left, max ? 1 : 2, std::max(0, int(r.width()) - left - right), (max ? Tight : Caption) - 3);
         const QFontMetrics fm(look::font());
-        look::halo(p, title, Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine, fm.elidedText(w->caption(), Qt::ElideRight, title.width()),
+        look::halo(p, title, Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine, fm.elidedText(w->caption().section(QChar(0x2063), 0, 0), Qt::ElideRight, title.width()),
                    look::font(), active ? QColor(Qt::black) : QColor(0x3c3c3c), QColor(255, 255, 255, active ? 200 : 130), 7);
         icon->paint(p, area);
         p->restore();
@@ -245,6 +273,8 @@ private:
     };
 
     QList<Button *> buttons;
+    QList<Quick *> quick;
+    QString marks;
     IconButton *icon = nullptr;
     qreal buttonsLeft = 0;
     int strip = 0;
@@ -282,6 +312,13 @@ private:
         if (leftmost) leftmost->leading = true;
         buttonsLeft = x;
         icon->setGeometry(QRectF(max ? 5 : 9, max ? 3 : 7, 16, 16));
+        if (const QString now = w->caption().section(QChar(0x2063), 1); now != marks) {
+            qDeleteAll(quick);
+            quick.clear();
+            for (marks = now; const QChar c : now) quick << new Quick(int(quick.size()), c == QChar(0x2064), this);
+            if (!quick.isEmpty()) quick << new Quick(int(quick.size()), true, this);
+        }
+        for (int i = 0, x = max ? 30 : 34; i < quick.size(); x += 22, ++i) quick[i]->setGeometry(QRectF(x, max ? 1 : 5, i + 1 < quick.size() ? 22 : 13, 20));
 
         setOpaque(!look_.clear() && max);
         if (look_.clear()) {

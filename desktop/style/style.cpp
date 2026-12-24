@@ -234,7 +234,7 @@ public:
         case SH_Menu_SubMenuPopupDelay: return 120;
         case SH_ToolTip_WakeUpDelay: return 400;
         case SH_ToolButton_PopupDelay: return 300;
-        case SH_MenuBar_AltKeyNavigation: case SH_Menu_MouseTracking: case SH_MenuBar_MouseTracking: case SH_Menu_SloppySubMenus: return 1;
+        case SH_MenuBar_AltKeyNavigation: case SH_Menu_MouseTracking: case SH_MenuBar_MouseTracking: case SH_Menu_SloppySubMenus: case SH_Menu_SupportsSections: return 1;
         case SH_UnderlineShortcut: return o && o->state & State_KeyboardFocusChange;
         case SH_ScrollBar_LeftClickAbsolutePosition: return 0;
         case SH_Slider_AbsoluteSetButtons: return 0;
@@ -263,7 +263,7 @@ public:
         case CT_MenuItem: {
             auto *m = qstyleoption_cast<const QStyleOptionMenuItem *>(o);
             if (!m) return z;
-            if (m->menuItemType == QStyleOptionMenuItem::Separator) return {10, 7};
+            if (m->menuItemType == QStyleOptionMenuItem::Separator) return m->text.isEmpty() ? QSize(10, 7) : QSize(s.width() + 36, 24);
             int width = s.width() + 32 + 20;
             if (m->text.contains(u'\t')) width += 18;
             return {width, std::max(22, s.height() + 5)};
@@ -615,6 +615,16 @@ private:
         }
         auto *m = qstyleoption_cast<const QStyleOptionMenuItem *>(o);
         if (!m || e != CE_MenuItem) return;
+        if (m->menuItemType == QStyleOptionMenuItem::Separator && !m->text.isEmpty()) {
+            p->fillRect(r.adjusted(0, 0, 0, -1), QColor(0xeef1f6));
+            p->fillRect(r.left(), r.bottom(), r.width(), 1, QColor(0xc9d0da));
+            QFont f = m->font;
+            f.setBold(true);
+            p->setFont(f);
+            p->setPen(QColor(0x1e395b));
+            p->drawText(r.adjusted(8, 0, -8, -1), Qt::AlignVCenter | Qt::TextSingleLine | Qt::TextHideMnemonic, m->text);
+            return;
+        }
         if (m->menuItemType == QStyleOptionMenuItem::Separator) {
             p->fillRect(gutter + 2, r.top() + 3, r.right() - gutter - 2, 1, QColor(0xe0e0e0));
             p->fillRect(gutter + 2, r.top() + 4, r.right() - gutter - 2, 1, Qt::white);

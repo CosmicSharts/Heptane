@@ -721,7 +721,7 @@ void itemMenu(QMenu *m, const KFileItemList &items, QWidget *w, std::function<vo
             g.sync();
             Desktop::reload();
         });
-        m->addAction(tr("Edit"), [=] { ::launch(KService::serviceByDesktopName(QStringLiteral("org.kde.kolourpaint")), urls); });
+        m->addAction(tr("Edit"), [=] { ::launch(KService::serviceByDesktopName(QStringLiteral("heptane-paint")), urls); });
     }
     if (one && archive(i)) m->addAction(tr("Extract All..."), [=] { extract(i.url(), w); });
     if (!dir) {

@@ -8,7 +8,7 @@ Pinned=firefox.desktop,heptane-explorer.desktop,heptane-player.desktop
 Peek=true
 
 [Start]
-Default=libreoffice-writer.desktop,libreoffice-calc.desktop,ai.storyteller.wordcraft.desktop,ai.storyteller.gridcraft.desktop,ai.storyteller.deckcraft.desktop,dev.rattlecraft.studio.desktop,heptane-calc.desktop,heptane-notes.desktop,heptane-snip.desktop,org.kde.kolourpaint.desktop
+Default=libreoffice-writer.desktop,libreoffice-calc.desktop,ai.storyteller.wordcraft.desktop,ai.storyteller.gridcraft.desktop,ai.storyteller.deckcraft.desktop,dev.rattlecraft.studio.desktop,heptane-calc.desktop,heptane-notes.desktop,heptane-snip.desktop,heptane-paint.desktop
 
 [Desktop]
 Icons=trash

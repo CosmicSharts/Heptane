@@ -1,7 +1,7 @@
-add_executable(heptane-apps main.cpp taskmgr.cpp notepad.cpp calc.cpp photos.cpp)
-target_link_libraries(heptane-apps PRIVATE look Qt6::Widgets Qt6::DBus Qt6::PrintSupport Qt6::Concurrent)
+add_executable(heptane-apps main.cpp taskmgr.cpp notepad.cpp calc.cpp photos.cpp paint.cpp)
+target_link_libraries(heptane-apps PRIVATE ribbon look Qt6::Widgets Qt6::DBus Qt6::PrintSupport Qt6::Concurrent)
 install(TARGETS heptane-apps DESTINATION bin)
-foreach(name taskmgr notepad calc photos)
+foreach(name taskmgr notepad calc photos paint)
   install(CODE "file(CREATE_LINK heptane-apps \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin/heptane-${name} SYMBOLIC)")
 endforeach()
 

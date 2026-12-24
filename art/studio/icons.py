@@ -372,7 +372,7 @@ def _():
     t.location, t.parent = (-.84, .36, .062), e
 
 
-@icon('apps/kolourpaint', 'apps/org.kde.kolourpaint', high=30, side=0, at=(0, 0, .50), wide=2.40)
+@icon('apps/kolourpaint', 'apps/heptane-paint', 'apps/org.kde.kolourpaint', high=30, side=0, at=(0, 0, .50), wide=2.40)
 def _():
     e = group(palette(), (0, 0, .52), 0, 1.02)
     e.rotation_euler = (math.radians(34), 0, math.radians(4))

@@ -164,7 +164,8 @@
  ],
  "apps/kolourpaint": [
   "apps/kolourpaint",
-  "apps/org.kde.kolourpaint"
+  "apps/org.kde.kolourpaint",
+  "apps/heptane-paint"
  ],
  "apps/heptane-photos": [
   "apps/heptane-photos",

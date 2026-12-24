@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Paint
+Exec=heptane-paint %f
+Icon=heptane-paint
+Categories=Heptane-Accessories;Graphics;
+MimeType=image/png;image/jpeg;image/gif;image/bmp;image/webp;image/tiff;
+Keywords=mspaint;picture;draw;image;

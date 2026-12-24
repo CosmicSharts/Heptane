@@ -6,3 +6,4 @@ QWidget *taskManager();
 QWidget *notepad();
 QWidget *calculator();
 QWidget *photos();
+QWidget *paint();

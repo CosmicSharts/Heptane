@@ -25,6 +25,10 @@ public Q_SLOTS:
     void Shutdown() { shutdownDialog(); }
     void Install(const QString &path) { installPackage(path); }
     void Wallpaper(const QString &path) { setWallpaper(path); }
+    void Backdrop(const QString &path, const QString &how) {
+        settings("Desktop").writeEntry("Position", how);
+        setWallpaper(path);
+    }
     QString Places() {
         QJsonObject o;
         const auto g = memory();

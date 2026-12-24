@@ -9,7 +9,7 @@
     <Name>Accessories</Name><Directory>heptane-accessories.directory</Directory>
     <Include>
       <Category>Heptane-Accessories</Category>
-      <Filename>org.kde.konsole.desktop</Filename><Filename>org.kde.kolourpaint.desktop</Filename><Filename>simple-scan.desktop</Filename><Filename>org.remmina.Remmina.desktop</Filename>
+      <Filename>org.kde.konsole.desktop</Filename><Filename>heptane-paint.desktop</Filename><Filename>simple-scan.desktop</Filename><Filename>org.remmina.Remmina.desktop</Filename>
       <And><Category>Utility</Category><Not><Category>System</Category></Not></And>
     </Include>
     <Exclude><Filename>org.kde.spectacle.desktop</Filename><Filename>gcr-prompter.desktop</Filename></Exclude>

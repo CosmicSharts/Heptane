@@ -39,7 +39,7 @@ int main(int argc, char **argv) {
     if (!in) return qWarning("no fake input"), 1;
     in->authenticate("probe", "probe");
     auto flush = [&](int ms) { c->flush(); QEventLoop l; QTimer::singleShot(ms, &l, &QEventLoop::quit); l.exec(); };
-    static const QHash<QString, int> names{{"meta", KEY_LEFTMETA}, {"ctrl", KEY_LEFTCTRL}, {"alt", KEY_LEFTALT}, {"shift", KEY_LEFTSHIFT}, {"esc", KEY_ESC}, {"enter", KEY_ENTER}, {"tab", KEY_TAB}, {"down", KEY_DOWN}, {"up", KEY_UP}, {"left", KEY_LEFT}, {"right", KEY_RIGHT}, {"space", KEY_SPACE}, {"del", KEY_DELETE}, {"back", KEY_BACKSPACE}, {"f1", KEY_F1}, {"f2", KEY_F2}, {"f4", KEY_F4}, {"f5", KEY_F5}, {"f10", KEY_F10}, {"home", KEY_HOME}, {"end", KEY_END}, {"pause", KEY_PAUSE}, {"minus", KEY_MINUS}, {"dot", KEY_DOT}, {"slash", KEY_SLASH}, {"semicolon", KEY_SEMICOLON}, {"equal", KEY_EQUAL}, {"comma", KEY_COMMA}, {"apostrophe", KEY_APOSTROPHE}, {"backslash", KEY_BACKSLASH}};
+    static const QHash<QString, int> names{{"meta", KEY_LEFTMETA}, {"ctrl", KEY_LEFTCTRL}, {"alt", KEY_LEFTALT}, {"shift", KEY_LEFTSHIFT}, {"esc", KEY_ESC}, {"enter", KEY_ENTER}, {"tab", KEY_TAB}, {"down", KEY_DOWN}, {"up", KEY_UP}, {"left", KEY_LEFT}, {"right", KEY_RIGHT}, {"space", KEY_SPACE}, {"del", KEY_DELETE}, {"back", KEY_BACKSPACE}, {"f1", KEY_F1}, {"f2", KEY_F2}, {"f4", KEY_F4}, {"f5", KEY_F5}, {"f3", KEY_F3}, {"f6", KEY_F6}, {"f7", KEY_F7}, {"f8", KEY_F8}, {"f9", KEY_F9}, {"f10", KEY_F10}, {"f11", KEY_F11}, {"f12", KEY_F12}, {"pageup", KEY_PAGEUP}, {"pagedown", KEY_PAGEDOWN}, {"insert", KEY_INSERT}, {"menu", KEY_COMPOSE}, {"print", KEY_SYSRQ}, {"grave", KEY_GRAVE}, {"bracketleft", KEY_LEFTBRACE}, {"bracketright", KEY_RIGHTBRACE}, {"home", KEY_HOME}, {"end", KEY_END}, {"pause", KEY_PAUSE}, {"minus", KEY_MINUS}, {"dot", KEY_DOT}, {"slash", KEY_SLASH}, {"semicolon", KEY_SEMICOLON}, {"equal", KEY_EQUAL}, {"comma", KEY_COMMA}, {"apostrophe", KEY_APOSTROPHE}, {"backslash", KEY_BACKSLASH}};
     static const char *rows[] = {"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"};
     static const int base[] = {KEY_1, KEY_Q, KEY_A, KEY_Z};
     auto code = [&](const QString &k) {
@@ -68,7 +68,8 @@ int main(int argc, char **argv) {
             in->requestPointerMoveAbsolute(QPointF(a[i + 1].toDouble(), a[i + 2].toDouble())), i += 2;
             flush(60);
             for (int n = 0; n < (op == "double" ? 2 : 1); ++n) in->requestPointerButtonPress(op == "right" ? BTN_RIGHT : BTN_LEFT), flush(30), in->requestPointerButtonRelease(op == "right" ? BTN_RIGHT : BTN_LEFT), flush(40);
-        } else if (op == "press") in->requestPointerButtonPress(BTN_LEFT), flush(40);
+        } else if (op == "middle") in->requestPointerButtonPress(BTN_MIDDLE), flush(40), in->requestPointerButtonRelease(BTN_MIDDLE), flush(40);
+        else if (op == "press") in->requestPointerButtonPress(BTN_LEFT), flush(40);
         else if (op == "release") in->requestPointerButtonRelease(BTN_LEFT), flush(40);
         else if (op == "wheel") in->requestPointerAxis(Qt::Vertical, a[++i].toDouble()), flush(40);
         else if (op == "key") {
@@ -79,7 +80,7 @@ int main(int argc, char **argv) {
         else if (op == "up") in->requestKeyboardKeyRelease(code(a[++i])), flush(15);
         else if (op == "type")
             for (QChar ch : a[++i]) {
-                static const QHash<QChar, QString> sym{{' ', "space"}, {'-', "minus"}, {'.', "dot"}, {'/', "slash"}, {':', "shift+semicolon"}, {'=', "equal"}, {',', "comma"}, {'\\', "backslash"}, {'\'', "apostrophe"}, {'*', "shift+8"}, {'+', "shift+equal"}, {'(', "shift+9"}, {')', "shift+0"}, {'!', "shift+1"}, {'?', "shift+slash"}, {'_', "shift+minus"}, {'%', "shift+5"}, {';', "semicolon"}};
+                static const QHash<QChar, QString> sym{{' ', "space"}, {'"', "shift+apostrophe"}, {'>', "shift+dot"}, {'<', "shift+comma"}, {'|', "shift+backslash"}, {'&', "shift+7"}, {'$', "shift+4"}, {'#', "shift+3"}, {'~', "shift+grave"}, {'`', "grave"}, {'[', "bracketleft"}, {']', "bracketright"}, {'{', "shift+bracketleft"}, {'}', "shift+bracketright"}, {'\n', "enter"}, {'-', "minus"}, {'.', "dot"}, {'/', "slash"}, {':', "shift+semicolon"}, {'=', "equal"}, {',', "comma"}, {'\\', "backslash"}, {'\'', "apostrophe"}, {'*', "shift+8"}, {'+', "shift+equal"}, {'(', "shift+9"}, {')', "shift+0"}, {'!', "shift+1"}, {'?', "shift+slash"}, {'_', "shift+minus"}, {'%', "shift+5"}, {';', "semicolon"}};
                 const auto l = (sym.value(ch, ch.isUpper() ? QStringLiteral("shift+") + ch.toLower() : QString(ch))).split('+');
                 for (const auto &k : l) in->requestKeyboardKeyPress(code(k));
                 for (const auto &k : l) in->requestKeyboardKeyRelease(code(k));

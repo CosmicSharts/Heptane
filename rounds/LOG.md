@@ -8,3 +8,4 @@
 | 5 | Projector panel (Win+P), Mobility Center (Win+X), more Run names, KDE screen panel removed | yes | Win+P opened a settings page before |
 | 6 | 94 icons modelled and ray-traced in Blender; glass Start orb with rest, hot and pressed states | yes | Photo-real against flat drawings ([pair](06.jpg)) |
 | 7 | Logon and setup picture, twelve rendered user pictures, glass logo, boot animation with light trails | yes | Photographs instead of clip art ([picture](07.jpg)) |
+| 8 | Own Paint with the 7 ribbon, nine brushes, 23 shapes, text tab and title-bar buttons, replacing KolourPaint; menu headings | yes | KolourPaint has the old toolbox and menus ([picture](08.jpg)) |
