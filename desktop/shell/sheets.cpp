@@ -1,3 +1,4 @@
+#include "explorer.h"
 #include "control.h"
 #include "../lib/world.h"
 #include <KDesktopFile>
@@ -413,8 +414,7 @@ static void schemes(Property *d) {
     QObject::connect(file, &QComboBox::activated, d, [=] { put(file->currentData().toString()); });
     QObject::connect(test, &QPushButton::clicked, d, [=] { Audio::self()->ring(soundPath(now->value(id()))); });
     QObject::connect(find, &QPushButton::clicked, d, [=] {
-        const QString f = QFileDialog::getOpenFileName(d, tr("Browse for new %1 sound.").arg(tree->currentItem()->text(0)), QStringLiteral("/usr/share/sounds"), tr("Sound Files (*.wav)"));
-        if (!f.isEmpty()) put(f);
+        choose(Choice{.title = tr("Browse for new %1 sound.").arg(tree->currentItem()->text(0)), .filters = {{tr("Sound Files"), {"*.wav"}, {}}}, .done = [=, d = QPointer(d)](const QList<QUrl> &l, int) { if (d && !l.isEmpty()) put(l.first().toLocalFile()); }}, QStringLiteral("/usr/share/sounds"));
     });
     QObject::connect(scheme, &QComboBox::activated, d, [=] {
         const QString n = scheme->currentData().toString();

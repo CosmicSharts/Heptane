@@ -1,3 +1,4 @@
+#include "explorer.h"
 #include "control.h"
 #include <KApplicationTrader>
 #include <KGlobalAccel>
@@ -867,13 +868,15 @@ static QWidget *usersPage(Explorer *w) {
     };
     links->addWidget(link(tr("Change your password"), [=] { setPassword(path, w); }));
     links->addWidget(link(tr("Change your picture"), [=] {
-        const QString f = QFileDialog::getOpenFileName(w, tr("Choose a new picture for your account"), QStringLiteral("/usr/share/heptane/users"), tr("Pictures (*.png *.jpg *.jpeg *.bmp)"));
-        if (f.isEmpty()) return;
+        choose(Choice{.title = tr("Choose a new picture for your account"), .filters = {{tr("Pictures"), {"*.png", "*.jpg", "*.jpeg", "*.bmp"}, {}}}, .done = [=, w = QPointer(w)](const QList<QUrl> &l, int) {
+        if (l.isEmpty() || !w) return;
+        const QString f = l.first().toLocalFile();
         const QString small = QDir::homePath() + QStringLiteral("/.face");
         QImage i(f);
         const int e = std::min(i.width(), i.height());
         i.copy((i.width() - e) / 2, (i.height() - e) / 2, e, e).scaled(256, 256, Qt::KeepAspectRatio, Qt::SmoothTransformation).save(small, "PNG");
         say(account(path, QStringLiteral("SetIconFile"), {small}));
+        }}, QStringLiteral("/usr/share/heptane/users"));
     }));
     links->addWidget(link(tr("Change your account name"), [=] {
         bool ok;
@@ -1071,11 +1074,12 @@ static QWidget *backgroundPage(Explorer *w) {
     };
     QObject::connect(where, &QComboBox::activated, s, fill);
     QObject::connect(browse, &QPushButton::clicked, s, [=] {
-        const QString d = QFileDialog::getExistingDirectory(w, tr("Browse For Folder"));
-        if (d.isEmpty()) return;
-        where->addItem(QFileInfo(d).fileName(), d);
-        where->setCurrentIndex(where->count() - 1);
-        fill();
+        choose(Choice{.kind = Choice::Folder, .title = tr("Browse For Folder"), .done = [=, w = QPointer(where)](const QList<QUrl> &l, int) {
+            if (!w || l.isEmpty()) return;
+            w->addItem(l.first().fileName(), l.first().toLocalFile());
+            w->setCurrentIndex(w->count() - 1);
+            fill();
+        }}, QStandardPaths::writableLocation(QStandardPaths::PicturesLocation));
     });
     fill();
     auto *how = new QComboBox;

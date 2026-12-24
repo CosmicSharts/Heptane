@@ -1,4 +1,8 @@
 #include "shell.h"
+#include "files.h"
+#include <KIO/FileCopyJob>
+#include <KIO/StatJob>
+#include <QTemporaryDir>
 #include <KSystemClipboard>
 #include <KIO/ApplicationLauncherJob>
 #include <KIO/CommandLauncherJob>
@@ -84,6 +88,21 @@ void command(const QString &line, const QString &folder) {
 void open(const QUrl &url) {
     static const auto own = QStringLiteral("computer control games libraries network search trash").split(u' ');
     if (own.contains(url.scheme()) || (url.isLocalFile() && (QFileInfo(url.toLocalFile()).isDir() || url.path().endsWith(QLatin1String(".search-ms"))))) return explore(url);
+    if (files::zip(KFileItem(url))) return explore(files::zipped(url.toLocalFile()));
+    if (files::zipped(url)) {
+        auto *look = KIO::stat(url, KIO::HideProgressInfo);
+        QObject::connect(look, &KJob::result, [look, url, w = QPointer(QApplication::activeWindow())] {
+            if (look->error()) return void(QMessageBox::critical(w, files::shown(url), QCoreApplication::translate("dialogs", "Heptane cannot find '%1'. Make sure you typed the name correctly, and then try again.").arg(files::shown(url))));
+            if (look->statResult().isDir()) return explore(url);
+            QTemporaryDir dir(QDir::tempPath() + QStringLiteral("/Temp_XXXXXX"));
+            if (!dir.isValid()) return;
+            dir.setAutoRemove(false);
+            const QUrl to = QUrl::fromLocalFile(dir.filePath(url.fileName()));
+            if (files::unlock({url}, dir.path(), w, [to] { QFile::setPermissions(to.toLocalFile(), QFile::ReadOwner), open(to); })) return;
+            QObject::connect(KIO::file_copy(url, to, 0400), &KJob::result, [to](KJob *j) { if (!j->error()) open(to); });
+        });
+        return;
+    }
     auto *job = new KIO::OpenUrlJob(url);
     job->setRunExecutables(true);
     job->start();

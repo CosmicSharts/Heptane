@@ -163,6 +163,14 @@ static void shortcuts() {
     bind("dimmer", QStringLiteral("Brightness down"), {QKeySequence(Qt::Key_MonBrightnessDown)}, [light] { light(-1); });
 }
 
+struct Local : QObject {
+    using QObject::QObject;
+    bool eventFilter(QObject *o, QEvent *e) override {
+        if (auto *d = e->type() == QEvent::Show ? qobject_cast<QDialog *>(o) : nullptr; d && d->windowModality() == Qt::ApplicationModal) d->setAttribute(Qt::WA_ShowModal, false), d->setWindowModality(Qt::WindowModal);
+        return false;
+    }
+};
+
 int main(int argc, char **argv) {
     qputenv("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1");
     QCoreApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
@@ -172,6 +180,7 @@ int main(int argc, char **argv) {
     app.setQuitOnLastWindowClosed(false);
     app.setWindowIcon(look::icon(QStringLiteral("heptane-explorer")));
     app.setFont(look::font());
+    app.installEventFilter(new Local(&app));
 
     Shell shell;
     auto bus = QDBusConnection::sessionBus();

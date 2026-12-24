@@ -1,3 +1,4 @@
+#include "explorer.h"
 #include "files.h"
 #include <sys/utsname.h>
 
@@ -25,7 +26,7 @@ bool runLine(const QString &s) {
         if (const auto a = KService::serviceByDesktopName(apps[first])) return launch(a, s.contains(u' ') ? QList<QUrl>{files::parse(s.section(u' ', 1))} : QList<QUrl>{}), true;
     if (const auto a = KService::serviceByDesktopName(first)) return launch(a), true;
     const QUrl u = files::parse(s);
-    if (u.isLocalFile() ? QFile::exists(u.toLocalFile()) : u.isValid() && (s.contains(QLatin1String("://")) || s.startsWith(QLatin1String("www.")) || s.startsWith(u'\\'))) return open(u), true;
+    if (u.isLocalFile() ? QFile::exists(u.toLocalFile()) : u.isValid() && (files::zipped(u) || s.contains(QLatin1String("://")) || s.startsWith(QLatin1String("www.")) || s.startsWith(u'\\'))) return open(u), true;
     if (!QStandardPaths::findExecutable(s.section(u' ', 0, 0)).isEmpty()) return command(s), true;
     return false;
 }
@@ -83,8 +84,7 @@ void runDialog() {
     QObject::connect(box->lineEdit(), &QLineEdit::returnPressed, ok, &QPushButton::click);
     QObject::connect(cancel, &QPushButton::clicked, d, &QDialog::close);
     QObject::connect(browse, &QPushButton::clicked, d, [=] {
-        const QString f = QFileDialog::getOpenFileName(d, tr("Browse"));
-        if (!f.isEmpty()) box->setEditText(f);
+        choose(Choice{.title = tr("Browse"), .done = [box = QPointer(box)](const QList<QUrl> &l, int) { if (box && !l.isEmpty()) box->setEditText(files::shown(l.first())); }}, QDir::homePath());
     });
     QObject::connect(ok, &QPushButton::clicked, d, [=]() mutable {
         const QString s = box->currentText().trimmed();

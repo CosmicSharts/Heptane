@@ -45,6 +45,11 @@ void prompt(const QUrl &at);
 QIcon iconFor(const QUrl &u);
 QList<QUrl> crumbs(const QUrl &u);
 bool archive(const KFileItem &i);
+bool zip(const KFileItem &i);
+bool zipped(const QUrl &u);
+QUrl zipped(const QString &path);
+QString holder(const QUrl &u);
+bool takes(const QUrl &u);
 
 void clip(const QList<QUrl> &urls, bool cut);
 bool canPaste();
@@ -62,6 +67,7 @@ void undo(QWidget *w);
 void properties(const QList<QUrl> &urls, QWidget *w);
 void openWith(const QList<QUrl> &urls, QWidget *w);
 void extract(const QUrl &u, QWidget *w);
+bool unlock(const QList<QUrl> &l, const QString &to, QWidget *w, std::function<void()> then);
 void compress(const QList<QUrl> &urls, QWidget *w);
 
 void newMenu(QMenu *m, const QUrl &into, QWidget *w, Then made);

@@ -1,3 +1,7 @@
+#include <KDirNotify>
+#include "explorer.h"
+#include <QInputDialog>
+#include <QTemporaryDir>
 #include "tags.h"
 #include <QStyledItemDelegate>
 #include "seek.h"
@@ -5,6 +9,7 @@
 #include <KApplicationTrader>
 #include <KDesktopFile>
 #include <KIO/CopyJob>
+#include <KIO/DeleteJob>
 #include <KIO/DeleteOrTrashJob>
 #include <KIO/DirectorySizeJob>
 #include <KIO/EmptyTrashJob>
@@ -15,6 +20,7 @@
 #include <KIO/SimpleJob>
 #include <KIO/StatJob>
 #include <KShell>
+#include <QtEndian>
 #include <KUrlMimeData>
 #include <Solid/Block>
 #include <Solid/Device>
@@ -226,6 +232,7 @@ static const QHash<QString, const char *> &places() {
 }
 
 QString shown(const QUrl &u) {
+    if (zipped(u)) return shown(QUrl::fromLocalFile(u.path()));
     if (!u.isLocalFile()) {
         if (u.scheme() == u"search") return label(u);
         if (const auto *n = places().value(u.scheme()); n && u.path().size() < 2) return tr(n);
@@ -238,6 +245,29 @@ QString shown(const QUrl &u) {
     return QStringLiteral("C:") + QString::fromStdString(paths::shown(p.toStdString())).replace(u'/', u'\\');
 }
 
+bool zip(const KFileItem &i) { return i.isLocalFile() && !i.isDir() && i.mimetype() == u"application/zip"; }
+bool zipped(const QUrl &u) { return u.scheme() == u"zip"; }
+bool takes(const QUrl &u) { return u.isLocalFile() || zipped(u); }
+
+QString holder(const QUrl &u) {
+    QString p = QDir::cleanPath(u.path());
+    while (p.size() > 1 && !QFileInfo(p).isFile()) p = QFileInfo(p).path();
+    return p;
+}
+
+QUrl zipped(const QString &path) {
+    QUrl u;
+    u.setScheme(QStringLiteral("zip")), u.setPath(path);
+    return u;
+}
+
+static QUrl within(const QString &path) {
+    const QUrl u = QUrl::fromLocalFile(path);
+    if (QFileInfo::exists(path)) return u;
+    const QString p = holder(u);
+    return p.size() > 1 && zip(KFileItem(QUrl::fromLocalFile(p))) ? zipped(path) : u;
+}
+
 static QString exact(const QString &path) {
     if (QFileInfo::exists(path)) return path;
     QString at = QStringLiteral("/");
@@ -248,8 +278,7 @@ static QString exact(const QString &path) {
         }
         const auto names = QDir(at).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
         const auto it = std::ranges::find_if(names, [&](const QString &n) { return !n.compare(part, Qt::CaseInsensitive); });
-        if (it == names.end()) return path;
-        at += *it + u'/';
+        at += (it == names.end() ? part : *it) + u'/';
     }
     at.chop(1);
     return at;
@@ -279,18 +308,19 @@ QUrl parse(const QString &text, const QUrl &base) {
         const QChar l = s[0].toUpper();
         if (l == u'C') {
             rest = QString::fromStdString(paths::real(rest.toStdString()));
-            return QUrl::fromLocalFile(rest.isEmpty() ? QStringLiteral("/") : exact(rest));
+            return within(rest.isEmpty() ? QStringLiteral("/") : exact(rest));
         }
-        for (const auto &d : drives()) if (d.letter == l && d.mounted) return QUrl::fromLocalFile(exact(d.path + rest));
+        for (const auto &d : drives()) if (d.letter == l && d.mounted) return within(exact(d.path + rest));
         return {};
     }
     s.replace(QStringLiteral("\\"), QStringLiteral("/"));
     if (s == u"~" || s.startsWith(u"~/")) s = QDir::homePath() + s.mid(1);
     const QUrl u = QUrl::fromUserInput(s, base.isLocalFile() ? base.toLocalFile() : QDir::homePath(), QUrl::AssumeLocalFile);
-    return u.isLocalFile() ? QUrl::fromLocalFile(exact(u.toLocalFile())) : u;
+    return u.isLocalFile() ? within(exact(u.toLocalFile())) : u;
 }
 
 QString label(const QUrl &u) {
+    if (zipped(u) && QFileInfo(u.path()).isFile()) return title(KFileItem(QUrl::fromLocalFile(u.path())));
     if (!u.isLocalFile()) {
         if (u.scheme() == u"search") if (const QUrl in = seek::where(u); in.isValid()) return tr("Search Results in %1").arg(label(in));
         if (const auto *n = places().value(u.scheme()); n && u.path().size() < 2 && u.host().isEmpty()) return tr(n);
@@ -308,6 +338,7 @@ QString label(const QUrl &u) {
 }
 
 QIcon iconFor(const QUrl &u) {
+    if (zipped(u) && QFileInfo(u.path()).isFile()) return look::icon(QStringLiteral("application-zip"));
     if (!u.isLocalFile()) {
         static const QHash<QString, QString> h{{"computer", "computer"}, {"libraries", "library"}, {"games", "applications-games"}, {"trash", "user-trash"}, {"network", "network-workgroup"}, {"smb", "network-server"}, {"control", "preferences-system"}, {"search", "edit-find"}};
         return look::icon(u.scheme() == u"trash" && u.path().size() > 1 ? QStringLiteral("folder") : h.value(u.scheme(), QStringLiteral("folder")));
@@ -325,6 +356,12 @@ QIcon iconFor(const QUrl &u) {
 QList<QUrl> crumbs(const QUrl &u) {
     QList<QUrl> l;
     if (u.scheme() == u"search") return {u};
+    if (zipped(u)) {
+        QString at = holder(u);
+        l = crumbs(QUrl::fromLocalFile(QFileInfo(at).path())) << zipped(at);
+        for (const auto &s : u.path().mid(at.size()).split(u'/', Qt::SkipEmptyParts)) l << zipped(at += u'/' + s);
+        return l;
+    }
     if (!u.isLocalFile()) {
         l << QUrl(u.scheme() + QStringLiteral(":/"));
         if (u.scheme() == u"control") {
@@ -404,9 +441,51 @@ static QStringList paths(const QList<QUrl> &urls) {
     return l;
 }
 
+static void busy(const QString &title, const QString &program, const QStringList &args, const QString &folder, QWidget *w, std::function<void()> then, std::function<bool(QString)> odd = {});
+
+static QString inner(const QUrl &u) { return u.path().mid(holder(u).size() + 1); }
+
+static void expel(const QList<QUrl> &urls, QWidget *w) {
+    QStringList args{QStringLiteral("d"), QStringLiteral("-tzip"), QStringLiteral("-spd"), holder(urls.first()), QStringLiteral("--")};
+    for (const auto &u : urls) args << inner(u);
+    busy(tr("Deleting..."), QStringLiteral("7z"), args, QStringLiteral("/"), w, [urls] { org::kde::KDirNotify::emitFilesRemoved(urls); });
+}
+
+static void enclose(const QList<QUrl> &urls, const QUrl &into, Qt::DropAction how, QWidget *w, Placed done) {
+    if (!local(urls) || how == Qt::LinkAction) return;
+    const auto tmp = std::make_shared<QTemporaryDir>();
+    const QString in = inner(into);
+    QDir(tmp->path()).mkpath(in.isEmpty() ? QStringLiteral(".") : in);
+    QStringList args{QStringLiteral("-qr"), holder(into), QStringLiteral("--")};
+    QList<QUrl> placed;
+    for (const auto &u : urls) {
+        const QString n = (in.isEmpty() ? QString() : in + u'/') + u.fileName();
+        QFile::link(u.toLocalFile(), tmp->path() + u'/' + n);
+        args << n, placed << zipped(holder(into) + u'/' + n);
+    }
+    busy(tr("Compressing..."), QStringLiteral("zip"), args, tmp->path(), w, [=] {
+        (void)tmp;
+        org::kde::KDirNotify::emitFilesAdded(into);
+        if (how == Qt::MoveAction) KIO::del(urls, KIO::HideProgressInfo);
+        if (done) QTimer::singleShot(300, w, [=] { done(placed); });
+    });
+}
+
 void transfer(const QList<QUrl> &urls, const QUrl &into, Qt::DropAction how, QWidget *w, Placed done) {
     if (urls.isEmpty()) return;
+    if (zipped(into)) return enclose(urls, into, how, w, done);
+    const bool out = how == Qt::MoveAction && zipped(urls.first());
+    if (out) how = Qt::CopyAction;
     if (into.scheme() == u"trash") return trash(urls, w);
+    if (zipped(urls.first()))
+        if (const auto dir = std::make_shared<QTemporaryDir>(); unlock(urls, dir->path(), w, [=] {
+            QList<QUrl> l;
+            for (const auto &u : urls) l << QUrl::fromLocalFile(dir->filePath(u.fileName()));
+            transfer(l, into, Qt::MoveAction, w, [=](const QList<QUrl> &made) {
+                if (dir->isValid() && out) expel(urls, w);
+                if (done) done(made);
+            });
+        })) return;
     auto inside = [&](const QUrl &u) { return u == into || u.isParentOf(into); };
     if (how != Qt::LinkAction && std::ranges::any_of(urls, inside)) {
         QList<QUrl> rest = urls;
@@ -428,6 +507,7 @@ void transfer(const QList<QUrl> &urls, const QUrl &into, Qt::DropAction how, QWi
     }
     KIO::CopyJob *job = how == Qt::MoveAction ? KIO::move(urls, into) : how == Qt::LinkAction ? KIO::link(urls, into) : KIO::copy(urls, into);
     watch(job, w);
+    if (out) QObject::connect(job, &KJob::result, w, [=](KJob *j) { if (!j->error()) expel(urls, w); });
     KIO::FileUndoManager::self()->recordCopyJob(job);
     if (!done) return;
     const auto made = std::make_shared<QList<QUrl>>();
@@ -451,6 +531,7 @@ void paste(const QUrl &into, QWidget *w, bool links, Placed done) {
         int n = 1;
         do p = into.toLocalFile() + (n == 1 ? tr("/Picture.png") : tr("/Picture (%1).png").arg(n)), ++n;
         while (QFile::exists(p));
+        if (!into.isLocalFile()) return;
         if (qvariant_cast<QImage>(m->imageData()).save(p) && done) done({QUrl::fromLocalFile(p)});
     }
 }
@@ -477,6 +558,13 @@ void dropMenu(const QList<QUrl> &urls, const QUrl &into, QWidget *w, QPoint at) 
 static void discard(const QList<QUrl> &urls, KIO::AskUserActionInterface::DeletionType how, QWidget *w) {
     using Q = KIO::AskUserActionInterface;
     if ((urls.isEmpty() && how != Q::EmptyTrash) || refuse(urls, w)) return;
+    if (!urls.isEmpty() && zipped(urls.first())) {
+        const bool one = urls.size() == 1;
+        auto *job = KIO::stat(urls.first(), KIO::HideProgressInfo);
+        const KFileItem i = job->exec() ? KFileItem(job->statResult(), urls.first()) : KFileItem(urls.first());
+        if (confirm(w, one ? tr("Delete File") : tr("Delete Multiple Items"), one ? tr("Are you sure you want to permanently delete this file?") : tr("Are you sure you want to permanently delete these %1 items?").arg(urls.size()), KFileItemList{i}.mid(0, one), QStringLiteral("edit-delete"))) expel(urls, w);
+        return;
+    }
     if (!urls.isEmpty() && local(urls) && locked(up(urls.first()))) {
         const KFileItem i(urls.first());
         const bool one = urls.size() == 1;
@@ -514,6 +602,10 @@ void rename(const QUrl &u, const QString &name, QWidget *w, Placed done) {
     const QString a = QFileInfo(u.fileName()).suffix(), b = QFileInfo(name).suffix();
     if (a != b && !a.isEmpty() && !QFileInfo(u.toLocalFile()).isDir() &&
         QMessageBox::warning(w, tr("Rename"), tr("If you change a file name extension, the file might become unusable.\n\nAre you sure you want to change it?"), QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes) return;
+    if (zipped(u)) return busy(tr("Rename"), QStringLiteral("7z"), {QStringLiteral("rn"), QStringLiteral("-tzip"), QStringLiteral("-spd"), holder(u), QStringLiteral("--"), inner(u), inner(to)}, QStringLiteral("/"), w, [=] {
+        org::kde::KDirNotify::emitFilesRemoved({u}), org::kde::KDirNotify::emitFilesAdded(up(u));
+        if (done) QTimer::singleShot(300, w, [=] { done({to}); });
+    });
     if (u.isLocalFile() && locked(up(u))) {
         const bool dir = QFileInfo(u.toLocalFile()).isDir();
         return elevate(w, dir ? tr("Folder Access Denied") : tr("File Access Denied"), dir ? tr("You'll need to provide administrator permission to rename this folder") : tr("You'll need to provide administrator permission to rename this file"), u, {QStringLiteral("rename"), u.toLocalFile(), to.toLocalFile()}, [=] { if (done) done({to}); });
@@ -549,7 +641,7 @@ void shortcut(const QList<QUrl> &urls, const QUrl &into, QWidget *) {
 
 void undo(QWidget *) { if (KIO::FileUndoManager::self()->isUndoAvailable()) KIO::FileUndoManager::self()->undo(); }
 
-static void busy(const QString &title, const QString &program, const QStringList &args, const QString &folder, QWidget *w, std::function<void()> then) {
+static void busy(const QString &title, const QString &program, const QStringList &args, const QString &folder, QWidget *w, std::function<void()> then, std::function<bool(QString)> odd) {
     auto *d = new QProgressDialog(title, tr("Cancel"), 0, 0, w);
     d->setAttribute(Qt::WA_DeleteOnClose);
     d->setWindowTitle(title);
@@ -561,19 +653,82 @@ static void busy(const QString &title, const QString &program, const QStringList
         const QString why = QString::fromLocal8Bit(p->readAllStandardError()).trimmed();
         d->reset();
         d->close();
+        if (code && odd && odd(why)) return;
         if (code) QMessageBox::critical(w, title, why);
         else if (then) then();
     });
     p->start(program, args);
 }
 
+static bool sealed(const QString &file) {
+    QFile f(file);
+    if (!f.open(QFile::ReadOnly)) return false;
+    f.seek(std::max<qint64>(0, f.size() - 65557));
+    const QByteArray tail = f.readAll();
+    const auto end = tail.lastIndexOf("PK\5\6");
+    if (end < 0 || end + 22 > tail.size()) return false;
+    f.seek(qFromLittleEndian<quint32>(tail.constData() + end + 16));
+    const QByteArray list = f.read(qFromLittleEndian<quint32>(tail.constData() + end + 12));
+    auto word = [&](qsizetype at) { return qFromLittleEndian<quint16>(list.constData() + at); };
+    for (qsizetype at = 0; at + 46 <= list.size() && list.mid(at, 4) == "PK\1\2"; at += 46 + word(at + 28) + word(at + 30) + word(at + 32)) if (word(at + 8) & 1) return true;
+    return false;
+}
+
+static void unpack(const QString &from, const QString &to, const QStringList &some, QWidget *w, std::function<void()> then, const QString &word = {}, bool made = false) {
+    made |= !QFileInfo::exists(to);
+    QDir().mkpath(to);
+    QStringList args{QStringLiteral("-xf"), from, QStringLiteral("-C"), to, QStringLiteral("--passphrase"), word.isEmpty() ? QStringLiteral(" ") : word};
+    if (!some.isEmpty()) args << QStringLiteral("--strip-components") << QString::number(some.first().count(u'/'));
+    for (QString s : some) args << s.replace(QRegularExpression(QStringLiteral("([\\\\*?\\[\\]])")), QStringLiteral("\\\\1"));
+    busy(tr("Extracting..."), QStringLiteral("bsdtar"), args, to, w, then, [=](const QString &why) {
+        if (!why.contains(QLatin1String("passphrase"), Qt::CaseInsensitive)) return false;
+        bool ok = false;
+        const QString s = QInputDialog::getText(w, tr("Password needed"), tr("%1 is password protected. Please enter the password in the box below.").arg(QFileInfo(from).fileName()), QLineEdit::Password, {}, &ok);
+        if (ok) unpack(from, to, some, w, then, s, made);
+        else if (made) QDir(to).removeRecursively();
+        return true;
+    });
+}
+
+bool unlock(const QList<QUrl> &l, const QString &to, QWidget *w, std::function<void()> then) {
+    const QString from = holder(l.first());
+    if (!sealed(from)) return false;
+    QStringList some;
+    for (const auto &u : l) some << u.path().mid(from.size() + 1);
+    unpack(from, to, some, w, then);
+    return true;
+}
+
 void extract(const QUrl &u, QWidget *w) {
     const QFileInfo i(u.toLocalFile());
-    QString stem = i.fileName().remove(QRegularExpression(QStringLiteral("\\.(tar\\.)?[A-Za-z0-9]+$")));
-    QString to = i.path() + u'/' + stem;
-    for (int n = 2; QFile::exists(to); ++n) to = i.path() + u'/' + stem + QStringLiteral(" (%1)").arg(n);
-    QDir().mkpath(to);
-    busy(tr("Extracting..."), QStringLiteral("bsdtar"), {QStringLiteral("-xf"), i.filePath(), QStringLiteral("-C"), to}, to, w, [to] { explore(QUrl::fromLocalFile(to)); });
+    const QString stem = i.path() + u'/' + i.fileName().remove(QRegularExpression(QStringLiteral("\\.(tar\\.)?[A-Za-z0-9]+$")));
+    auto *d = new look::Dialog(tr("Extract Compressed (Zipped) Folders"), 520, w);
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    d->head(tr("Select a Destination and Extract Files"));
+    d->body->addSpacing(12);
+    d->body->addWidget(new QLabel(tr("Files will be extracted to this folder:")));
+    auto *row = new QHBoxLayout;
+    auto *path = new QLineEdit(shown(QUrl::fromLocalFile(stem)));
+    auto *look = new QPushButton(tr("Browse..."));
+    row->addWidget(path, 1), row->addWidget(look), d->body->addLayout(row);
+    d->body->addSpacing(10);
+    auto *show = new QCheckBox(tr("Show extracted files when complete"));
+    show->setChecked(true);
+    d->body->addWidget(show);
+    d->body->addSpacing(60);
+    look->setAutoDefault(false);
+    QObject::connect(look, &QPushButton::clicked, d, [=] {
+        choose(Choice{.kind = Choice::Folder, .title = tr("Select a destination"), .done = [path = QPointer(path)](const QList<QUrl> &l, int) { if (path && !l.isEmpty()) path->setText(shown(l.first())); }}, i.path());
+    });
+    d->foot->addStretch(1);
+    auto *go = d->button(tr("Extract"), [=] {
+        const QUrl to = parse(path->text(), {});
+        if (!to.isLocalFile()) return;
+        d->close(), unpack(i.filePath(), to.toLocalFile(), {}, w, [to, on = show->isChecked()] { if (on) explore(to); });
+    });
+    go->setDefault(true);
+    d->button(tr("Cancel"), [d] { d->close(); });
+    d->show(), path->setFocus();
 }
 
 void compress(const QList<QUrl> &urls, QWidget *w) {
@@ -604,8 +759,7 @@ void newMenu(QMenu *m, const QUrl &into, QWidget *w, Then made) {
         QObject::connect(job, &KJob::result, w, [=] { if (!job->error() && made) made(u); });
     });
     m->addAction(look::icon(QStringLiteral("emblem-symbolic-link")), tr("Shortcut"), [=] {
-        const QString f = QFileDialog::getOpenFileName(w, tr("Create Shortcut"), QDir::homePath());
-        if (!f.isEmpty()) shortcut({QUrl::fromLocalFile(f)}, into, w);
+        choose(Choice{.title = tr("Create Shortcut"), .done = [=](const QList<QUrl> &l, int) { if (!l.isEmpty()) shortcut(l, into, nullptr); }}, QDir::homePath());
     });
     m->addSeparator();
     for (const auto &t : QDir(QStringLiteral("/usr/share/heptane/new")).entryInfoList(QDir::Files, QDir::Name)) {
@@ -646,6 +800,17 @@ void itemMenu(QMenu *m, const KFileItemList &items, QWidget *w, std::function<vo
     m->setDefaultAction(m->addAction(one && files::shortcut(i) ? look::icon(i.iconName()) : QIcon(), tr("Open"), open));
     if (dir && one) m->addAction(tr("Open in new window"), [=] { explore(urls.first()); });
     const bool more = QGuiApplication::keyboardModifiers() & Qt::ShiftModifier;
+    if (zipped(urls.first())) {
+        m->addSeparator();
+        m->addAction(tr("Cut"), [=] { clip(urls, true); });
+        m->addAction(tr("Copy"), [=] { clip(urls, false); });
+        m->addSeparator();
+        m->addAction(tr("Delete"), [=] { erase(urls, w); });
+        m->addAction(tr("Rename"), rename);
+        m->addSeparator();
+        m->addAction(tr("Properties"), [=] { properties(urls, w); });
+        return;
+    }
     if (more && dir && one && local) m->addAction(tr("Open command window here"), [=] { prompt(urls.first()); });
     if (one && files::shortcut(i)) {
         const auto s = KService::serviceByStorageId(i.name());
@@ -764,7 +929,7 @@ void properties(const QList<QUrl> &urls, QWidget *w) {
     const bool bin = urls.first().scheme() == u"trash";
     if (bin && urls.first().path().size() < 2) return control(QStringLiteral("bin"));
     KFileItemList items;
-    if (bin) {
+    if (bin || zipped(urls.first())) {
         auto *job = KIO::stat(urls.first(), KIO::HideProgressInfo);
         if (!job->exec()) return;
         items << KFileItem(job->statResult(), urls.first());

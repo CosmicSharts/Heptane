@@ -133,6 +133,8 @@ struct Choice {
     std::function<void(const QList<QUrl> &, int)> done;
 };
 
+void choose(const Choice &c, const QString &at);
+
 class Explorer : public QWidget {
     Q_OBJECT
     Q_PROPERTY(QUrl url MEMBER url)

@@ -1,3 +1,4 @@
+#include "explorer.h"
 #include "shell.h"
 #include <KWayland/Client/connection_thread.h>
 #include <KWayland/Client/plasmashell.h>
@@ -327,8 +328,9 @@ private:
     }
     void save() {
         const QString dir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
-        const QString f = QFileDialog::getSaveFileName(this, tr("Save As"), dir + QStringLiteral("/Capture.png"), tr("PNG file (*.png);;JPEG file (*.jpg)"));
-        if (!f.isEmpty() && !canvas->result().save(f)) QMessageBox::critical(this, windowTitle(), tr("The file could not be saved."));
+        choose(Choice{.kind = Choice::Save, .title = tr("Save As"), .name = QStringLiteral("Capture.png"), .filters = {{tr("PNG file"), {"*.png"}, {}}, {tr("JPEG file"), {"*.jpg"}, {}}}, .done = [me = QPointer(this)](const QList<QUrl> &l, int) {
+            if (me && !l.isEmpty() && !me->canvas->result().save(l.first().toLocalFile())) QMessageBox::critical(me, me->windowTitle(), tr("The file could not be saved."));
+        }}, dir);
     }
     void print() {
         QPrinter out;

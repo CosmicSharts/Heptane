@@ -1504,7 +1504,7 @@ Explorer::Explorer(const QUrl &start) {
     key("Ctrl+A", [this] { if (files()) view()->selectAll(); });
     key("Ctrl+C", [=, this] { files::clip(pick(), false); });
     key("Ctrl+X", [=, this] { files::clip(pick(), true); });
-    key("Ctrl+V", [this] { if (url.isLocalFile()) files::paste(url, this, false, [this](const auto &l) { choose(l); }); });
+    key("Ctrl+V", [this] { if (files::takes(url)) files::paste(url, this, false, [this](const auto &l) { choose(l); }); });
     key("Ctrl+Z", [this] { files::undo(this); });
     key("Delete", [=, this] { files::trash(pick(), this); });
     key("Ctrl+D", [=, this] { files::trash(pick(), this); });
@@ -1535,7 +1535,7 @@ void Explorer::everywhere(bool on) {
     if (on) g.writeEntry("DefaultView", int(mode)), g.writeEntry("DefaultSort", QList<int>{tree->header()->sortIndicatorSection(), int(tree->header()->sortIndicatorOrder())}), keepColumns();
     else {
         g.deleteEntry("DefaultView"), g.deleteEntry("DefaultSort"), headed = -1;
-        for (int i = 0; i < 6; ++i) g.deleteEntry(QStringLiteral("Columns%1").arg(i));
+        for (int i = 0; i < 7; ++i) g.deleteEntry(QStringLiteral("Columns%1").arg(i));
     }
     g.sync();
 }
@@ -1657,6 +1657,13 @@ void Explorer::columnChoice() {
     d->show();
 }
 
+void choose(const Choice &c, const QString &at) {
+    auto *e = new Explorer({});
+    e->choose(c);
+    e->go(QUrl::fromLocalFile(at));
+    present(e, "heptane-explorer");
+}
+
 void Explorer::choose(const Choice &c) {
     choice = std::make_unique<Choice>(c);
     foot->deleteLater();
@@ -1763,6 +1770,7 @@ void Explorer::go(const QUrl &to, bool remember) {
     QUrl u = to.adjusted(QUrl::StripTrailingSlash | QUrl::NormalizePathSegments);
     if (u.scheme() == u"control" && u.path().size() > 1 && controlDialog(u.path().mid(1))) return;
     if (u.isLocalFile() && u.path().endsWith(QLatin1String(".search-ms"))) return go(seek::saved(u.toLocalFile()));
+    if (files::zip(KFileItem(u))) return go(files::zipped(u.toLocalFile()));
     if (u.isLocalFile() && !QFileInfo(u.toLocalFile()).isDir()) return open(u);
     if (searching && u == hunting) return place(u);
     fresh.clear();
@@ -1998,6 +2006,7 @@ void Explorer::openItems(const KFileItemList &l, bool fresh) {
         if (i.isNull()) return;
         if (i.isDir()) return (fresh || files::option("OwnWindow")) && !choice ? explore(i.url()) : go(i.url());
         if (choice) return accept();
+        if (files::zip(i)) return fresh || files::option("OwnWindow") ? explore(files::zipped(i.localPath())) : go(files::zipped(i.localPath()));
         if (searching) strip->search->keep();
         if (i.url().path().endsWith(QLatin1String(".search-ms"))) return go(i.url());
         if (url.scheme() == u"trash") return files::properties({i.url()}, this);
@@ -2032,10 +2041,11 @@ void Explorer::commands() {
             });
         } else bar->add(l.size() == 1 ? tr("Restore this item") : tr("Restore the selected items"), [this] { files::restore(selected().urlList(), this); });
     } else if (files()) {
-        if (l.isEmpty() || choice) {
+        if (files::zipped(url) && !choice) bar->add(tr("Extract all files"), [this] { files::extract(QUrl::fromLocalFile(files::holder(url)), this); });
+        else if (l.isEmpty() || choice) {
         } else if (l.size() == 1 && l.first().isDir()) bar->add(tr("Open"), [this] { openItems(selected()); }, look::icon(QStringLiteral("folder-open")));
         else {
-            bar->add(files::archive(l.first()) ? tr("Extract all files") : tr("Open"), [this] { files::archive(selected().value(0)) ? files::extract(selected().first().url(), this) : openItems(selected()); });
+            bar->add(files::archive(l.first()) && !files::zip(l.first()) ? tr("Extract all files") : tr("Open"), [this] { files::archive(selected().value(0)) && !files::zip(selected().value(0)) ? files::extract(selected().first().url(), this) : openItems(selected()); });
             if (!l.first().isDir()) bar->add(tr("E-mail"), [this] { command(QStringLiteral("xdg-email --attach \"%1\"").arg(selected().value(0).localPath())); });
         }
         if (url.isLocalFile() && !searching) bar->add(tr("New folder"), [this] {
@@ -2064,7 +2074,7 @@ void Explorer::organize(QMenu *m) {
     const bool any = !urls.isEmpty();
     m->addAction(look::icon(QStringLiteral("edit-cut")), tr("Cut"), this, [=] { files::clip(urls, true); })->setEnabled(any);
     m->addAction(look::icon(QStringLiteral("edit-copy")), tr("Copy"), this, [=] { files::clip(urls, false); })->setEnabled(any);
-    m->addAction(look::icon(QStringLiteral("edit-paste")), tr("Paste"), this, [this] { files::paste(url, this, false, [this](const auto &l) { choose(l); }); })->setEnabled(url.isLocalFile() && files::canPaste());
+    m->addAction(look::icon(QStringLiteral("edit-paste")), tr("Paste"), this, [this] { files::paste(url, this, false, [this](const auto &l) { choose(l); }); })->setEnabled(files::takes(url) && files::canPaste());
     m->addAction(look::icon(QStringLiteral("edit-undo")), tr("Undo"), this, [this] { files::undo(this); });
     m->addSeparator();
     m->addAction(tr("Select all"), this, [this] { view()->selectAll(); })->setEnabled(files());
@@ -2181,6 +2191,7 @@ void Explorer::groupMenu(QMenu *m) {
 }
 
 int Explorer::music() const {
+    if (files::zipped(url)) return 6;
     const QString p = url.toLocalFile() + u'/';
     for (int n = 3; auto l : {QStandardPaths::MusicLocation, QStandardPaths::PicturesLocation, QStandardPaths::MoviesLocation}) {
         if (p.startsWith(QStandardPaths::writableLocation(l) + u'/')) return n;
@@ -2207,7 +2218,8 @@ void Explorer::columns(int set) {
                                                       {{K::Name, 220}, {K::ModifiedTime, 140}, {K::Type, 130}, {K::Size, 80}, {K::Permissions, 240}},
                                                       {{K::Name, 220}, {tags::Track, 40}, {tags::Title, 150}, {tags::Artist, 140}, {tags::Album, 140}},
                                                       {{K::Name, 220}, {tags::Taken, 140}, {tags::Words, 120}, {K::Size, 80}, {tags::Dimensions, 100}},
-                                                      {{K::Name, 240}, {K::ModifiedTime, 140}, {K::Type, 120}, {K::Size, 80}, {tags::Length, 70}}};
+                                                      {{K::Name, 240}, {K::ModifiedTime, 140}, {K::Type, 120}, {K::Size, 80}, {tags::Length, 70}},
+                                                      {{K::Name, 240}, {K::Type, 150}, {K::Size, 80}, {K::ModifiedTime, 140}}};
         for (int c = 0; c < h->count(); ++c) h->hideSection(c);
         for (int v = 0; const auto &[c, w] : sets[set]) h->showSection(c), h->resizeSection(c, w), h->moveSection(h->visualIndex(c), v++);
     }
@@ -2235,7 +2247,7 @@ void Explorer::columnMenu(QPoint at) {
     m->addAction(tr("Size All Columns to Fit"), this, [=, this] { for (int c = 0; c < h->count(); ++c) if (!h->isSectionHidden(c)) tree->resizeColumnToContents(c); });
     m->addSeparator();
     using K = KDirModel;
-    for (int c : headed == Sorted::Bin ? QList<int>{K::Name, K::Permissions, K::Owner, K::Size, K::Type, K::ModifiedTime, K::Group} : QList<int>{K::Name, K::ModifiedTime, K::Type, K::Size, K::Group, K::Permissions, K::Owner} + (headed == 3 ? QList<int>{tags::Track, tags::Title, tags::Artist, tags::Album, tags::Genre, tags::Year, tags::Length, tags::Rate} : headed == 4 ? QList<int>{tags::Taken, tags::Words, tags::Dimensions, tags::Camera} : headed == 5 ? QList<int>{tags::Length, tags::Dimensions} : QList<int>{tags::Authors, tags::Words, tags::Title})) {
+    for (int c : headed == Sorted::Bin ? QList<int>{K::Name, K::Permissions, K::Owner, K::Size, K::Type, K::ModifiedTime, K::Group} : QList<int>{K::Name, K::ModifiedTime, K::Type, K::Size, K::Group, K::Permissions, K::Owner} + (headed == 3 ? QList<int>{tags::Track, tags::Title, tags::Artist, tags::Album, tags::Genre, tags::Year, tags::Length, tags::Rate} : headed == 4 ? QList<int>{tags::Taken, tags::Words, tags::Dimensions, tags::Camera} : headed == 5 ? QList<int>{tags::Length, tags::Dimensions} : headed == 6 ? QList<int>() : QList<int>{tags::Authors, tags::Words, tags::Title})) {
         auto *a = m->addAction(Sorted::heading(c, headed));
         a->setCheckable(true), a->setChecked(!h->isSectionHidden(c)), a->setEnabled(c != K::Name);
         connect(a, &QAction::toggled, this, [=, this](bool on) {
@@ -2286,9 +2298,15 @@ void Explorer::contextMenu(QPoint at) {
             }
             files::newMenu(m->addMenu(tr("New")), url, this, [this](const QUrl &u) { made(u); });
         }
+        if (files::zipped(url) && !searching) {
+            m->addSeparator();
+            m->addAction(tr("Paste"), this, [this] { files::paste(url, this, false, [this](const auto &l) { choose(l); }); })->setEnabled(files::canPaste());
+            m->addSeparator();
+            m->addAction(tr("Extract All..."), this, [this] { files::extract(QUrl::fromLocalFile(files::holder(url)), this); });
+        }
         if (url.scheme() == u"trash") m->addSeparator(), m->addAction(tr("Empty Recycle Bin"), this, [this] { files::emptyTrash(this); })->setEnabled(sorted->rowCount());
         m->addSeparator();
-        m->addAction(tr("Properties"), this, [this] { files::properties({url}, this); });
+        m->addAction(tr("Properties"), this, [this] { files::properties({files::zipped(url) && QFileInfo(url.path()).isFile() ? QUrl::fromLocalFile(url.path()) : url}, this); });
     }
     showMenu(m, this, mapFromGlobal(at));
 }
@@ -2601,6 +2619,9 @@ bool Explorer::eventFilter(QObject *o, QEvent *e) {
     }
     auto *v = view();
     if (o == v && v->hasFocus() && e->type() == QEvent::KeyPress) {
+        static const QList<int> arrows{Qt::Key_Up, Qt::Key_Down, Qt::Key_Left, Qt::Key_Right};
+        if (auto *k = static_cast<QKeyEvent *>(e); arrows.contains(k->key()) && !(k->modifiers() & ~Qt::KeypadModifier) && !v->selectionModel()->hasSelection())
+            for (int r = 0; r < shelf->rowCount(); ++r) if (const auto x = shelf->index(r, 0); x.flags() & Qt::ItemIsSelectable) return v->setCurrentIndex(x), true;
         const auto *k = static_cast<QKeyEvent *>(e);
         if (!k->text().isEmpty() && k->text()[0].isPrint() && k->key() != Qt::Key_Space && !(k->modifiers() & (Qt::ControlModifier | Qt::AltModifier)) && files::option("TypeSearch")) return strip->search->setFocus(), strip->search->insert(k->text()), true;
         if ((k->key() != Qt::Key_Return && k->key() != Qt::Key_Enter) || k->modifiers() & ~Qt::KeypadModifier || selected().isEmpty()) return false;
@@ -2663,8 +2684,8 @@ bool Explorer::eventFilter(QObject *o, QEvent *e) {
         auto *d = static_cast<QDragMoveEvent *>(e);
         if (!d->mimeData()->hasUrls()) return true;
         const auto i = item(v->indexAt(d->position().toPoint()));
-        const QUrl to = !i.isNull() && i.isDir() ? i.url() : url;
-        if (!to.isLocalFile() && to.scheme() != u"trash") return d->ignore(), true;
+        const QUrl to = i.isNull() ? url : i.isDir() ? i.url() : files::zip(i) ? files::zipped(i.localPath()) : url;
+        if (!files::takes(to) && to.scheme() != u"trash") return d->ignore(), true;
         d->setDropAction(files::guess(d->mimeData()->urls(), to, d->modifiers()));
         d->accept();
         return true;
@@ -2673,7 +2694,7 @@ bool Explorer::eventFilter(QObject *o, QEvent *e) {
         auto *d = static_cast<QDropEvent *>(e);
         const auto urls = d->mimeData()->urls();
         const auto i = item(v->indexAt(d->position().toPoint()));
-        const QUrl to = !i.isNull() && i.isDir() ? i.url() : url;
+        const QUrl to = i.isNull() ? url : i.isDir() ? i.url() : files::zip(i) ? files::zipped(i.localPath()) : url;
         d->accept();
         if (urls.contains(to) || (to == url && !urls.isEmpty() && urls.first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash) == url && !(d->modifiers() & Qt::ControlModifier))) return true;
         files::transfer(urls, to, files::guess(urls, to, d->modifiers()), this, [this](const auto &l) { choose(l); });
