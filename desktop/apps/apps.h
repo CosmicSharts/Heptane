@@ -7,3 +7,4 @@ QWidget *notepad();
 QWidget *calculator();
 QWidget *photos();
 QWidget *paint();
+QWidget *wordpad();

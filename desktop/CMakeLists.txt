@@ -35,6 +35,9 @@ target_link_libraries(look PUBLIC Qt6::Widgets Qt6::DBus KF6::ConfigCore KF6::Co
 add_library(ribbon STATIC lib/ribbon.cpp)
 target_link_libraries(ribbon PUBLIC look Qt6::DBus)
 
+add_library(prints STATIC lib/print.cpp)
+target_link_libraries(prints PUBLIC ribbon Qt6::PrintSupport)
+
 add_library(heptanestyle MODULE style/style.cpp)
 target_link_libraries(heptanestyle PRIVATE look KF6::WindowSystem)
 install(TARGETS heptanestyle DESTINATION ${KDE_INSTALL_QTPLUGINDIR}/styles)

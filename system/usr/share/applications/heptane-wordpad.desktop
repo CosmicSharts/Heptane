@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=WordPad
+Exec=heptane-wordpad %f
+Icon=heptane-wordpad
+Categories=Heptane-Accessories;
+MimeType=application/rtf;text/rtf;text/plain;application/vnd.oasis.opendocument.text;application/vnd.openxmlformats-officedocument.wordprocessingml.document;
+Keywords=write;document;rich text;

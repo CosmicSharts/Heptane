@@ -1,8 +1,5 @@
 #include "../lib/ribbon.h"
-#include <QPageSetupDialog>
-#include <QPrintDialog>
-#include <QPrintPreviewDialog>
-#include <QPrinter>
+#include "../lib/print.h"
 #include <QtDBus>
 
 namespace {
@@ -1174,14 +1171,12 @@ private:
         });
         save = make("document-save", tr("&Save"), QKeySequence::Save, [this] { store(name, "png"); });
         auto *as = make("document-save-as", tr("Save &as"), QKeySequence(Qt::Key_F12), [this] { store({}, "png"); });
-        auto *print = make("document-print", tr("P&rint"), QKeySequence::Print, [this] { sheet->settle(); if (QPrintDialog(printer(), this).exec() == QDialog::Accepted) lay(printer()); });
-        auto *page = make("document-properties", tr("Page set&up"), {}, [this] { QPageSetupDialog(printer(), this).exec(); });
+        auto *print = make("document-print", tr("P&rint"), QKeySequence::Print, [this] { sheet->settle(); if (prints::ask(printer(), this, 1)) lay(printer()); });
+        auto *page = make("document-properties", tr("Page set&up"), {}, [this] { prints::setup(printer(), this); });
         page->setStatusTip(tr("Set the paper size, orientation, and margins."));
         auto *before = make("document-print-preview", tr("Print previe&w"), {}, [this] {
             sheet->settle();
-            QPrintPreviewDialog d(printer(), this);
-            connect(&d, &QPrintPreviewDialog::paintRequested, this, &Paint::lay);
-            d.exec();
+            prints::preview(printer(), this, [this](QPrinter *p) { lay(p); });
         });
         before->setStatusTip(tr("Preview and change pages before printing."));
         auto *now = make("document-print", tr("&Print"), {}, [print] { print->trigger(); });

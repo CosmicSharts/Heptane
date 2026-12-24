@@ -1,6 +1,5 @@
 #include "apps.h"
-#include <QPrintDialog>
-#include <QPrinter>
+#include "../lib/print.h"
 #include <QtConcurrent>
 
 class Photos : public QMainWindow {
@@ -51,7 +50,7 @@ public:
     void copy() { QGuiApplication::clipboard()->setImage(image); }
     void print() {
         QPrinter out;
-        if (image.isNull() || QPrintDialog(&out, this).exec() != QDialog::Accepted) return;
+        if (image.isNull() || !prints::ask(&out, this, 1)) return;
         QPainter p(&out);
         const QRect v = p.viewport();
         const QSize s = image.size().scaled(v.size(), Qt::KeepAspectRatio);

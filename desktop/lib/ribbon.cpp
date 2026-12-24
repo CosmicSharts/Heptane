@@ -254,7 +254,7 @@ void AppMenu::paintEvent(QPaintEvent *) {
         p.setFont(look::font(9, note ? QFont::DemiBold : QFont::Normal));
         p.drawText(QRect(r.left() + 44, r.top() + (note ? 3 : 0), r.width() - 48, note ? 15 : r.height()), Qt::AlignVCenter | Qt::TextShowMnemonic, more[i]->text());
         p.setFont(look::font(8));
-        if (note) p.drawText(QRect(r.left() + 44, r.top() + 18, r.width() - 48, 27), Qt::TextWordWrap, more[i]->statusTip());
+        if (note) p.drawText(QRect(r.left() + 44, r.top() + 17, r.width() - 48, 29), Qt::TextWordWrap, more[i]->statusTip());
         p.setFont(look::font());
     }
 }
@@ -418,9 +418,9 @@ QWidget *Ribbon::stack(const QList<QWidget *> &list, int gap) {
 }
 
 QRect Ribbon::rect(int i) const {
-    if (i == 0) return {2, 1, 55, 22};
+    if (i == 0) return file ? QRect(2, 1, 55, 22) : QRect();
     const QFontMetrics fm(look::font());
-    int x = 60;
+    int x = file ? 60 : 4;
     for (int k = 0; k < i; ++k) {
         const int w = tabs[k].on ? fm.horizontalAdvance(tabs[k].name) + 25 : 0;
         if (k == i - 1) return {x, 1, w, 23};
@@ -447,7 +447,7 @@ void Ribbon::paintEvent(QPaintEvent *) {
         p.fillRect(QRect(0, height() - 2, width(), 1), QColor(0xaebfd3));
         p.fillRect(QRect(0, height() - 1, width(), 1), QColor(0xe9f0f8));
     }
-    const QRect f = rect(0);
+    if (const QRect f = rect(0); file) {
     const bool down = file && file->isVisible(), lit = hot == 0 && !down;
     panel(&p, f, 2.5, down ? halves(f, 0xff2a69b0, 0xff1c569b, 0xff10447f, 0xff2a75bf) : lit ? halves(f, 0xff6db4ef, 0xff3f8fdc, 0xff1f70c4, 0xff55b4f2) : halves(f, 0xff5698dc, 0xff2f74c1, 0xff1a5ba9, 0xff3d8edb), 0xff164a87, lit ? 0xa0d8efff : 0x70bfe0ff);
     p.setPen(Qt::NoPen);
@@ -456,6 +456,7 @@ void Ribbon::paintEvent(QPaintEvent *) {
     p.setBrush(QColor(0x2f74c1));
     for (int i = 0; i < 3; ++i) p.drawRect(QRectF(18, 8.5 + i * 3, i == 2 ? 6 : 9, 1.2));
     arrow(&p, {41.5, 13}, 7, Qt::DownArrow, QColor(255, 255, 255, 245));
+    }
     for (int i = 1; i <= tabs.size(); ++i) {
         if (!tabs[i - 1].on) continue;
         const QRect r = rect(i);
@@ -550,7 +551,7 @@ void Ribbon::setTitle(const QString &t) {
 }
 
 void Ribbon::press(int i) {
-    if (!window()->isActiveWindow() || QApplication::activeModalWidget()) return;
+    if (!isVisible() || !window()->isActiveWindow() || QApplication::activeModalWidget()) return;
     if (i < quick.size()) return quick[i]->trigger();
     auto *m = new QMenu(this);
     m->setAttribute(Qt::WA_DeleteOnClose);
@@ -572,7 +573,7 @@ int ZoomBar::index() const {
 void ZoomBar::paintEvent(QPaintEvent *) {
     QPainter p(this);
     p.setPen(QColor(0x1e395b));
-    p.drawText(QRect(0, 0, 42, 22), Qt::AlignVCenter | Qt::AlignRight, QLocale().toString(value * 100, 'g', 4) + u'%');
+    p.drawText(QRect(0, 0, 42, 22), Qt::AlignVCenter | Qt::AlignRight, QLocale().toString(qRound(value * 100)) + u'%');
     p.setRenderHint(QPainter::Antialiasing);
     const QPoint m = mapFromGlobal(QCursor::pos());
     for (int k : {0, 1}) {

@@ -417,7 +417,7 @@ def _():
     stand(p, (0, 0, .90), 0, 8)
 
 
-@icon('apps/preferences-desktop-theme', **SCREEN)
+@icon('apps/preferences-desktop-theme', 'mimetypes/application-x-theme', **SCREEN)
 def _():
     e = monitor()
     e.location, e.scale = (-.10, .12, .14), (.90,) * 3
@@ -829,8 +829,7 @@ def _():
     stand([e, r], (0, 0, .98), 0, 4)
 
 
-@icon('apps/kpat', high=14, side=0, at=(.03, 0, .86), wide=2.56)
-def _():
+def cards():
     R, B = gloss(0xd21f14, .6, .3), gloss(0x1b1d20, .6, .3)
     suit = {'h': [(0, -.36), (.36, .06), (.38, .26), (.24, .36), (.10, .33), (0, .20), (-.10, .33), (-.24, .36), (-.38, .26), (-.36, .06)], 'd': [(0, -.40), (.30, 0), (0, .40), (-.30, 0)]}
 
@@ -852,13 +851,41 @@ def _():
         a.location = (-w / 2 + .15, h / 2 - .18, .012)
         b = [flat(rounded([(-w / 2, -h / 2, .09), (w / 2, -h / 2, .09), (w / 2, h / 2, .09), (-w / 2, h / 2, .09)]), .018, .005, paper()), a, s(m, 1.05, 0, -.06), s(m, .30, -w / 2 + .15, h / 2 - .40)]
         e = stand(b, (x, y, z), 0, 8)
-        for o in e.children:
-            pass
         e.rotation_quaternion = (Matrix.Rotation(math.radians(82), 4, 'X') @ Matrix.Rotation(math.radians(spin), 4, 'Z')).to_quaternion()
         return e
+    return R, B, spade, heart, card
+
+
+@icon('apps/kpat', high=14, side=0, at=(.03, 0, .86), wide=2.56)
+def _():
+    R, B, spade, heart, card = cards()
     card('K', B, spade, 20, -.40, .20, .92)
     card('Q', R, heart, 3, .02, .05, .92)
     card('A', B, spade, -15, .44, -.10, .86)
+
+
+@icon('apps/heptane-freecell', high=14, side=0, at=(.06, 0, .82), wide=2.62)
+def _():
+    R, B, spade, heart, card = cards()
+    for i, (t, m, s) in enumerate((('A', R, heart), ('A', B, spade), ('A', R, heart), ('K', B, spade))):
+        card(t, m, s, 27 - i * 18, -.42 + i * .28, .24 - i * .13, .82 + (.04 if i in (1, 2) else 0))
+
+
+@icon('apps/heptane-spider', high=16, side=0, at=(.14, 0, .82), wide=2.56)
+def _():
+    R, B, spade, heart, card = cards()
+    card('K', B, spade, 14, -.34, .16, .90)
+    card('A', B, spade, -8, .22, 0, .88)
+    k = solid(0x15171b, .16, 0, 1)
+    q = [ball(.21, (0, -.09, 0), k, 5), ball(.125, (0, .19, .01), k, 5)]
+    q[0].scale = (.92, 1.18, .80)
+    for n in (1, -1):
+        for a, l, f in ((62, .52, .46), (24, .50, .40), (-12, .50, .40), (-48, .60, .52)):
+            v = Vector((math.cos(math.radians(a)) * n, math.sin(math.radians(a)), 0))
+            q.append(tube([v * .10 + Vector((0, .08, .02)), v * l * .55 + Vector((0, .06, .22)), v * l + Vector((0, .04, .10)), v * (l + f * .45) + Vector((0, -.02, -.10))], .017, k))
+        e = ball(.026, (n * .05, .285, .06), solid(0xff3b22, .2, coat=1), 4)
+        q.append(e)
+    stand(q, (.50, -.42, .60), -14, 12, 1.12)
 
 
 @icon('apps/kmines', high=16, side=0, at=(0, 0, .80), wide=2.20)
@@ -891,6 +918,98 @@ def _():
     tile(f1, -.52, .30, .56, 6, 12)
     tile(f2, .50, .08, .56, -8, 14)
     bpy.data.objects.remove(w)
+
+
+def pen(c=0x123a78):
+    a, g, s = gloss(c, 1, .12), chrome(0xe9c46a, .16), chrome(0xe6ebf0, .1)
+    b = [lathe([(0, 1.62), (.05, 1.61), (.085, 1.55), (.102, 1.30), (.108, .72)], a, 64), lathe([(.108, .72), (.116, .715), (.116, .665), (.108, .66)], g, 64),
+         lathe([(.108, .66), (.104, .40), (.088, .22), (.074, .16)], a, 64), lathe([(.074, .16), (.080, .155), (.080, .13), (.066, .125), (.05, .10), (0, .10)], g, 64)]
+    n = flat(rounded([(0, -.16, .006), (.062, .04, .04), (.045, .13), (-.045, .13), (-.062, .04, .04)]), .012, .003, g, holes=(disc(0, .055, .012, n=20)[::-1],))
+    n.location.z = .03
+    slit = flat(rect(-.0025, -.12, .0025, .05), .004, 0, solid(0x1a1a1a, .6))
+    slit.location.z = .037
+    clip = tube([(0, 1.50, .10), (0, 1.46, .15), (0, 1.15, .135), (0, .90, .125)], .018, g)
+    for o in b:
+        o.rotation_euler.x = math.radians(-90)
+    return b + [n, slit, clip]
+
+
+@icon('apps/heptane-wordpad', high=13, side=-13, at=(-.38, 0, .86), wide=2.12)
+def _():
+    stand(document(1.16, 1.52), (-.86, .16, .02), 4, 14)
+    e = group(pen())
+    e.rotation_euler = (math.radians(58), math.radians(-38), math.radians(8))
+    e.location, e.scale = (-.10, -.52, .36), (.98,) * 3
+
+
+@inside('places/folder-saved-search', 'mimetypes/application-x-saved-search')
+def _():
+    stand(lens_(.40, .56), (-.06, -.92, .74), 0, 4)
+
+
+@icon('apps/heptane-gadgets', high=14, side=0, at=(.13, 0, .86), wide=2.62)
+def _():
+    stand(clock(.66), (-.30, .22, .98), 6, 6)
+    stand(calendar(), (.42, -.26, .02), -10, 8, .62)
+
+
+@icon('apps/heptane-osk', high=30, side=-14, at=(.08, 0, .52), wide=2.86)
+def _():
+    e = window_(1.9, 1.25, 'doc')
+    e.location, e.scale = (-.08, .50, e.location.z * .9), (.90,) * 3
+    group(keyboard(), (.06, -.52, .06), 8, 1.0)
+
+
+def microphone():
+    s, k = chrome(0xdfe5ea, .14), gloss(0x23282e, 1, .2)
+    m = solid(0x9aa5b0, .28, 1)
+    q = [lathe([(0, .50), (.12, .485), (.22, .42), (.28, .30), (.30, .14), (.30, 0)], m, 72), lathe([(.30, .01), (.325, .0), (.325, -.09), (.30, -.10)], s, 72), lathe([(.30, -.10), (.27, -.24), (.17, -.62), (.15, -.98), (.12, -1.02), (0, -1.02)], k, 72)]
+    for i in range(20):
+        a = math.pi * i / 20
+        q.append(tube([(.303 * math.cos(a) * math.cos(t), .303 * math.sin(a) * math.cos(t), .20 + (.31 if math.sin(t) > 0 else .20) * math.sin(t)) for t in (math.pi * (j / 30) - 0 for j in range(31))], .007, s))
+    for z, r in ((.06, .303), (.13, .305), (.20, .303), (.27, .295), (.34, .27), (.41, .225), (.465, .16)):
+        q.append(tube([(r * math.cos(a), r * math.sin(a), z) for a in (2 * math.pi * i / 48 for i in range(48))], .008, s, closed=True))
+    return q
+
+
+@icon('apps/heptane-recorder', high=14, side=0, at=(0, 0, .86), wide=2.16)
+def _():
+    e = group(microphone())
+    e.rotation_euler = (math.radians(-10), math.radians(26), 0)
+    e.location, e.scale = (-.06, 0, 1.02), (1.12,) * 3
+    stand(button((0xff6a4d, 0xb80f08), .30, .14), (.56, -.50, .34), 0, 8)
+
+
+@icon('apps/heptane-cleanup', high=26, side=17, at=(0, 0, .56), wide=2.80)
+def _():
+    drive()
+    w, g = solid(0xc98b4a, .4, coat=.6), solid(0xf0cf7a, .8)
+    q = [tube([(0, 0, .44), (0, 0, 1.30)], .055, w), lathe([(0, .46), (.10, .46), (.15, .36), (.16, .28), (0, .28)], gloss(0xc9281a, 1, .2), 48)]
+    for i in range(150):
+        a, r = i * 2.39996, .15 * math.sqrt((i + .5) / 150)
+        q.append(tube([(r * math.cos(a), r * math.sin(a), .30), (r * 1.55 * math.cos(a), r * 1.35 * math.sin(a), .12), (r * 2.1 * math.cos(a) + .02, r * 1.8 * math.sin(a), -.06)], .010, g))
+    e = group(q)
+    e.rotation_euler = (math.radians(14), math.radians(30), 0)
+    e.location, e.scale = (.34, -.62, .50), (1.05,) * 3
+
+
+@icon('apps/heptane-narrator', high=13, side=0, at=(0, 0, .88), wide=2.44)
+def _():
+    monitor()
+    g = gloss(0x2a7fe0, 1, .2)
+    n = 44
+    p = [(.50 * math.cos(a), .36 * math.sin(a)) for a in (math.radians(-118 + 330 * i / n) for i in range(n + 1))] + [(-.42, -.56)]
+    b = flat(p, .10, .04, g)
+    dots = [flat(rect(-.26, .10 - i * .13, .26 - (i == 2) * .18, .16 - i * .13), .02, .006, white(0xffffff, .5)) for i in range(3)]
+    for d in dots:
+        d.location.z = .055
+    stand([b] + dots, (.62, -.66, .62), 0, 6, .90)
+
+
+@icon('apps/heptane-welcome', high=13, side=0, at=(0, 0, .88), wide=2.44)
+def _():
+    monitor()
+    stand(star(.44), (.62, -.62, .46), -8, 8)
 
 
 def main():

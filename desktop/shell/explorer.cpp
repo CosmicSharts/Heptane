@@ -1708,7 +1708,7 @@ void Explorer::choose(const Choice &c) {
     connect(new QShortcut(Qt::Key_Escape, this), &QShortcut::activated, this, &QWidget::close);
     QTimer::singleShot(50, name, [this] {
         name->setFocus();
-        name->setSelection(0, int(QFileInfo(name->text()).completeBaseName().size()));
+        name->selectAll();
     });
 }
 

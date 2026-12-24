@@ -1,7 +1,5 @@
 #include "apps.h"
-#include <QPageSetupDialog>
-#include <QPrintDialog>
-#include <QPrinter>
+#include "../lib/print.h"
 
 class Notepad : public QMainWindow {
     Q_OBJECT
@@ -26,8 +24,8 @@ public:
         f->addAction(tr("&Save"), QKeySequence::Save, this, [this] { save(name); });
         f->addAction(tr("Save &As..."), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S), this, [this] { save({}); });
         f->addSeparator();
-        f->addAction(tr("Page Set&up..."), this, [this] { QPageSetupDialog(printer(), this).exec(); });
-        f->addAction(tr("&Print..."), QKeySequence::Print, this, [this] { if (QPrintDialog(printer(), this).exec() == QDialog::Accepted) edit->print(printer()); });
+        f->addAction(tr("Page Set&up..."), this, [this] { if (prints::setup(printer(), this, {&head, &foot})) conf.setValue("header", head), conf.setValue("footer", foot); });
+        f->addAction(tr("&Print..."), QKeySequence::Print, this, [this] { if (prints::ask(printer(), this, 0, edit->textCursor().hasSelection())) lay(printer()); });
         f->addSeparator();
         f->addAction(tr("E&xit"), this, &QWidget::close);
 
@@ -84,7 +82,36 @@ protected:
 
 private:
     QString folder() const { return name.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) : QFileInfo(name).path(); }
-    QPrinter *printer() { if (!out) out = std::make_unique<QPrinter>(); return out.get(); }
+    QPrinter *printer() {
+        if (!out) out = std::make_unique<QPrinter>(QPrinter::HighResolution), out->setPageMargins({.75, 1, .75, 1}, QPageLayout::Inch);
+        out->setDocName(name.isEmpty() ? tr("Untitled") : QFileInfo(name).fileName());
+        return out.get();
+    }
+    void lay(QPrinter *p) {
+        QTextDocument d(p->printRange() == QPrinter::Selection ? edit->textCursor().selection().toPlainText() : edit->toPlainText());
+        d.setDefaultFont(edit->font()), d.setDocumentMargin(0);
+        QPainter q(p);
+        const qreal k = p->resolution() / 96.;
+        QSizeF s = p->pageRect(QPrinter::DevicePixel).size() / k;
+        const qreal line = QFontMetricsF(edit->font()).lineSpacing() * 2;
+        const QSizeF in(s.width(), s.height() - line * 2);
+        d.setPageSize(in);
+        const int all = d.pageCount(), a = p->fromPage() ? p->fromPage() : 1, b = p->toPage() ? std::min(all, p->toPage()) : all;
+        q.scale(k, k);
+        for (int i = a; i <= b; ++i) {
+            if (i > a) p->newPage();
+            QFont x = edit->font();
+            x.setPixelSize(QFontInfo(edit->font()).pixelSize()), q.setFont(x), q.setPen(Qt::black);
+            Qt::Alignment side;
+            const QString t = prints::edge(head, out->docName(), i, &side);
+            q.drawText(QRectF(0, 0, s.width(), line), side | Qt::AlignTop, t);
+            const QString f = prints::edge(foot, out->docName(), i, &side);
+            q.drawText(QRectF(0, s.height() - line, s.width(), line), side | Qt::AlignBottom, f);
+            q.save(), q.translate(0, line - (i - 1) * in.height());
+            d.drawContents(&q, QRectF(0, (i - 1) * in.height(), in.width(), in.height()));
+            q.restore();
+        }
+    }
     void wrap(bool on) {
         edit->setLineWrapMode(on ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
         edit->setHorizontalScrollBarPolicy(on ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAlwaysOn);
@@ -192,6 +219,7 @@ private:
     }
 
     QSettings conf{QStringLiteral("heptane"), QStringLiteral("notepad")};
+    QString head = conf.value("header", "&f").toString(), foot = conf.value("footer", tr("Page &p")).toString();
     QPlainTextEdit *edit;
     QLabel *where;
     QPointer<QDialog> box;

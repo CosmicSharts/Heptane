@@ -4,8 +4,7 @@
 #include <KWayland/Client/plasmashell.h>
 #include <KWayland/Client/registry.h>
 #include <KWayland/Client/surface.h>
-#include <QPrintDialog>
-#include <QPrinter>
+#include "../lib/print.h"
 
 static void moveWindow(QWidget *w, QPoint to) {
     using namespace KWayland::Client;
@@ -334,7 +333,7 @@ private:
     }
     void print() {
         QPrinter out;
-        if (QPrintDialog(&out, this).exec() != QDialog::Accepted) return;
+        if (!prints::ask(&out, this, 1)) return;
         QPainter p(&out);
         const QImage i = canvas->result();
         const QSize s = i.size().scaled(p.viewport().size(), Qt::KeepAspectRatio);
