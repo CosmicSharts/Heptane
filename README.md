@@ -14,9 +14,13 @@ A desktop system on Ubuntu 26.04 LTS that looks, feels and works like Windows 7 
 
 Build, as root in an Ubuntu 26.04 container with this folder at `/src`:
 
+    iso/fetch.sh
+    iso/rattlecraft.sh
     art/build.sh
     iso/deb.sh
     iso/root.sh
     BUILD=/build/release LEVEL=19 iso/iso.sh
 
 Court cards: KDE "Paris" deck, LGPL-2.0. All other artwork is original.
+
+RattleCraft was built from commit `c01f1d7`.
