@@ -272,28 +272,28 @@ def _():
     stand(shield_(g) + [t], (0, 0, 1.0), 0, 5)
 
 
-@icon('apps/heptane-explorer', 'apps/system-file-manager', high=13, side=0, at=(0, 0, .84), wide=2.36)
+@icon('apps/heptane-explorer', 'apps/system-file-manager', high=14, side=0, at=(0, 0, .90), wide=2.34)
 def _():
-    for i, (dx, c) in enumerate(((.0, None),)):
-        b = flat(rounded([(0, 0, .05), (1.72, 0, .05), (1.72, 1.30, .09), (.92, 1.30, .05), (.80, 1.46, .09), (.14, 1.46, .09), (.04, 1.30, .04), (0, 1.30, .04)]), .05, .018, manila((0xf4d274, 0xdca93c)))
-        up(b, (-.86, .34, .16), 0)
-        up(flat(rect(0, 0, 1.62, 1.34, .01), .012, .003, paper()), (-.81, .26, .16), 0, -2)
-        up(flat(rounded([(0, 0, .05), (1.72, 0, .05), (1.72, 1.20, .09), (0, 1.20, .09)]), .05, .018, manila((0xfbe08c, 0xeebf52))), (-.86, .16, .16), 0, -7)
-    g = tinted((.56, .84, 1), .20, 1.36)
-    e = gloss(0x5cb6f6, 1, .15)
-    fade(e, 0x1a62b8, 0x9edaff, 'Z', 0, .86)
-    n, prof = 40, []
-    for i in range(n + 1):
-        x = -1 + 2 * i / n
-        prof.append((x * .98, .74 + .05 * x * x))
-    f = flat(rounded([(-.98, 0, .12), (.98, 0, .12)] + [(x, y, 0) for x, y in prof[::-1]]), .16, .05, g)
-    up(f, (0, -.50, .02))
-    tube([(x, -.50, y + .02) for x, y in prof], .045, e)
+    up(flat(rounded([(0, 0, .05), (1.72, 0, .05), (1.72, 1.50, .09), (.94, 1.50, .05), (.82, 1.68, .09), (.14, 1.68, .09), (.04, 1.50, .04), (0, 1.50, .04)]), .05, .018, manila((0xf4cc62, 0xd9a02e))), (-.86, .36, .16), 0)
+    for i, (dx, h, lean) in enumerate(((.05, 1.56, 0), (.09, 1.50, -3))):
+        up(flat(rect(0, 0, 1.60, h, .01), .012, .003, paper()), (-.86 + dx, .28 - i * .05, .16), 0, lean)
+    up(flat(rounded([(0, 0, .05), (1.72, 0, .05), (1.72, 1.34, .09), (0, 1.34, .09)]), .05, .018, manila((0xfde38e, 0xf0bf4c))), (-.86, .12, .16), 0, -6)
+    e = gloss(0x9bd6ff, 1, .12)
+    fade(e, 0x1f74cc, 0xbfe8ff, 'Z', 0, .84)
+    g = gloss(0x4aa6ee, 1, .10)
+    fade(g, 0x1257b0, 0x7cc8fb, 'Y', 0, .80)
+    k = g.node_tree.nodes['Principled BSDF']
+    k.inputs['Alpha'].default_value = .84
+    side = gloss(0x2f86d8, 1, .14)
+    n = 40
+    prof = [(-1 + 2 * i / n, .74 + .08 * (-1 + 2 * i / n) ** 2) for i in range(n + 1)]
+    up(flat(rounded([(-1, 0, .16), (1, 0, .16)] + [(x, y, 0) for x, y in prof[::-1]]), .10, .04, g), (0, -.50, .02))
+    tube([(x, -.50, y + .02) for x, y in prof], .042, e)
     for x in (-1, 1):
-        box((.10, .92, .72), (x * .93, -.04, .40), mat=g, bevel=.04)
-        tube([(x * .965, -.50, .80), (x * .955, -.30, .775), (x * .95, .40, .77)], .040, e)
-        ball(.040, (x * .95, .40, .77), e, 3)
-    box((1.96, 1.02, .10), (0, -.02, .06), mat=e, bevel=.045)
+        box((.09, .92, .74), (x * .955, -.04, .42), mat=side, bevel=.04)
+        tube([(x * .985, -.50, .83), (x * .975, -.30, .80), (x * .97, .42, .80)], .040, e)
+        ball(.040, (x * .97, .42, .80), e, 3)
+    box((2.0, 1.04, .10), (0, -.02, .05), mat=side, bevel=.045)
 
 
 @icon('apps/heptane-player', 'apps/multimedia-player', **SIGN)
