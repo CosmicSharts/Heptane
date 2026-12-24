@@ -8,3 +8,4 @@ QWidget *calculator();
 QWidget *photos();
 QWidget *paint();
 QWidget *wordpad();
+QWidget *recorder();

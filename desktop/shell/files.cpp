@@ -928,6 +928,7 @@ void properties(const QList<QUrl> &urls, QWidget *w) {
     if (urls.isEmpty()) return;
     const bool bin = urls.first().scheme() == u"trash";
     if (bin && urls.first().path().size() < 2) return control(QStringLiteral("bin"));
+    if (urls.size() == 1 && driveSheet(urls.first())) return;
     KFileItemList items;
     if (bin || zipped(urls.first())) {
         auto *job = KIO::stat(urls.first(), KIO::HideProgressInfo);

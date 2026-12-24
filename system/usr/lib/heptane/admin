@@ -39,5 +39,21 @@ case "$verb $what" in
   'service enable' | 'service disable')
     for s in "${@:3}"; do [[ $s =~ ^[A-Za-z0-9@._:-]+$ ]]; done
     systemctl "$what" -q -- "${@:3}";;
+  'disk check') [[ $3 =~ ^/dev/[a-zA-Z0-9/_-]+$ ]]; tune2fs -E force_fsck "$3" > /dev/null;;
+  'disk schedule') if [[ $3 == on ]]; then systemctl enable -q --now fstrim.timer; else systemctl disable -q --now fstrim.timer; fi;;
+  'disk optimize')
+    [[ $3 =~ ^/dev/[a-zA-Z0-9/_-]+$ ]]
+    if [[ $(lsblk -ndo ROTA -- "$3") -eq 1 && $(findmnt -no FSTYPE -- "$4") == ext4 ]]; then
+      e4defrag -v "$4" 2> /dev/null | stdbuf -oL tr '\r' '\n' | stdbuf -oL grep -oE '^\[[0-9]+/[0-9]+\]' | awk '{ n = int(substr($0, 2)) } n >= t { print; fflush(); t = n + 200 }' &
+      while kill -0 $! 2> /dev/null; do if read -rt 1 s && [[ $s == stop ]]; then pkill -x e4defrag; exit 3; fi; done
+    else fstrim -- "$4" 2> /dev/null || :; fi;;
+  'disk clean')
+    for s in "${@:3}"; do
+      case $s in
+        updates) get clean; get autoremove;;
+        reports) find /var/crash /var/lib/systemd/coredump -mindepth 1 -type f -delete 2> /dev/null || :;;
+        logs) journalctl -q --rotate --vacuum-size=8M; find /var/log -type f \( -name '*.gz' -o -name '*.[0-9]' -o -name '*.old' \) -delete;;
+      esac
+    done;;
   *) exit 64;;
 esac

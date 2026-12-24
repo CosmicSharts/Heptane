@@ -18,5 +18,34 @@ void admin(const QStringList &args, QWidget *w, std::function<void(int, QString)
 void applyGlass(const look::Glass &g);
 void idleRules();
 QDialog *mobility();
+QDialog *cleanup();
+QDialog *defrag();
+
+
+struct Property : QDialog {
+    QTabWidget *tabs = new QTabWidget;
+    std::function<void()> apply;
+    Property(const QString &t, QSize size) {
+        setAttribute(Qt::WA_DeleteOnClose);
+        setWindowTitle(t);
+        setFixedSize(size);
+        auto *v = new QVBoxLayout(this);
+        v->setContentsMargins(7, 7, 7, 8);
+        v->addWidget(tabs);
+        auto *b = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::Apply);
+        v->addWidget(b);
+        connect(b, &QDialogButtonBox::accepted, this, [this] { if (apply) apply(); accept(); });
+        connect(b, &QDialogButtonBox::rejected, this, &QDialog::reject);
+        connect(b->button(QDialogButtonBox::Apply), &QPushButton::clicked, this, [this] { if (apply) apply(); });
+    }
+    QVBoxLayout *tab(const QString &t) {
+        auto *w = new QWidget;
+        auto *l = new QVBoxLayout(w);
+        l->setContentsMargins(12, 12, 12, 12);
+        l->setSpacing(10);
+        tabs->addTab(w, t);
+        return l;
+    }
+};
 void setWallpaper(const QString &file, const QString &how = {});
 Flyout *networkFlyout();

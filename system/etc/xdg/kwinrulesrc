@@ -1,0 +1,14 @@
+[General]
+count=1
+rules=osk
+
+[osk]
+Description=On-Screen Keyboard
+wmclass=heptane-osk
+wmclassmatch=1
+acceptfocus=false
+acceptfocusrule=2
+above=true
+aboverule=2
+fpplevel=0
+fpplevelrule=2

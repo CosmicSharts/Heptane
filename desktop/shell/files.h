@@ -75,3 +75,4 @@ void itemMenu(QMenu *m, const KFileItemList &items, QWidget *w, std::function<vo
 }
 
 bool confirm(QWidget *w, const QString &title, const QString &question, const KFileItemList &items = {}, const QString &icon = {});
+bool driveSheet(const QUrl &url);

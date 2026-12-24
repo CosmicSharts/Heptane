@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Disk Cleanup
+Exec=heptane control cleanup
+Icon=heptane-cleanup
+Categories=Heptane-System;

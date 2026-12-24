@@ -5,32 +5,6 @@
 
 static QString tr(const char *s) { return Control::tr(s); }
 
-struct Property : QDialog {
-    QTabWidget *tabs = new QTabWidget;
-    std::function<void()> apply;
-    Property(const QString &t, QSize size) {
-        setAttribute(Qt::WA_DeleteOnClose);
-        setWindowTitle(t);
-        setFixedSize(size);
-        auto *v = new QVBoxLayout(this);
-        v->setContentsMargins(7, 7, 7, 8);
-        v->addWidget(tabs);
-        auto *b = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::Apply);
-        v->addWidget(b);
-        connect(b, &QDialogButtonBox::accepted, this, [this] { if (apply) apply(); accept(); });
-        connect(b, &QDialogButtonBox::rejected, this, &QDialog::reject);
-        connect(b->button(QDialogButtonBox::Apply), &QPushButton::clicked, this, [this] { if (apply) apply(); });
-    }
-    QVBoxLayout *tab(const QString &t) {
-        auto *w = new QWidget;
-        auto *l = new QVBoxLayout(w);
-        l->setContentsMargins(12, 12, 12, 12);
-        l->setSpacing(10);
-        tabs->addTab(w, t);
-        return l;
-    }
-};
-
 static QVBoxLayout *box(QVBoxLayout *in, const QString &t) {
     auto *g = new QGroupBox(t);
     auto *l = new QVBoxLayout(g);
@@ -722,13 +696,13 @@ bool controlDialog(const QString &id) {
         for (auto *w : std::as_const(Windows::self()->all)) if (w->appId() == u"heptane-saver") return w->requestActivate(), true;
         return QProcess::startDetached(QStringLiteral("heptane-saver"), {});
     }
-    static const QHash<QString, QDialog *(*)()> all{{"taskbar", taskbar}, {"folders", folders}, {"icons", icons}, {"bin", bin}, {"sound", sound}, {"mouse", mouse}, {"keyboard", keyboard}, {"date", date}, {"region", region}, {"startup", startup}, {"mobility", mobility}};
+    static const QHash<QString, QDialog *(*)()> all{{"taskbar", taskbar}, {"folders", folders}, {"icons", icons}, {"bin", bin}, {"sound", sound}, {"mouse", mouse}, {"keyboard", keyboard}, {"date", date}, {"region", region}, {"startup", startup}, {"mobility", mobility}, {"cleanup", cleanup}, {"defrag", defrag}};
     const auto f = all.value(id.section(u':', 0, 0));
     if (!f) return false;
     static QHash<QString, QPointer<QDialog>> open;
     auto &d = open[id.section(u':', 0, 0)];
     if (!d) {
-        static const QHash<QString, QString> pics{{"taskbar", "preferences-system"}, {"folders", "folder"}, {"icons", "user-desktop"}, {"bin", "user-trash"}, {"sound", "audio-volume-high"}, {"mouse", "input-mouse"}, {"keyboard", "input-keyboard"}, {"date", "preferences-system-time"}, {"region", "preferences-desktop-locale"}, {"startup", "preferences-system"}, {"mobility", "computer-laptop"}};
+        static const QHash<QString, QString> pics{{"taskbar", "preferences-system"}, {"folders", "folder"}, {"icons", "user-desktop"}, {"bin", "user-trash"}, {"sound", "audio-volume-high"}, {"mouse", "input-mouse"}, {"keyboard", "input-keyboard"}, {"date", "preferences-system-time"}, {"region", "preferences-desktop-locale"}, {"startup", "preferences-system"}, {"mobility", "computer-laptop"}, {"cleanup", "heptane-cleanup"}, {"defrag", "heptane-cleanup"}};
         d = f();
         d->setWindowIcon(look::icon(pics[id.section(u':', 0, 0)]));
     }

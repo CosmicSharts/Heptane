@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=On-Screen Keyboard
+Exec=/usr/bin/heptane-osk
+Icon=heptane-osk
+Categories=Heptane-Ease;
+Keywords=osk;keyboard;typing;
+X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input,org_kde_kwin_keystate

@@ -1509,7 +1509,13 @@ Explorer::Explorer(const QUrl &start) {
     key("Delete", [=, this] { files::trash(pick(), this); });
     key("Ctrl+D", [=, this] { files::trash(pick(), this); });
     key("Shift+Delete", [=, this] { files::erase(pick(), this); });
-    key("Alt+Return", [=, this] { files::properties(selected().isEmpty() ? QList<QUrl>{url} : pick(), this); });
+    key("Alt+Return", [=, this] {
+        if (url.scheme() == u"computer") {
+            if (const auto *t = tiles->current()) for (const auto &d : files::drives()) if (d.udi == t->data.toString() && d.title() == t->title) return d.mounted ? files::properties({QUrl::fromLocalFile(d.path)}, this) : void();
+            return ::control(QStringLiteral("system"));
+        }
+        files::properties(selected().isEmpty() ? QList<QUrl>{url} : pick(), this);
+    });
     key("Ctrl+Shift+N", [this] {
         QMenu m;
         files::newMenu(&m, url, this, [this](const QUrl &u) { made(u); });

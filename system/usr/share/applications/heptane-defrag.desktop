@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Disk Defragmenter
+Exec=heptane control defrag
+Icon=heptane-cleanup
+Categories=Heptane-System;
