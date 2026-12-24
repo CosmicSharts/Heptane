@@ -2,6 +2,8 @@
 #include "shell.h"
 #include <KFileItem>
 
+class KJob;
+
 struct Drive {
     enum Kind { Fixed, Removable, Optical, Net } kind = Fixed;
     QChar letter;
@@ -14,8 +16,12 @@ struct Drive {
 
 namespace files {
 using Then = std::function<void(const QUrl &)>;
+using Placed = std::function<void(const QList<QUrl> &)>;
 
 void setup();
+void setupJobs();
+void watch(KJob *job, QWidget *w);
+void elevate(QWidget *w, const QString &title, const QString &text, const QUrl &about, const QStringList &args, std::function<void()> then = {});
 QList<Drive> drives();
 void openDrive(const Drive &d, Then then);
 void eject(const Drive &d);
@@ -26,6 +32,10 @@ QString kilobytes(qint64 n);
 QString shown(const QUrl &u);
 QUrl parse(const QString &text, const QUrl &base = {});
 QString label(const QUrl &u);
+QString suffix(const QString &name);
+QString title(const KFileItem &i);
+QString origin(const KFileItem &i);
+QDateTime buried(const KFileItem &i);
 void prompt(const QUrl &at);
 QIcon iconFor(const QUrl &u);
 QList<QUrl> crumbs(const QUrl &u);
@@ -33,15 +43,15 @@ bool archive(const KFileItem &i);
 
 void clip(const QList<QUrl> &urls, bool cut);
 bool canPaste();
-void paste(const QUrl &into, QWidget *w, bool links = false);
-void transfer(const QList<QUrl> &urls, const QUrl &into, Qt::DropAction how, QWidget *w);
+void paste(const QUrl &into, QWidget *w, bool links = false, Placed done = {});
+void transfer(const QList<QUrl> &urls, const QUrl &into, Qt::DropAction how, QWidget *w, Placed done = {});
 void dropMenu(const QList<QUrl> &urls, const QUrl &into, QWidget *w, QPoint at);
 Qt::DropAction guess(const QList<QUrl> &urls, const QUrl &into, Qt::KeyboardModifiers keys);
 void trash(const QList<QUrl> &urls, QWidget *w);
 void erase(const QList<QUrl> &urls, QWidget *w);
 void emptyTrash(QWidget *w);
 void restore(const QList<QUrl> &urls, QWidget *w);
-void rename(const QUrl &u, const QString &name, QWidget *w);
+void rename(const QUrl &u, const QString &name, QWidget *w, Placed done = {});
 void shortcut(const QList<QUrl> &urls, const QUrl &into, QWidget *w);
 void undo(QWidget *w);
 void properties(const QList<QUrl> &urls, QWidget *w);
@@ -53,5 +63,4 @@ void newMenu(QMenu *m, const QUrl &into, QWidget *w, Then made);
 void itemMenu(QMenu *m, const KFileItemList &items, QWidget *w, std::function<void()> open, std::function<void()> rename);
 }
 
-QPushButton *commandLink(const QString &title, const QString &text, const QIcon &icon = {});
 bool confirm(QWidget *w, const QString &title, const QString &question, const KFileItemList &items = {}, const QString &icon = {});

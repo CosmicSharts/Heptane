@@ -3,6 +3,28 @@
 
 static QString tr(const char *s) { return QCoreApplication::translate("Dialogs", s); }
 
+bool runLine(const QString &s) {
+    static const QHash<QString, QString> pages{{"control", ""}, {"appwiz.cpl", "programs"}, {"desk.cpl", "display"}, {"firewall.cpl", "firewall"}, {"main.cpl", "mouse"}, {"mmsys.cpl", "sound"}, {"ncpa.cpl", "network"},
+                                               {"powercfg.cpl", "power"}, {"sysdm.cpl", "system"}, {"timedate.cpl", "date"}, {"intl.cpl", "region"}, {"devmgmt.msc", "hardware"}, {"wscui.cpl", "action"}, {"netplwiz", "users"}, {"msconfig", "startup"}, {"services.msc", "startup"}, {"mblctr", "mobility"}, {"lusrmgr.msc", "users"}, {"compmgmt.msc", "hardware"}, {"hdwwiz.cpl", "hardware"}, {"inetcpl.cpl", "network"}, {"access.cpl", "ease"}, {"utilman", "ease"}, {"fonts", "fonts"}, {"printers", "devices"}, {"scrnsave.cpl", "saver"}, {"wuapp", "update"}};
+    static const QHash<QString, QString> apps{{"notepad", "heptane-notepad"}, {"calc", "heptane-calc"}, {"taskmgr", "heptane-taskmgr"}, {"snippingtool", "heptane-snip"}, {"stikynot", "heptane-notes"}, {"wmplayer", "heptane-player"}, {"mspaint", "heptane-paint"},
+                                              {"cmd", "heptane-cmd"}, {"command", "heptane-cmd"}, {"powershell", "heptane-terminal"}, {"winword", "ai.storyteller.wordcraft"}, {"excel", "ai.storyteller.gridcraft"}, {"powerpnt", "ai.storyteller.deckcraft"}, {"iexplore", "firefox"}, {"write", "libreoffice-writer"}, {"wordpad", "libreoffice-writer"}, {"charmap", "org.kde.kcharselect"}, {"magnify", "heptane-magnifier"}, {"diskmgmt.msc", "org.gnome.DiskUtility"}, {"sidebar", "heptane-gadgets"}, {"mstsc", "org.remmina.Remmina"}, {"msimn", "thunderbird"}, {"sol", "org.kde.kpat"}, {"winmine", "org.kde.kmines"}};
+    QString first = s.section(u' ', 0, 0).toLower();
+    if (first.endsWith(QLatin1String(".exe"))) first.chop(4);
+    if (first == u"winver") return aboutDialog(), true;
+    if (first == u"explorer") return explore(s.contains(u' ') ? files::parse(s.section(u' ', 1)) : QUrl()), true;
+    if (first == u"logoff") return endSession({}), true;
+    if (first == u"displayswitch") return projector(), true;
+    if (first == u"cmd" && s.contains(u' ')) return command(QStringLiteral("heptane-cmd ") + s.section(u' ', 1)), true;
+    if (pages.contains(first)) return control(pages[first]), true;
+    if (apps.contains(first))
+        if (const auto a = KService::serviceByDesktopName(apps[first])) return launch(a, s.contains(u' ') ? QList<QUrl>{files::parse(s.section(u' ', 1))} : QList<QUrl>{}), true;
+    if (const auto a = KService::serviceByDesktopName(first)) return launch(a), true;
+    const QUrl u = files::parse(s);
+    if (u.isLocalFile() ? QFile::exists(u.toLocalFile()) : u.isValid() && (s.contains(QLatin1String("://")) || s.startsWith(QLatin1String("www.")) || s.startsWith(u'\\'))) return open(u), true;
+    if (!QStandardPaths::findExecutable(s.section(u' ', 0, 0)).isEmpty()) return command(s), true;
+    return false;
+}
+
 void runDialog() {
     static QPointer<QDialog> d;
     if (d) return d->activateWindow();
@@ -36,6 +58,7 @@ void runDialog() {
         const auto cut = t.lastIndexOf(u'\\');
         QStringList l = conf.readEntry("History", QStringList());
         if (const QUrl u = cut > 0 ? files::parse(t.left(cut + 1)) : QUrl(); u.isLocalFile()) for (const auto &n : QDir(u.toLocalFile()).entryList(QDir::AllEntries | QDir::NoDotAndDotDot, QDir::DirsFirst | QDir::IgnoreCase)) l << t.left(cut + 1) + n;
+        l.removeDuplicates();
         list->setStringList(l);
     });
     g->addWidget(pic, 0, 0), g->addWidget(say, 0, 1);
@@ -66,25 +89,8 @@ void runDialog() {
         l.removeAll(s), l.prepend(s);
         conf.writeEntry("History", l.mid(0, 26));
         conf.sync();
-        static const QHash<QString, QString> pages{{"control", ""}, {"appwiz.cpl", "programs"}, {"desk.cpl", "display"}, {"firewall.cpl", "firewall"}, {"main.cpl", "mouse"}, {"mmsys.cpl", "sound"}, {"ncpa.cpl", "network"},
-                                                   {"powercfg.cpl", "power"}, {"sysdm.cpl", "system"}, {"timedate.cpl", "date"}, {"intl.cpl", "region"}, {"devmgmt.msc", "hardware"}, {"wscui.cpl", "action"}, {"netplwiz", "users"}, {"msconfig", "startup"}, {"services.msc", "startup"}, {"mblctr", "mobility"}, {"lusrmgr.msc", "users"}, {"compmgmt.msc", "hardware"}, {"hdwwiz.cpl", "hardware"}, {"inetcpl.cpl", "network"}, {"access.cpl", "ease"}, {"utilman", "ease"}, {"fonts", "fonts"}, {"printers", "devices"}, {"scrnsave.cpl", "saver"}, {"wuapp", "update"}};
-        static const QHash<QString, QString> apps{{"notepad", "heptane-notepad"}, {"calc", "heptane-calc"}, {"taskmgr", "heptane-taskmgr"}, {"snippingtool", "heptane-snip"}, {"stikynot", "heptane-notes"}, {"wmplayer", "heptane-player"}, {"mspaint", "heptane-paint"},
-                                                  {"cmd", "heptane-cmd"}, {"command", "heptane-cmd"}, {"powershell", "heptane-terminal"}, {"winword", "ai.storyteller.wordcraft"}, {"excel", "ai.storyteller.gridcraft"}, {"powerpnt", "ai.storyteller.deckcraft"}, {"iexplore", "firefox"}, {"write", "libreoffice-writer"}, {"wordpad", "libreoffice-writer"}, {"charmap", "org.kde.kcharselect"}, {"magnify", "heptane-magnifier"}, {"diskmgmt.msc", "org.gnome.DiskUtility"}, {"sidebar", "heptane-gadgets"}, {"mstsc", "org.remmina.Remmina"}, {"msimn", "thunderbird"}, {"sol", "org.kde.kpat"}, {"winmine", "org.kde.kmines"}};
-        QString first = s.section(u' ', 0, 0).toLower();
-        if (first.endsWith(QLatin1String(".exe"))) first.chop(4);
         d->close();
-        if (first == u"winver") return aboutDialog();
-        if (first == u"explorer") return explore(s.contains(u' ') ? files::parse(s.section(u' ', 1)) : QUrl());
-        if (first == u"logoff") return endSession({});
-        if (first == u"displayswitch") return projector();
-        if (first == u"cmd" && s.contains(u' ')) return command(QStringLiteral("heptane-cmd ") + s.section(u' ', 1));
-        if (pages.contains(first)) return control(pages[first]);
-        if (apps.contains(first))
-            if (const auto a = KService::serviceByDesktopName(apps[first])) return launch(a, s.contains(u' ') ? QList<QUrl>{files::parse(s.section(u' ', 1))} : QList<QUrl>{});
-        if (const auto a = KService::serviceByDesktopName(first)) return launch(a);
-        const QUrl u = files::parse(s);
-        if (u.isLocalFile() ? QFile::exists(u.toLocalFile()) : u.isValid() && (s.contains(QLatin1String("://")) || s.startsWith(QLatin1String("www.")) || s.startsWith(u'\\'))) return open(u);
-        if (!QStandardPaths::findExecutable(s.section(u' ', 0, 0)).isEmpty()) return command(s);
+        if (runLine(s)) return;
         QMessageBox::critical(nullptr, s, tr("Heptane cannot find '%1'. Make sure you typed the name correctly, and then try again.").arg(s));
         runDialog();
     });

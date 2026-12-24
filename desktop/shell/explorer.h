@@ -64,10 +64,17 @@ private:
 };
 
 class Sorted : public KDirSortFilterProxyModel {
+    Q_OBJECT
 public:
     using KDirSortFilterProxyModel::KDirSortFilterProxyModel;
     Qt::ItemFlags flags(const QModelIndex &i) const override { return KDirSortFilterProxyModel::flags(i) | Qt::ItemIsEditable; }
     QVariant headerData(int s, Qt::Orientation o, int role) const override;
+    void setBin(bool on) { bin = on, invalidate(), Q_EMIT headerDataChanged(Qt::Horizontal, 0, columnCount() - 1); }
+    static QString field(const KFileItem &f, int column, bool bin);
+    bool bin = false;
+
+protected:
+    bool subSortLessThan(const QModelIndex &a, const QModelIndex &b) const override;
 };
 
 struct Choice {
@@ -88,6 +95,7 @@ public:
     void go(const QUrl &u, bool remember = true);
     void reload();
     void choose(const Choice &c);
+    void choose(QList<QUrl> l);
     QUrl url;
     static constexpr int StripHeight = 33;
 
@@ -118,6 +126,9 @@ private:
     void organize(QMenu *m);
     void viewMenu(QMenu *m);
     void sortMenu(QMenu *m);
+    void columns(int kind);
+    void keepColumns();
+    void columnMenu(QPoint global);
     void showTiles();
     bool files() const;
     void accept();
@@ -146,11 +157,13 @@ private:
     QItemSelectionModel *picks = nullptr;
     Mode mode = Details;
     QList<QUrl> back;
-    int at = -1;
+    int at = -1, headed = -1;
     bool searching = false;
     QUrl pending;
+    QList<QUrl> fresh;
     std::shared_ptr<std::atomic_bool> hunt;
     QTimer typing, footer;
+    QFileSystemWatcher rootWatch;
     std::unique_ptr<Choice> choice;
     QComboBox *kinds = nullptr;
     QLineEdit *name = nullptr;

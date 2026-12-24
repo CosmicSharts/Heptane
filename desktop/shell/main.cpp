@@ -152,6 +152,7 @@ static void shortcuts() {
 
 int main(int argc, char **argv) {
     qputenv("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1");
+    QCoreApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("heptane-shell"));
     app.setDesktopFileName(QStringLiteral("heptane-shell"));

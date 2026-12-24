@@ -100,7 +100,7 @@ void Desktop::scan() {
         for (const auto &i : QDir(Folder).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot)) {
             Icon x{.key = i.fileName(), .url = QUrl::fromLocalFile(i.filePath())};
             const KFileItem item(x.url);
-            x.name = item.text();
+            x.name = files::title(item);
             if (item.isDesktopFile()) {
                 const KDesktopFile f(i.filePath());
                 x.name = f.readName(), x.link = true;
@@ -125,9 +125,10 @@ void Desktop::scan() {
     KFileItemList want;
     for (auto &i : icons) {
         const auto o = old.value(i.key);
-        i.selected = o.selected, i.thumb = o.thumb;
+        i.selected = fresh.isEmpty() ? o.selected : fresh.contains(i.url), i.thumb = o.thumb;
         if (i.thumb.isNull() && !i.link && i.url.isLocalFile() && !i.key.startsWith(u':')) want << KFileItem(i.url);
     }
+    fresh.clear();
     arrange();
     if (want.isEmpty()) return;
     auto *job = new KIO::PreviewJob(want, QSize(size, size));
@@ -293,7 +294,8 @@ void Desktop::rename(int n) {
     if (n < 0 || icons[n].key.startsWith(u':')) return;
     const Icon i = icons[n];
     const QRect r = iconRect(i);
-    auto *box = new QLineEdit(i.link ? i.name : i.url.fileName(), this);
+    const QString ext = i.link || QFileInfo(i.url.toLocalFile()).isDir() ? QString() : files::suffix(i.url.fileName());
+    auto *box = new QLineEdit(i.link ? i.name : i.url.fileName().chopped(ext.size()), this);
     box->setAlignment(Qt::AlignCenter);
     box->setFont(look::font());
     box->setFrame(false);
@@ -302,7 +304,7 @@ void Desktop::rename(int n) {
     box->show();
     box->setFocus();
     const int dot = box->text().lastIndexOf(u'.');
-    box->setSelection(0, dot > 0 && !i.link ? dot : box->text().size());
+    box->setSelection(0, dot > 0 && !i.link && ext.isEmpty() ? dot : box->text().size());
     connect(box, &QLineEdit::editingFinished, this, [=, this] {
         if (box->property("done").toBool()) return;
         box->setProperty("done", true);
@@ -317,9 +319,9 @@ void Desktop::rename(int n) {
             return scan();
         }
         auto places = KSharedConfig::openConfig(QStringLiteral("heptane-desktop"))->group(QStringLiteral("Places"));
-        places.writeEntry(name, i.cell);
+        places.writeEntry(name + ext, i.cell);
         places.sync();
-        files::rename(i.url, name, this);
+        files::rename(i.url, name + ext, this);
     });
 }
 
@@ -327,7 +329,7 @@ void Desktop::keyPressEvent(QKeyEvent *e) {
     const auto urls = selection();
     if (e->matches(QKeySequence::Copy)) return files::clip(urls, false);
     if (e->matches(QKeySequence::Cut)) return files::clip(urls, true);
-    if (e->matches(QKeySequence::Paste)) return files::paste(QUrl::fromLocalFile(Folder), this);
+    if (e->matches(QKeySequence::Paste)) return files::paste(QUrl::fromLocalFile(Folder), this, false, [this](const auto &l) { fresh = l, later.start(); });
     if (e->matches(QKeySequence::Undo)) return files::undo(this);
     if (e->matches(QKeySequence::SelectAll)) {
         for (auto &i : icons) i.selected = true;
@@ -398,7 +400,7 @@ void Desktop::menu(QPoint at, int n) {
             scan();
         });
         m->addSeparator();
-        m->addAction(tr("Properties"), this, [=, this] { i.key == u"::computer" ? control(QStringLiteral("system")) : i.key == u"::home" ? files::properties({i.url}, this) : control(QStringLiteral("folders")); });
+        m->addAction(tr("Properties"), this, [=, this] { i.key == u"::computer" ? control(QStringLiteral("system")) : i.key == u"::network" ? control(QStringLiteral("network")) : files::properties({i.url}, this); })->setVisible(i.key != u"::control");
         return showMenu(m, this, at);
     }
     auto save = [this](const char *k, const QVariant &v) {
@@ -430,7 +432,7 @@ void Desktop::menu(QPoint at, int n) {
         });
     m->addAction(tr("Refresh"), this, &Desktop::scan);
     m->addSeparator();
-    m->addAction(tr("Paste"), this, [this] { files::paste(QUrl::fromLocalFile(Folder), this); })->setEnabled(files::canPaste());
+    m->addAction(tr("Paste"), this, [this] { files::paste(QUrl::fromLocalFile(Folder), this, false, [this](const auto &l) { fresh = l, later.start(); }); })->setEnabled(files::canPaste());
     m->addAction(tr("Paste shortcut"), this, [this] { files::paste(QUrl::fromLocalFile(Folder), this, true); })->setEnabled(files::canPaste());
     m->addSeparator();
     files::newMenu(m->addMenu(tr("New")), QUrl::fromLocalFile(Folder), this, [this](const QUrl &u) {
@@ -476,7 +478,7 @@ void Desktop::dropEvent(QDropEvent *e) {
     if (over >= 0 && !icons[over].selected && icons[over].link)
         if (const auto s = KService::serviceByStorageId(icons[over].key)) return ::launch(s, urls);
     const QSize c = cellFor(size);
-    if (!own) return files::transfer(urls, QUrl::fromLocalFile(Folder), files::guess(urls, QUrl::fromLocalFile(Folder), e->modifiers()), this);
+    if (!own) return files::transfer(urls, QUrl::fromLocalFile(Folder), files::guess(urls, QUrl::fromLocalFile(Folder), e->modifiers()), this, [this](const auto &l) { fresh = l, later.start(); });
     if (focus < 0) return;
     const QPoint shift = QPoint(q.x() / c.width(), q.y() / c.height()) - icons[focus].cell;
     auto places = KSharedConfig::openConfig(QStringLiteral("heptane-desktop"))->group(QStringLiteral("Places"));

@@ -21,6 +21,7 @@ screenedgeEnabled=false
 shakecursorEnabled=false
 startupfeedbackEnabled=false
 systembellEnabled=false
+windowapertureEnabled=false
 windowviewEnabled=false
 overviewEnabled=false
 tileseditorEnabled=false

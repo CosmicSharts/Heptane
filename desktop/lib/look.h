@@ -44,6 +44,40 @@ void month(QPainter *p, QPoint at, QDate month, QDate today, QPoint hover = {-1,
 QPushButton *glassy(const QString &text, QWidget *parent = nullptr);
 QMessageBox::StandardButton ask(QWidget *on, const QString &title, const QString &head, const QList<QPair<QString, QMessageBox::StandardButton>> &buttons, const QString &note = {});
 
+class Dialog : public QDialog {
+public:
+    explicit Dialog(const QString &title, int width, QWidget *parent = nullptr);
+    QLabel *head(const QString &text);
+    QLabel *say(const QString &text);
+    QPushButton *button(const QString &text, std::function<void()> go = {});
+    QVBoxLayout *body;
+    QHBoxLayout *foot;
+
+protected:
+    void paintEvent(QPaintEvent *) override;
+
+private:
+    QWidget *base;
+};
+
+class Link : public QPushButton {
+public:
+    explicit Link(const QString &title, const QString &note = {}, const QIcon &icon = {}, QWidget *parent = nullptr);
+    void setNote(const QString &text);
+    void setCard(const QPixmap &face, const QStringList &lines);
+    QSize sizeHint() const override { return {240, heightForWidth(240)}; }
+    bool hasHeightForWidth() const override { return true; }
+    int heightForWidth(int w) const override;
+
+protected:
+    void paintEvent(QPaintEvent *) override;
+
+private:
+    QString note;
+    QPixmap face;
+    QStringList lines;
+};
+
 class Fade : public QObject {
 public:
     static qreal value(const QObject *key, int part, bool on, QWidget *widget, int ms = 200);

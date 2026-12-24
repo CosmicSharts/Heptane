@@ -3,7 +3,28 @@ set -eo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 verb=$1 what=$2
 get() { apt-get -yq -o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@" > /dev/null; }
+spare() {
+  for f; do
+    case $(realpath -s -- "$f") in
+      /usr/local/?*) ;;
+      / | /bin | /boot* | /dev* | /etc | /home | /lib* | /proc* | /root | /run* | /sbin | /sys* | /usr* | /var | /var/lib*) echo "You require permission from the system to make changes to '${f##*/}'." >&2; exit 1;;
+    esac
+  done
+}
+place() {
+  local how=$1 into=$2 f t; shift 2; [[ -d $into ]]
+  for f; do
+    t=$into/${f##*/}; [[ -e $t ]] && t=
+    if [[ $how == copy ]]; then cp -r --preserve=mode,timestamps -- "$f" "$into/"; else mv -f -- "$f" "$into/"; fi
+    [[ -z $t ]] || chown -R --reference="$into" -- "$t"
+  done
+}
 case "$verb $what" in
+  'files copy') place copy "${@:3}";;
+  'files move') spare "${@:4}"; place move "${@:3}";;
+  'files delete') spare "${@:3}"; rm -rf --one-file-system -- "${@:3}";;
+  'files rename') spare "$3"; [[ ! -e $4 ]]; mv -- "$3" "$4";;
+  'files folder') mkdir -- "$3";;
   upgrade*) get update; get full-upgrade; get autoremove --purge;;
   'firewall enable' | 'firewall disable') ufw --force "$what" > /dev/null;;
   remove*) [[ $what =~ ^[a-z0-9][a-z0-9.+-]+$ ]]; get remove -- "$what"; get autoremove;;

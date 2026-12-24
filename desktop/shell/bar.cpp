@@ -671,6 +671,11 @@ void Bar::dropEvent(QDropEvent *e) {
     if (h.part == Button) launch(tasks[h.index].app, urls);
 }
 
+void Bar::progress(const QString &id, qreal value) {
+    for (int i = 0; i < tasks.size(); ++i)
+        if (tasks[i].id == id && tasks[i].progress != value) tasks[i].progress = value, update(rectOf({Button, i}));
+}
+
 void Bar::launcherEntry(const QString &uri, const QVariantMap &v) {
     const QString id = uri.section(u'/', -1);
     for (int i = 0; i < tasks.size(); ++i) {

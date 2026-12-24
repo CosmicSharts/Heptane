@@ -101,6 +101,68 @@ static QDialog *folders() {
     return d;
 }
 
+static QDialog *bin() {
+    struct Place { QString path, group; int most, all; bool skip; };
+    auto *d = new Property(tr("Recycle Bin Properties"), {374, 424});
+    auto *t = d->tab(tr("General"));
+    auto *l = new QTreeWidget;
+    l->setRootIsDecorated(false), l->setUniformRowHeights(true), l->setFixedHeight(120);
+    l->setHeaderLabels({tr("Recycle Bin Location"), tr("Space Available")});
+    l->header()->setStretchLastSection(true);
+    t->addWidget(l);
+    auto places = std::make_shared<QList<Place>>();
+    const auto conf = KSharedConfig::openConfig(QStringLiteral("ktrashrc"), KConfig::SimpleConfig);
+    const auto skip = settings("Trash").readEntry("Skip", QStringList());
+    for (const auto &x : files::drives()) {
+        if (!x.mounted || x.kind != Drive::Fixed) continue;
+        const QString at = x.path == u"/" ? QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/Trash") : x.path + QStringLiteral("/.Trash-%1").arg(getuid());
+        const int all = int(x.size >> 20);
+        *places << Place{x.path, at, int(std::lround(conf->group(at).readEntry("Percent", 10.) * all / 100)), all, skip.contains(x.path)};
+        auto *i = new QTreeWidgetItem(l, {x.title(), files::bytes(x.size)});
+        i->setIcon(0, look::icon(x.icon()));
+    }
+    l->setColumnWidth(0, 210);
+    auto *b = box(t, tr("Settings for selected location"));
+    auto *custom = new QRadioButton(tr("&Custom size:")), *none = new QRadioButton;
+    auto *size = new QLineEdit;
+    size->setValidator(new QIntValidator(1, 1 << 30, size)), size->setFixedWidth(82);
+    auto *row = new QHBoxLayout;
+    row->setContentsMargins(19, 0, 0, 0);
+    row->addWidget(new QLabel(tr("Maximum size (MB):"))), row->addStretch(), row->addWidget(size);
+    auto *no = new QLabel(tr("Don't move files to the Recycle Bin. Remove files immediately when deleted."));
+    no->setWordWrap(true);
+    auto *last = new QHBoxLayout;
+    last->setSpacing(4);
+    last->addWidget(none, 0, Qt::AlignTop), last->addWidget(no, 1);
+    b->addWidget(custom), b->addLayout(row), b->addLayout(last);
+    auto *ask = check(t, tr("Display delete confirmation dialog"), settings("Trash").readEntry("Confirm", true));
+    t->addStretch();
+    auto now = [=]() -> Place * { const int i = l->currentIndex().row(); return i < 0 ? nullptr : &(*places)[i]; };
+    QObject::connect(l, &QTreeWidget::currentItemChanged, d, [=] {
+        const auto *p = now();
+        if (!p) return;
+        const QSignalBlocker x(none), y(size);
+        size->setText(QString::number(p->most)), size->setEnabled(!p->skip);
+        (p->skip ? none : custom)->setChecked(true);
+    });
+    QObject::connect(none, &QRadioButton::toggled, d, [=](bool on) { if (auto *p = now()) p->skip = on, size->setEnabled(!on); });
+    QObject::connect(size, &QLineEdit::textChanged, d, [=](const QString &s) { if (auto *p = now()) p->most = std::clamp(s.toInt(), 1, std::max(1, p->all)); });
+    if (l->topLevelItemCount()) l->setCurrentItem(l->topLevelItem(0));
+    d->apply = [=] {
+        QStringList off;
+        for (const auto &p : std::as_const(*places)) {
+            if (p.skip) off << p.path;
+            auto g = conf->group(p.group);
+            g.writeEntry("UseSizeLimit", true), g.writeEntry("Percent", p.most * 100. / std::max(1, p.all));
+        }
+        conf->sync();
+        auto g = settings("Trash");
+        g.writeEntry("Skip", off), g.writeEntry("Confirm", ask->isChecked());
+        g.sync();
+    };
+    return d;
+}
+
 static QDialog *icons() {
     auto *d = new Property(tr("Desktop Icon Settings"), {360, 300});
     auto g = settings("Desktop");
@@ -389,13 +451,13 @@ bool controlDialog(const QString &id) {
         for (auto *w : std::as_const(Windows::self()->all)) if (w->appId() == u"heptane-saver") return w->requestActivate(), true;
         return QProcess::startDetached(QStringLiteral("heptane-saver"), {});
     }
-    static const QHash<QString, QDialog *(*)()> all{{"taskbar", taskbar}, {"folders", folders}, {"icons", icons}, {"sound", sound}, {"mouse", mouse}, {"keyboard", keyboard}, {"date", date}, {"region", region}, {"startup", startup}, {"mobility", mobility}};
+    static const QHash<QString, QDialog *(*)()> all{{"taskbar", taskbar}, {"folders", folders}, {"icons", icons}, {"bin", bin}, {"sound", sound}, {"mouse", mouse}, {"keyboard", keyboard}, {"date", date}, {"region", region}, {"startup", startup}, {"mobility", mobility}};
     const auto f = all.value(id);
     if (!f) return false;
     static QHash<QString, QPointer<QDialog>> open;
     auto &d = open[id];
     if (!d) {
-        static const QHash<QString, QString> pics{{"taskbar", "preferences-system"}, {"folders", "folder"}, {"icons", "user-desktop"}, {"sound", "audio-volume-high"}, {"mouse", "input-mouse"}, {"keyboard", "input-keyboard"}, {"date", "preferences-system-time"}, {"region", "preferences-desktop-locale"}, {"startup", "preferences-system"}, {"mobility", "computer-laptop"}};
+        static const QHash<QString, QString> pics{{"taskbar", "preferences-system"}, {"folders", "folder"}, {"icons", "user-desktop"}, {"bin", "user-trash"}, {"sound", "audio-volume-high"}, {"mouse", "input-mouse"}, {"keyboard", "input-keyboard"}, {"date", "preferences-system-time"}, {"region", "preferences-desktop-locale"}, {"startup", "preferences-system"}, {"mobility", "computer-laptop"}};
         d = f();
         d->setWindowIcon(look::icon(pics[id]));
     }

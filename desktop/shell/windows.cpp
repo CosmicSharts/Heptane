@@ -82,7 +82,8 @@ void command(const QString &line, const QString &folder) {
 }
 
 void open(const QUrl &url) {
-    if (url.isLocalFile() && QFileInfo(url.toLocalFile()).isDir()) return explore(url);
+    static const auto own = QStringLiteral("computer control games libraries network trash").split(u' ');
+    if (own.contains(url.scheme()) || (url.isLocalFile() && QFileInfo(url.toLocalFile()).isDir())) return explore(url);
     auto *job = new KIO::OpenUrlJob(url);
     job->setRunExecutables(true);
     job->start();
@@ -141,7 +142,17 @@ Windows::Windows() {
 Window *Windows::active() const { return manager ? manager->activeWindow() : nullptr; }
 
 void Windows::toggleDesktop() {
-    if (manager) manager->setShowingDesktop(!manager->isShowingDesktop());
+    if (!manager || manager->isShowingDesktop()) return;
+    QList<QPointer<Window>> open;
+    for (auto *w : std::as_const(all)) if (!w->isMinimized() && !w->skipSwitcher()) open << w;
+    manager->setShowingDesktop(true);
+    auto flip = [this](const QList<QPointer<Window>> &l, bool down) {
+        for (const auto &w : l) if (w && w->isMinimized() != down) w->requestToggleMinimized();
+        manager->setShowingDesktop(false);
+    };
+    if (open.isEmpty()) return flip(std::exchange(away, {}), false);
+    away << open;
+    QTimer::singleShot(210, this, [=] { flip(open, true); });
 }
 
 void Windows::peek(const QStringList &uuids) {

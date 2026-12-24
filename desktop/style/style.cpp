@@ -1,5 +1,6 @@
 #include "../lib/look.h"
 #include <KWindowShadow>
+#include <QMessageBox>
 #include <QProxyStyle>
 #include <QStyleFactory>
 #include <QStylePlugin>
@@ -104,6 +105,23 @@ void mark(QPainter *p, const QRect &r, QStyle::State state, bool round, bool hot
     p->restore();
 }
 
+class Boxes : public QObject {
+public:
+    using QObject::QObject;
+    bool eventFilter(QObject *o, QEvent *e) override {
+        if (e->type() == QEvent::Paint) {
+            auto *w = static_cast<QWidget *>(o);
+            const auto *b = w->findChild<QDialogButtonBox *>();
+            const int y = b && b->isVisible() ? b->geometry().bottom() - b->layout()->contentsRect().height() - 10 : w->height();
+            QPainter p(w);
+            p.fillRect(0, 0, w->width(), y, Qt::white);
+            p.fillRect(0, y, w->width(), w->height() - y, QColor(0xf0f0f0));
+            p.fillRect(0, y, w->width(), 1, QColor(0xdfdfdf));
+        }
+        return false;
+    }
+};
+
 class Shadows : public QObject {
 public:
     using QObject::QObject;
@@ -171,6 +189,16 @@ public:
                 v->setPalette(p);
             }
         }
+        if (auto *m = qobject_cast<QMessageBox *>(w)) {
+            if (!m->windowTitle().endsWith(QChar(0x2061))) m->setWindowTitle(m->windowTitle() + QChar(0x2061));
+            if (m->layout()) m->layout()->setContentsMargins(25, 24, 11, 11);
+            if (auto *l = m->findChild<QLabel *>(QStringLiteral("qt_msgbox_label"))) l->setContentsMargins(2, 0, 22, 0);
+            if (auto *b = m->findChild<QDialogButtonBox *>()) {
+                b->setContentsMargins(0, 30, 0, 0);
+                for (auto *x : b->buttons()) x->setMinimumSize(88, 26);
+            }
+            m->installEventFilter(&boxes);
+        }
         if (qobject_cast<QMenu *>(w) || isTipLabel(w) || isComboPopup(w)) {
             if (isTipLabel(w)) w->setAttribute(Qt::WA_TranslucentBackground);
             w->installEventFilter(&shadows);
@@ -183,7 +211,7 @@ public:
     }
 
     void unpolish(QWidget *w) override {
-        w->removeEventFilter(&shadows);
+        w->removeEventFilter(&shadows), w->removeEventFilter(&boxes);
         bars.remove(static_cast<QProgressBar *>(w));
         QProxyStyle::unpolish(w);
     }
@@ -571,6 +599,7 @@ private:
     QTimer beat;
     QElapsedTimer clock;
     Shadows shadows;
+    Boxes boxes;
 
     static QColor ink(bool on) { return on ? QColor(0x202020) : QColor(0x9a9a9a); }
 

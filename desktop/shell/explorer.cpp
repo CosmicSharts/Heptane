@@ -651,8 +651,11 @@ public:
         default: return {std::max(200, width), 52};
         }
     }
-    QSize sizeHint(const QStyleOptionViewItem &o, const QModelIndex &) const override {
-        if (mode == Explorer::Details) return {100, 22};
+    QSize sizeHint(const QStyleOptionViewItem &o, const QModelIndex &x) const override {
+        if (mode == Explorer::Details) {
+            const auto *s = qobject_cast<const Sorted *>(x.model());
+            return {QFontMetrics(look::font()).horizontalAdvance(Sorted::field(x.data(KDirModel::FileItemRole).value<KFileItem>(), x.column(), s && s->bin)) + (x.column() ? 14 : 32), 22};
+        }
         const auto *v = qobject_cast<const QListView *>(o.widget);
         return cell(v ? v->viewport()->width() - 4 : 400);
     }
@@ -671,7 +674,8 @@ public:
                 p->drawText(r.adjusted(18, 0, 0, 0), Qt::AlignVCenter, p->fontMetrics().elidedText(name(x), Qt::ElideRight, r.width() - 18));
             } else {
                 const bool size = x.column() == KDirModel::Size;
-                const QString t = size ? f.isDir() ? QString() : files::kilobytes(qint64(f.size())) : x.column() == KDirModel::ModifiedTime ? brief(f.time(KFileItem::ModificationTime)) : x.column() == KDirModel::Type ? files::type(f) : x.data().toString();
+                const auto *s = qobject_cast<const Sorted *>(x.model());
+                const QString t = Sorted::field(f, x.column(), s && s->bin);
                 p->drawText(r, Qt::AlignVCenter | (size ? Qt::AlignRight : Qt::AlignLeft), p->fontMetrics().elidedText(t, Qt::ElideRight, r.width()));
             }
             p->restore();
@@ -723,7 +727,8 @@ public:
         p->restore();
     }
 
-    static QString name(const QModelIndex &x) { return x.siblingAtColumn(0).data().toString(); }
+    static QString name(const QModelIndex &x) { return files::title(x.data(KDirModel::FileItemRole).value<KFileItem>()); }
+    static QString suffix(const KFileItem &f) { return f.isDir() ? QString() : files::suffix(f.name()); }
 
     QWidget *createEditor(QWidget *parent, const QStyleOptionViewItem &, const QModelIndex &) const override {
         auto *e = new QLineEdit(parent);
@@ -736,11 +741,15 @@ public:
     void setEditorData(QWidget *w, const QModelIndex &x) const override {
         auto *e = static_cast<QLineEdit *>(w);
         const auto f = x.data(KDirModel::FileItemRole).value<KFileItem>();
-        e->setText(f.name());
-        const int dot = f.isDir() ? -1 : f.name().size() - QFileInfo(f.name()).completeSuffix().size() - 1;
-        QTimer::singleShot(0, e, [=] { e->setSelection(0, dot > 0 ? dot : f.name().size()); });
+        const QString s = suffix(f), n = f.name().chopped(s.size());
+        e->setText(n);
+        const int dot = f.isDir() || !s.isEmpty() ? -1 : n.size() - QFileInfo(n).completeSuffix().size() - 1;
+        QTimer::singleShot(0, e, [=] { e->setSelection(0, dot > 0 ? dot : n.size()); });
     }
-    void setModelData(QWidget *w, QAbstractItemModel *, const QModelIndex &x) const override { files::rename(x.data(KDirModel::FileItemRole).value<KFileItem>().url(), static_cast<QLineEdit *>(w)->text().trimmed(), w->window()); }
+    void setModelData(QWidget *w, QAbstractItemModel *, const QModelIndex &x) const override {
+        const auto f = x.data(KDirModel::FileItemRole).value<KFileItem>();
+        if (const QString n = static_cast<QLineEdit *>(w)->text().trimmed(); !n.isEmpty()) files::rename(f.url(), n + suffix(f), w->window(), [e = QPointer(qobject_cast<Explorer *>(w->window()))](const auto &l) { if (e) e->choose(l); });
+    }
     void updateEditorGeometry(QWidget *w, const QStyleOptionViewItem &o, const QModelIndex &) const override {
         const int s = iconSize(mode);
         if (mode <= Explorer::Medium) w->setGeometry(o.rect.left() + 1, o.rect.top() + s + 6, o.rect.width() - 2, 19);
@@ -783,7 +792,39 @@ protected:
 };
 
 QVariant Sorted::headerData(int s, Qt::Orientation o, int role) const {
-    return role == Qt::DisplayRole && s == KDirModel::ModifiedTime ? QVariant(Explorer::tr("Date modified")) : KDirSortFilterProxyModel::headerData(s, o, role);
+    if (role != Qt::DisplayRole) return KDirSortFilterProxyModel::headerData(s, o, role);
+    switch (s) {
+    case KDirModel::ModifiedTime: return Explorer::tr("Date modified");
+    case KDirModel::Type: return bin ? Explorer::tr("Item type") : Explorer::tr("Type");
+    case KDirModel::Permissions: return bin ? Explorer::tr("Original Location") : Explorer::tr("Date accessed");
+    case KDirModel::Owner: return bin ? Explorer::tr("Date Deleted") : Explorer::tr("Owner");
+    case KDirModel::Group: return Explorer::tr("Date created");
+    default: return KDirSortFilterProxyModel::headerData(s, o, role);
+    }
+}
+
+QString Sorted::field(const KFileItem &f, int column, bool bin) {
+    switch (column) {
+    case KDirModel::Size: return f.isDir() ? QString() : files::kilobytes(qint64(f.size()));
+    case KDirModel::ModifiedTime: return brief(f.time(KFileItem::ModificationTime));
+    case KDirModel::Type: return files::type(f);
+    case KDirModel::Permissions: return bin ? files::origin(f) : brief(f.time(KFileItem::AccessTime));
+    case KDirModel::Owner: return bin ? brief(files::buried(f)) : f.user();
+    case KDirModel::Group: return brief(f.time(KFileItem::CreationTime));
+    default: return files::title(f);
+    }
+}
+
+bool Sorted::subSortLessThan(const QModelIndex &a, const QModelIndex &b) const {
+    const int c = a.column();
+    if (c != KDirModel::Permissions && c != KDirModel::Owner && c != KDirModel::Group && c != KDirModel::Type) return KDirSortFilterProxyModel::subSortLessThan(a, b);
+    const auto x = a.data(KDirModel::FileItemRole).value<KFileItem>(), y = b.data(KDirModel::FileItemRole).value<KFileItem>();
+    if (x.isDir() != y.isDir()) return x.isDir() == (sortOrder() == Qt::AscendingOrder);
+    if (c == KDirModel::Group) return x.time(KFileItem::CreationTime) < y.time(KFileItem::CreationTime);
+    if (c == KDirModel::Permissions && !bin) return x.time(KFileItem::AccessTime) < y.time(KFileItem::AccessTime);
+    if (c == KDirModel::Owner && bin) return files::buried(x) < files::buried(y);
+    const int d = field(x, c, bin).localeAwareCompare(field(y, c, bin));
+    return d ? d < 0 : files::title(x).localeAwareCompare(files::title(y)) < 0;
 }
 
 class Foot : public QWidget {
@@ -933,19 +974,24 @@ Explorer::Explorer(const QUrl &start) {
     connect(tiles, &Tiles::selectionChanged, this, [this] { commands(); footer.start(); });
 
     list->setModel(sorted), tree->setModel(sorted);
-    tree->header()->moveSection(tree->header()->visualIndex(KDirModel::ModifiedTime), 1);
-    tree->header()->moveSection(tree->header()->visualIndex(KDirModel::Type), 2);
-    for (int c : {KDirModel::Permissions, KDirModel::Owner, KDirModel::Group}) tree->hideColumn(c);
-    tree->setColumnWidth(KDirModel::Name, 260), tree->setColumnWidth(KDirModel::ModifiedTime, 140), tree->setColumnWidth(KDirModel::Type, 130), tree->setColumnWidth(KDirModel::Size, 90);
-    tree->sortByColumn(KDirModel::Name, Qt::AscendingOrder);
+    tree->header()->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(tree->header(), &QWidget::customContextMenuRequested, this, [this](QPoint p) { columnMenu(tree->header()->mapToGlobal(p)); });
+    connect(tree->header(), &QHeaderView::sortIndicatorChanged, this, [this](int c, Qt::SortOrder o) {
+        if (headed < 0 || searching) return;
+        auto g = settings("Explorer");
+        g.writeEntry("Sort:" + url.toString(), QList<int>{c, int(o)});
+    });
+    columns(0);
     thumbs = new KFilePreviewGenerator(list);
 
+    connect(&rootWatch, &QFileSystemWatcher::directoryChanged, this, [this] { lister->updateDirectory(url); });
     footer.setSingleShot(true), footer.setInterval(30);
     connect(&footer, &QTimer::timeout, this, [this] { details(); preview(); });
     auto arrived = [this] {
         empty->setVisible(!searching && sorted->rowCount() == 0);
         footer.start();
         if (!pending.isEmpty()) made(pending);
+        if (!fresh.isEmpty()) choose(fresh);
     };
     static const auto creep = [](Strip *s) { return s->address; };
     auto *spin = new QTimer(this);
@@ -985,7 +1031,7 @@ Explorer::Explorer(const QUrl &start) {
     key("Ctrl+A", [this] { if (files()) view()->selectAll(); });
     key("Ctrl+C", [=, this] { files::clip(pick(), false); });
     key("Ctrl+X", [=, this] { files::clip(pick(), true); });
-    key("Ctrl+V", [this] { if (url.isLocalFile()) files::paste(url, this); });
+    key("Ctrl+V", [this] { if (url.isLocalFile()) files::paste(url, this, false, [this](const auto &l) { choose(l); }); });
     key("Ctrl+Z", [this] { files::undo(this); });
     key("Delete", [=, this] { files::trash(pick(), this); });
     key("Ctrl+D", [=, this] { files::trash(pick(), this); });
@@ -1088,6 +1134,7 @@ void Explorer::accept() {
 
 void Explorer::closeEvent(QCloseEvent *e) {
     if (choice) std::exchange(choice, nullptr)->done({}, 0);
+    keepColumns();
     QWidget::closeEvent(e);
 }
 
@@ -1106,6 +1153,7 @@ void Explorer::go(const QUrl &to, bool remember) {
     QUrl u = to.adjusted(QUrl::StripTrailingSlash | QUrl::NormalizePathSegments);
     if (u.scheme() == u"control" && u.path().size() > 1 && controlDialog(u.path().mid(1))) return;
     if (u.isLocalFile() && !QFileInfo(u.toLocalFile()).isDir()) return open(u);
+    fresh.clear();
     if (remember && u != url) {
         back.resize(at + 1);
         back << u;
@@ -1167,7 +1215,18 @@ void Explorer::place(const QUrl &u) {
     libraryName->setText(tr("%1 library").arg(lib));
     libraryNote->setText(tr("Includes: <span style='color:#0066cc'>1 location</span>"));
     lister->setShowHiddenFiles(settings("Explorer").readEntry("Hidden", false));
+    const bool top = p == u"/";
+    lister->setAutoUpdate(!top);
+    if (!rootWatch.directories().isEmpty()) rootWatch.removePath(QStringLiteral("/"));
+    if (top) rootWatch.addPath(p);
     model->openUrl(u);
+    columns(u.scheme() == u"trash");
+    const auto order = settings("Explorer").readEntry("Sort:" + u.toString(), QList<int>{KDirModel::Name, Qt::AscendingOrder});
+    if (order.size() == 2) {
+        const int was = std::exchange(headed, -1);
+        tree->sortByColumn(order[0], Qt::SortOrder(order[1]));
+        headed = was;
+    }
     const bool pictures = p.startsWith(QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)) || p.startsWith(QStandardPaths::writableLocation(QStandardPaths::MoviesLocation));
     setMode(Mode(settings("Explorer").readEntry("View:" + u.toString(), int(pictures ? Large : Details))), false);
     commands();
@@ -1314,7 +1373,7 @@ void Explorer::organize(QMenu *m) {
     const bool any = !urls.isEmpty();
     m->addAction(look::icon(QStringLiteral("edit-cut")), tr("Cut"), this, [=] { files::clip(urls, true); })->setEnabled(any);
     m->addAction(look::icon(QStringLiteral("edit-copy")), tr("Copy"), this, [=] { files::clip(urls, false); })->setEnabled(any);
-    m->addAction(look::icon(QStringLiteral("edit-paste")), tr("Paste"), this, [this] { files::paste(url, this); })->setEnabled(url.isLocalFile() && files::canPaste());
+    m->addAction(look::icon(QStringLiteral("edit-paste")), tr("Paste"), this, [this] { files::paste(url, this, false, [this](const auto &l) { choose(l); }); })->setEnabled(url.isLocalFile() && files::canPaste());
     m->addAction(look::icon(QStringLiteral("edit-undo")), tr("Undo"), this, [this] { files::undo(this); });
     m->addSeparator();
     m->addAction(tr("Select all"), this, [this] { view()->selectAll(); })->setEnabled(files());
@@ -1393,8 +1452,10 @@ void Explorer::viewMenu(QMenu *m) {
 void Explorer::sortMenu(QMenu *m) {
     auto *keys = new QActionGroup(m), *ways = new QActionGroup(m);
     auto *h = tree->header();
-    for (auto [t, c] : {std::pair{tr("Name"), int(KDirModel::Name)}, {tr("Date modified"), int(KDirModel::ModifiedTime)}, {tr("Type"), int(KDirModel::Type)}, {tr("Size"), int(KDirModel::Size)}}) {
-        auto *a = m->addAction(t, this, [=, this] { tree->sortByColumn(c, h->sortIndicatorOrder()); });
+    for (int v = 0; v < h->count(); ++v) {
+        const int c = h->logicalIndex(v);
+        if (h->isSectionHidden(c)) continue;
+        auto *a = m->addAction(sorted->headerData(c, Qt::Horizontal, Qt::DisplayRole).toString(), this, [=, this] { tree->sortByColumn(c, h->sortIndicatorOrder()); });
         a->setCheckable(true), a->setChecked(h->sortIndicatorSection() == c), keys->addAction(a);
     }
     m->addSeparator();
@@ -1402,6 +1463,52 @@ void Explorer::sortMenu(QMenu *m) {
         auto *a = m->addAction(t, this, [=, this] { tree->sortByColumn(h->sortIndicatorSection(), o); });
         a->setCheckable(true), a->setChecked(h->sortIndicatorOrder() == o), ways->addAction(a);
     }
+}
+
+void Explorer::columns(int kind) {
+    if (headed == kind) return;
+    keepColumns();
+    headed = -1;
+    sorted->setBin(kind);
+    auto *h = tree->header();
+    const QByteArray s = QByteArray::fromBase64(settings("Explorer").readEntry(kind ? "BinColumns" : "Columns", QByteArray()));
+    if (s.isEmpty() || !h->restoreState(s)) {
+        using K = KDirModel;
+        static const QList<QPair<int, int>> sets[] = {{{K::Name, 260}, {K::ModifiedTime, 140}, {K::Type, 130}, {K::Size, 90}},
+                                                      {{K::Name, 200}, {K::Permissions, 220}, {K::Owner, 140}, {K::Size, 80}, {K::Type, 140}, {K::ModifiedTime, 140}}};
+        for (int c = 0; c < h->count(); ++c) h->hideSection(c);
+        for (int v = 0; const auto &[c, w] : sets[kind]) h->showSection(c), h->resizeSection(c, w), h->moveSection(h->visualIndex(c), v++);
+        QTimer::singleShot(0, this, [=, this] {
+            if (const int over = h->length() - tree->viewport()->width(); over > 0 && !kind) h->resizeSection(K::Name, std::max(150, h->sectionSize(K::Name) - over));
+        });
+    }
+    headed = kind;
+}
+
+void Explorer::keepColumns() {
+    if (headed < 0) return;
+    auto g = settings("Explorer");
+    g.writeEntry(headed ? "BinColumns" : "Columns", tree->header()->saveState().toBase64());
+}
+
+void Explorer::columnMenu(QPoint at) {
+    auto *m = new QMenu(this);
+    auto *h = tree->header();
+    const int here = h->logicalIndexAt(h->mapFromGlobal(at));
+    m->addAction(tr("Size Column to Fit"), this, [this, here] { tree->resizeColumnToContents(here); })->setEnabled(here >= 0);
+    m->addAction(tr("Size All Columns to Fit"), this, [=, this] { for (int c = 0; c < h->count(); ++c) if (!h->isSectionHidden(c)) tree->resizeColumnToContents(c); });
+    m->addSeparator();
+    using K = KDirModel;
+    for (int c : headed ? QList<int>{K::Name, K::Permissions, K::Owner, K::Size, K::Type, K::ModifiedTime, K::Group} : QList<int>{K::Name, K::ModifiedTime, K::Type, K::Size, K::Group, K::Permissions, K::Owner}) {
+        auto *a = m->addAction(sorted->headerData(c, Qt::Horizontal, Qt::DisplayRole).toString());
+        a->setCheckable(true), a->setChecked(!h->isSectionHidden(c)), a->setEnabled(c != K::Name);
+        connect(a, &QAction::toggled, this, [=, this](bool on) {
+            h->setSectionHidden(c, !on);
+            if (on && h->sectionSize(c) < 60) h->resizeSection(c, 140);
+            keepColumns();
+        });
+    }
+    showMenu(m, this, mapFromGlobal(at));
 }
 
 void Explorer::contextMenu(QPoint at) {
@@ -1420,7 +1527,7 @@ void Explorer::contextMenu(QPoint at) {
         m->addAction(tr("Refresh"), this, &Explorer::reload);
         if (url.isLocalFile()) {
             m->addSeparator();
-            m->addAction(tr("Paste"), this, [this] { files::paste(url, this); })->setEnabled(files::canPaste());
+            m->addAction(tr("Paste"), this, [this] { files::paste(url, this, false, [this](const auto &l) { choose(l); }); })->setEnabled(files::canPaste());
             m->addAction(tr("Paste shortcut"), this, [this] { files::paste(url, this, true); })->setEnabled(files::canPaste());
             m->addSeparator();
             if (QGuiApplication::keyboardModifiers() & Qt::ShiftModifier) {
@@ -1429,7 +1536,7 @@ void Explorer::contextMenu(QPoint at) {
             }
             files::newMenu(m->addMenu(tr("New")), url, this, [this](const QUrl &u) { made(u); });
         }
-        if (url.scheme() == u"trash") m->addAction(tr("Empty Recycle Bin"), this, [this] { files::emptyTrash(this); });
+        if (url.scheme() == u"trash") m->addSeparator(), m->addAction(tr("Empty Recycle Bin"), this, [this] { files::emptyTrash(this); })->setEnabled(sorted->rowCount());
         m->addSeparator();
         m->addAction(tr("Properties"), this, [this] { files::properties({url}, this); });
     }
@@ -1447,6 +1554,20 @@ void Explorer::made(const QUrl &u) {
     view()->setCurrentIndex(i);
     view()->scrollTo(i);
     QTimer::singleShot(0, this, &Explorer::rename);
+}
+
+void Explorer::choose(QList<QUrl> l) {
+    fresh.clear();
+    if (l.first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash) != url) return;
+    QItemSelection s;
+    for (const auto &u : l) {
+        const auto i = sorted->mapFromSource(model->indexForUrl(u));
+        if (!i.isValid()) return void(fresh = std::move(l));
+        s.select(i, i.siblingAtColumn(sorted->columnCount() - 1));
+    }
+    view()->selectionModel()->setCurrentIndex(s.first().topLeft(), QItemSelectionModel::NoUpdate);
+    view()->selectionModel()->select(s, QItemSelectionModel::ClearAndSelect);
+    view()->scrollTo(s.first().topLeft());
 }
 
 void Explorer::details() {
@@ -1492,7 +1613,12 @@ void Explorer::details() {
         const auto x = view()->selectionModel()->currentIndex().siblingAtColumn(0);
         const QIcon icon = i.isDir() ? files::iconFor(i.url()) : x.isValid() ? x.data(Qt::DecorationRole).value<QIcon>() : look::icon(i.iconName());
         f->picture = look::pixmap(icon.isNull() ? look::icon(i.iconName()) : icon, 48, this);
-        f->title = i.text(), f->kind = files::type(i);
+        f->title = files::title(i), f->kind = files::type(i);
+        if (url.scheme() == u"trash") {
+            f->facts << qMakePair(tr("Original location:"), files::origin(i)) << qMakePair(tr("Date deleted:"), when(files::buried(i)));
+            if (!i.isDir()) f->facts << qMakePair(tr("Size:"), files::bytes(qint64(i.size())));
+            return f->update();
+        }
         f->facts << qMakePair(tr("Date modified:"), when(i.time(KFileItem::ModificationTime)));
         if (!i.isDir()) f->facts << qMakePair(tr("Size:"), files::bytes(qint64(i.size())));
         if (i.time(KFileItem::CreationTime).isValid()) f->facts << qMakePair(tr("Date created:"), when(i.time(KFileItem::CreationTime)));
@@ -1670,7 +1796,7 @@ bool Explorer::eventFilter(QObject *o, QEvent *e) {
         const QUrl to = !i.isNull() && i.isDir() ? i.url() : url;
         d->accept();
         if (urls.contains(to) || (to == url && !urls.isEmpty() && urls.first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash) == url && !(d->modifiers() & Qt::ControlModifier))) return true;
-        files::transfer(urls, to, files::guess(urls, to, d->modifiers()), this);
+        files::transfer(urls, to, files::guess(urls, to, d->modifiers()), this, [this](const auto &l) { choose(l); });
         return true;
     }
     default: return false;

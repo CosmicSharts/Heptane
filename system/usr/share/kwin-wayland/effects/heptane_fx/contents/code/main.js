@@ -4,6 +4,7 @@ const out = QEasingCurve.OutCubic, into = QEasingCurve.InCubic;
 
 const framed = w => w.hasDecoration || (w.managed && !w.popupWindow && (w.normalWindow || w.dialog) && !w.skipSwitcher);
 const panel = w => !w.hasDecoration && w.normalWindow && w.skipSwitcher;
+let bare = false;
 const busy = () => effects.hasActiveFullScreenEffect;
 
 function run(w, curve, ms, animations) {
@@ -34,9 +35,15 @@ function closed(w) {
     animate(keep);
 }
 
+function clear(on) {
+    bare = on;
+    for (const w of effects.stackingOrder)
+        if (w.visible && (framed(w) || w.popupWindow || w.dialog)) run(w, on ? into : out, 200, [{type: Effect.Opacity, from: on ? 1 : 0, to: on ? 0 : 1}]);
+}
+
 function shrink(w, name, other, curve, away) {
     const to = w.iconGeometry, g = w.geometry;
-    if (busy() || !to.width || !to.height) return;
+    if (bare || busy() || !to.width || !to.height) return;
     if (w[other]) {
         if (redirect(w[other], Effect.Backward)) return;
         stop(w, other);
@@ -53,5 +60,6 @@ function shrink(w, name, other, curve, away) {
 }
 
 effect.animationEnded.connect(w => w.setData(Effect.WindowForceBlurRole, null));
+effects.showingDesktopChanged.connect(clear);
 effects.windowAdded.connect(added);
 effects.windowClosed.connect(closed);

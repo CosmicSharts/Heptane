@@ -1,4 +1,4 @@
-#include "shell.h"
+#include "files.h"
 #include <KServiceGroup>
 #include <KSycoca>
 #include <QtConcurrent>
@@ -108,7 +108,7 @@ static QStringList favourites() {
     QStringList l = pinned;
     auto used = settings("Used");
     QList<QPair<int, QString>> top;
-    for (const auto &k : used.keyList()) top << qMakePair(-used.readEntry(k, 0), k);
+    if (settings("Start").readEntry("Recent", true)) for (const auto &k : used.keyList()) top << qMakePair(-used.readEntry(k, 0), k);
     std::ranges::sort(top);
     for (const auto &t : std::as_const(top)) if (!l.contains(t.second)) l << t.second;
     for (const auto &d : settings("Start").readEntry("Default", QStringList())) if (!l.contains(d)) l << d;
@@ -160,7 +160,7 @@ void Start::find(const QString &raw) {
         if (view == Search) setView(Home);
         return;
     }
-    view = Search;
+    if (view != Search) view = Search, glass();
     bar->hide();
     rows.clear();
     const int room = list().height() / 22;
@@ -175,6 +175,12 @@ void Start::find(const QString &raw) {
         const auto at = s.indexOf(text, 0, Qt::CaseInsensitive);
         return at == 0 ? 0 : at > 0 && !s[at - 1].isLetterOrNumber() ? 1 : at > 0 ? 2 : 3;
     };
+
+    if (text.contains(u':') || text.contains(u'/') || text.contains(u'\\'))
+        if (const QUrl u = files::parse(text); u.isLocalFile() && QFileInfo::exists(u.toLocalFile())) {
+            const KFileItem i(u);
+            rows << Row{.text = i.isDir() ? tr("File Folder (1)") : tr("Files (1)"), .header = true} << Row{.text = files::label(u), .icon = i.isDir() ? files::iconFor(u) : look::icon(i.iconName(), QStringLiteral("text-x-generic")), .url = u};
+        }
 
     QList<QPair<int, Row>> programs;
     for (const auto &s : KService::allServices()) {
@@ -396,7 +402,7 @@ void Start::run(int i) {
     const QString typed = box->text().trimmed();
     dismiss();
     if (r.app) return launch(r.app);
-    if (r.page == QLatin1String("!")) return typed.contains(u'/') && !typed.contains(u' ') ? open(QUrl::fromUserInput(typed, QDir::homePath())) : command(typed);
+    if (r.page == QLatin1String("!")) return void(runLine(typed));
     if (!r.page.isEmpty()) return control(r.page);
     open(r.url);
 }

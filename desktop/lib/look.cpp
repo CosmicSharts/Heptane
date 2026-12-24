@@ -425,37 +425,104 @@ QPushButton *glassy(const QString &text, QWidget *parent) {
     return b;
 }
 
-QMessageBox::StandardButton ask(QWidget *on, const QString &title, const QString &head, const QList<QPair<QString, QMessageBox::StandardButton>> &buttons, const QString &note) {
-    QDialog d(on);
-    d.setWindowTitle(title);
-    auto *v = new QVBoxLayout(&d);
+Dialog::Dialog(const QString &title, int width, QWidget *parent) : QDialog(parent) {
+    setWindowTitle(title + QChar(0x2061));
+    auto *v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0), v->setSpacing(0);
-    auto *top = new QWidget;
-    top->setAutoFillBackground(true), top->setBackgroundRole(QPalette::Base);
-    auto *t = new QVBoxLayout(top);
-    t->setContentsMargins(11, 12, 24, 18);
-    auto *h = new QLabel(head);
-    h->setFont(look::font(12));
-    h->setStyleSheet(QStringLiteral("color:#003399"));
-    h->setWordWrap(true), h->setMinimumWidth(330);
-    t->addWidget(h);
-    if (!note.isEmpty()) {
-        auto *n = new QLabel(note);
-        n->setWordWrap(true);
-        t->addWidget(n);
+    body = new QVBoxLayout;
+    body->setContentsMargins(20, 14, 20, 16), body->setSpacing(7);
+    base = new QWidget;
+    base->setFixedWidth(width);
+    foot = new QHBoxLayout(base);
+    foot->setContentsMargins(12, 10, 12, 10), foot->setSpacing(7);
+    v->addLayout(body), v->addWidget(base);
+    v->setSizeConstraint(QLayout::SetFixedSize);
+}
+
+QLabel *Dialog::head(const QString &text) {
+    auto *l = say(text);
+    l->setFont(look::font(12));
+    l->setStyleSheet(QStringLiteral("color:#003399"));
+    return l;
+}
+
+QLabel *Dialog::say(const QString &text) {
+    auto *l = new QLabel(text);
+    l->setWordWrap(true);
+    l->setFixedWidth(base->width() - 40);
+    body->addWidget(l);
+    return l;
+}
+
+QPushButton *Dialog::button(const QString &text, std::function<void()> go) {
+    auto *b = new QPushButton(text);
+    if (go) connect(b, &QPushButton::clicked, this, go);
+    foot->addWidget(b);
+    return b;
+}
+
+void Dialog::paintEvent(QPaintEvent *) {
+    QPainter p(this);
+    p.fillRect(0, 0, width(), base->y(), Qt::white);
+    p.fillRect(0, base->y(), width(), base->height(), QColor(0xf0f0f0));
+    p.fillRect(0, base->y(), width(), 1, QColor(0xdfdfdf));
+}
+
+Link::Link(const QString &title, const QString &note, const QIcon &icon, QWidget *parent) : QPushButton(title, parent), note(note) {
+    setIcon(icon.isNull() ? look::icon(QStringLiteral("go-next")) : icon);
+    QSizePolicy s(QSizePolicy::Preferred, QSizePolicy::Preferred);
+    s.setHeightForWidth(true);
+    setSizePolicy(s);
+    setAttribute(Qt::WA_Hover);
+}
+
+void Link::setNote(const QString &text) { note = text, updateGeometry(), update(); }
+void Link::setCard(const QPixmap &p, const QStringList &l) { face = p, lines = l, updateGeometry(); }
+
+int Link::heightForWidth(int w) const {
+    const QFontMetrics big(look::font(12)), small(look::font());
+    const QRect room(0, 0, w - 46, 9999);
+    int h = 9 + big.boundingRect(room, Qt::TextWordWrap, text()).height();
+    if (!note.isEmpty()) h += 3 + small.boundingRect(room, Qt::TextWordWrap, note).height();
+    if (!lines.isEmpty()) h += 9 + std::max(int(face.deviceIndependentSize().height()), int(lines.size()) * small.height());
+    return h + 10;
+}
+
+void Link::paintEvent(QPaintEvent *) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const bool over = isEnabled() && underMouse(), press = isDown() && over;
+    if (const qreal f = Fade::value(this, 0, over, this, 180); f > 0) {
+        p.setOpacity(f);
+        if (press) panel(&p, rect(), 3, vertical(rect(), {{0, 0xfff0f0f0}, {1, 0xfff6f6f6}}), 0xffc6c6c6);
+        else panel(&p, rect(), 3, vertical(rect(), {{0, 0xffffffff}, {1, 0xfff2f2f2}}), 0xffc6c6c6, 0xffffffff);
+        p.setOpacity(1);
     }
-    v->addWidget(top, 1);
-    auto *row = new QHBoxLayout;
-    row->setContentsMargins(11, 10, 11, 10), row->setSpacing(7);
-    row->addStretch();
+    if (!over && (isDefault() || hasFocus())) panel(&p, rect(), 3, Qt::NoBrush, 0xffa8dcf4, 0x80d6f1fb);
+    const QFont big = look::font(12), small = look::font();
+    const QColor ink = !isEnabled() ? QColor(0x838383) : press ? QColor(0x002266) : over ? QColor(0x0a5ad0) : QColor(0x003399);
+    p.drawPixmap(10, 10, pixmap(icon(), 20, this));
+    p.setPen(ink);
+    p.setFont(big);
+    QRect at(36, 8, width() - 46, height()), used;
+    p.drawText(at, Qt::TextWordWrap, text(), &used);
+    p.setFont(small);
+    p.setPen(isEnabled() ? QColor(0x151c55) : QColor(0x838383));
+    at.moveTop(used.bottom() + 3);
+    if (!note.isEmpty()) p.drawText(at, Qt::TextWordWrap, note, &used);
+    if (lines.isEmpty()) return;
+    const int y = used.bottom() + 10, line = p.fontMetrics().height(), wide = int(face.deviceIndependentSize().width());
+    p.drawPixmap(at.left(), y, face);
+    for (int i = 0; i < lines.size(); ++i) p.drawText(QRect(at.left() + wide + 10, y + i * line, width() - at.left() - wide - 20, line), Qt::AlignVCenter, p.fontMetrics().elidedText(lines[i], Qt::ElideMiddle, width() - at.left() - wide - 20));
+}
+
+QMessageBox::StandardButton ask(QWidget *on, const QString &title, const QString &head, const QList<QPair<QString, QMessageBox::StandardButton>> &buttons, const QString &note) {
+    Dialog d(title, 366, on);
+    d.head(head);
+    if (!note.isEmpty()) d.say(note);
+    d.foot->addStretch();
     auto said = QMessageBox::Cancel;
-    for (const auto &[text, code] : buttons) {
-        auto *b = new QPushButton(text);
-        QObject::connect(b, &QPushButton::clicked, &d, [&d, &said, code] { said = code, d.accept(); });
-        row->addWidget(b);
-    }
-    v->addLayout(row);
-    d.layout()->setSizeConstraint(QLayout::SetFixedSize);
+    for (const auto &[text, code] : buttons) d.button(text, [&d, &said, code] { said = code, d.accept(); });
     d.exec();
     return said;
 }

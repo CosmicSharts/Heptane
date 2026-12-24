@@ -6,16 +6,11 @@
 #include <KIO/DirectorySizeJob>
 #include <KIO/EmptyTrashJob>
 #include <KIO/FileUndoManager>
-#include <KIO/JobTracker>
-#include <KIO/JobUiDelegate>
-#include <KIO/JobUiDelegateFactory>
 #include <KIO/MkdirJob>
-#include <KIO/OpenWithHandlerInterface>
 #include <KIO/PasteJob>
 #include <KIO/RestoreJob>
 #include <KIO/SimpleJob>
-#include <KIO/WidgetsAskUserActionHandler>
-#include <KJobTrackerInterface>
+#include <KIO/StatJob>
 #include <KUrlMimeData>
 #include <Solid/Block>
 #include <Solid/Device>
@@ -29,20 +24,6 @@
 #include <sys/stat.h>
 
 static QString tr(const char *s) { return QCoreApplication::translate("Files", s); }
-
-static QLabel *heading(const QString &text, qreal pt = 12) {
-    auto *l = new QLabel(text);
-    l->setFont(look::font(pt));
-    l->setWordWrap(true);
-    l->setStyleSheet(QStringLiteral("color:#003399"));
-    return l;
-}
-
-QPushButton *commandLink(const QString &title, const QString &text, const QIcon &icon) {
-    auto *b = new QCommandLinkButton(title, text);
-    b->setIcon(icon.isNull() ? look::icon(QStringLiteral("go-next")) : icon);
-    return b;
-}
 
 QString Drive::title() const {
     const QString name = !label.isEmpty() ? label : kind == Optical ? tr("DVD Drive") : kind == Removable ? tr("Removable Disk") : tr("Local Disk");
@@ -125,10 +106,42 @@ QString type(const KFileItem &i) {
         const QString ext = QFileInfo(i.name()).suffix().toUpper();
         return ext.isEmpty() ? tr("File") : tr("%1 File").arg(ext);
     }
-    if (i.mimetype() == u"text/plain") return tr("Text Document");
+    static const QHash<QString, const char *> known{
+        {"text/plain", "Text Document"}, {"text/x-log", "Text Document"}, {"application/x-bat", "Batch File"}, {"application/zip", "Compressed (zipped) Folder"}, {"application/rtf", "Rich Text Document"},
+        {"image/bmp", "Bitmap image"}, {"image/x-ms-bmp", "Bitmap image"}, {"image/x-icon", "Icon"}, {"image/vnd.microsoft.icon", "Icon"}, {"text/html", "HTML Document"}, {"application/xml", "XML Document"}, {"text/xml", "XML Document"},
+        {"text/css", "Cascading Style Sheet Document"}, {"application/javascript", "JavaScript File"}, {"text/javascript", "JavaScript File"}, {"audio/mpeg", "MP3 Format Sound"}, {"audio/x-wav", "Wave Sound"}, {"audio/vnd.wave", "Wave Sound"},
+        {"video/mp4", "MP4 Video"}, {"video/x-msvideo", "Video Clip"}, {"application/x-executable", "Application"}, {"application/x-sharedlib", "Application Extension"}, {"application/x-ms-dos-executable", "Application"},
+        {"application/vnd.microsoft.portable-executable", "Application"}, {"application/x-cd-image", "Disc Image File"}, {"application/vnd.efi.iso", "Disc Image File"}, {"font/ttf", "TrueType font file"}, {"font/otf", "OpenType font file"},
+        {"application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Microsoft Word Document"}, {"application/msword", "Microsoft Word 97 - 2003 Document"},
+        {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Microsoft Excel Worksheet"}, {"application/vnd.ms-excel", "Microsoft Excel 97-2003 Worksheet"},
+        {"application/vnd.openxmlformats-officedocument.presentationml.presentation", "Microsoft PowerPoint Presentation"}, {"application/vnd.ms-powerpoint", "Microsoft PowerPoint 97-2003 Presentation"}, {"application/pdf", "PDF Document"}, {"application/x-desktop", "Shortcut"}};
+    if (const auto *k = known.value(i.mimetype())) return tr(k);
     s[0] = s[0].toUpper();
     return s;
 }
+
+QString suffix(const QString &name) {
+    if (name.endsWith(QLatin1String(".desktop"))) return name.size() > 8 ? QStringLiteral(".desktop") : QString();
+    if (!settings("Explorer").readEntry("HideExtensions", true)) return {};
+    static const QMimeDatabase db;
+    const QString s = db.suffixForFileName(name);
+    return s.isEmpty() || s.size() + 1 >= name.size() ? QString() : name.right(s.size() + 1);
+}
+
+QString title(const KFileItem &i) {
+    if (i.isDir()) return i.text();
+    if (i.isDesktopFile() && i.isLocalFile()) {
+        static QHash<QString, QPair<QDateTime, QString>> known;
+        auto &k = known[i.localPath()];
+        const auto t = i.time(KFileItem::ModificationTime);
+        if (k.second.isEmpty() || k.first != t) k = {t, KDesktopFile(i.localPath()).readName()};
+        if (!k.second.isEmpty()) return k.second;
+    }
+    return i.text().chopped(suffix(i.text()).size());
+}
+
+QString origin(const KFileItem &i) { return shown(QUrl::fromLocalFile(QFileInfo(i.entry().stringValue(KIO::UDSEntry::UDS_EXTRA)).path())); }
+QDateTime buried(const KFileItem &i) { return QDateTime::fromString(i.entry().stringValue(KIO::UDSEntry::UDS_EXTRA + 1), Qt::ISODate); }
 
 QString bytes(qint64 n) {
     if (n < 1024) return tr("%1 bytes").arg(n);
@@ -159,6 +172,23 @@ QString shown(const QUrl &u) {
     return QStringLiteral("C:") + p.replace(u'/', u'\\');
 }
 
+static QString exact(const QString &path) {
+    if (QFileInfo::exists(path)) return path;
+    QString at = QStringLiteral("/");
+    for (const auto &part : path.split(u'/', Qt::SkipEmptyParts)) {
+        if (QFileInfo::exists(at + part)) {
+            at += part + u'/';
+            continue;
+        }
+        const auto names = QDir(at).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+        const auto it = std::ranges::find_if(names, [&](const QString &n) { return !n.compare(part, Qt::CaseInsensitive); });
+        if (it == names.end()) return path;
+        at += *it + u'/';
+    }
+    at.chop(1);
+    return at;
+}
+
 QUrl parse(const QString &text, const QUrl &base) {
     QString s = text.trimmed();
     if (s.size() > 1 && s.startsWith(u'"') && s.endsWith(u'"')) s = s.mid(1, s.size() - 2);
@@ -174,14 +204,15 @@ QUrl parse(const QString &text, const QUrl &base) {
         const QChar l = s[0].toUpper();
         if (l == u'C') {
             if (rest.startsWith(QLatin1String("/users"), Qt::CaseInsensitive)) rest = QStringLiteral("/home") + rest.mid(6);
-            return QUrl::fromLocalFile(rest.isEmpty() ? QStringLiteral("/") : rest);
+            return QUrl::fromLocalFile(rest.isEmpty() ? QStringLiteral("/") : exact(rest));
         }
-        for (const auto &d : drives()) if (d.letter == l && d.mounted) return QUrl::fromLocalFile(d.path + rest);
+        for (const auto &d : drives()) if (d.letter == l && d.mounted) return QUrl::fromLocalFile(exact(d.path + rest));
         return {};
     }
     s.replace(QStringLiteral("\\"), QStringLiteral("/"));
     if (s == u"~" || s.startsWith(u"~/")) s = QDir::homePath() + s.mid(1);
-    return QUrl::fromUserInput(s, base.isLocalFile() ? base.toLocalFile() : QDir::homePath(), QUrl::AssumeLocalFile);
+    const QUrl u = QUrl::fromUserInput(s, base.isLocalFile() ? base.toLocalFile() : QDir::homePath(), QUrl::AssumeLocalFile);
+    return u.isLocalFile() ? QUrl::fromLocalFile(exact(u.toLocalFile())) : u;
 }
 
 QString label(const QUrl &u) {
@@ -196,13 +227,14 @@ QString label(const QUrl &u) {
     if (p == u"/home") return tr("Users");
     if (QFile::exists(p + "/.directory"))
         if (const QString n = KDesktopFile(p + "/.directory").readName(); !n.isEmpty()) return n;
-    return QFileInfo(p).fileName();
+    const QFileInfo f(p);
+    return f.isDir() ? f.fileName() : title(KFileItem(u));
 }
 
 QIcon iconFor(const QUrl &u) {
     if (!u.isLocalFile()) {
         static const QHash<QString, QString> h{{"computer", "computer"}, {"libraries", "library"}, {"games", "applications-games"}, {"trash", "user-trash"}, {"network", "network-workgroup"}, {"smb", "network-server"}, {"control", "preferences-system"}};
-        return look::icon(h.value(u.scheme(), QStringLiteral("folder")));
+        return look::icon(u.scheme() == u"trash" && u.path().size() > 1 ? QStringLiteral("folder") : h.value(u.scheme(), QStringLiteral("folder")));
     }
     const QString p = QDir::cleanPath(u.toLocalFile());
     for (const auto &d : drives()) if (d.mounted && p == d.path) return look::icon(d.icon());
@@ -249,240 +281,14 @@ bool archive(const KFileItem &i) {
     return l.contains(i.mimetype());
 }
 
-class Progress : public QDialog {
-public:
-    explicit Progress(KJob *j) : job(j) {
-        setAttribute(Qt::WA_DeleteOnClose);
-        setWindowTitle(tr("Preparing..."));
-        setWindowIcon(look::icon(QStringLiteral("edit-copy")));
-        setFixedWidth(450);
-        auto *v = new QVBoxLayout(this);
-        v->setContentsMargins(0, 0, 0, 0);
-        v->setSpacing(0);
-        auto *top = new QWidget;
-        top->setAutoFillBackground(true);
-        auto pal = top->palette();
-        pal.setColor(QPalette::Window, Qt::white);
-        top->setPalette(pal);
-        auto *t = new QVBoxLayout(top);
-        t->setContentsMargins(22, 14, 22, 16);
-        head = heading(tr("Preparing..."));
-        where = new QLabel;
-        details = new QLabel;
-        left = new QLabel(tr("Calculating time remaining..."));
-        bar = new QProgressBar;
-        bar->setTextVisible(false);
-        bar->setRange(0, 0);
-        bar->setFixedHeight(16);
-        for (QWidget *w : std::initializer_list<QWidget *>{head, where, details, left, bar}) t->addWidget(w), t->setSpacing(6);
-        details->hide();
-        v->addWidget(top);
-        auto *foot = new QHBoxLayout;
-        foot->setContentsMargins(14, 9, 14, 9);
-        auto *more = new QToolButton;
-        more->setAutoRaise(true);
-        more->setText(tr("More details"));
-        connect(more, &QToolButton::clicked, this, [=, this] { details->setVisible(!details->isVisible()); more->setText(details->isVisible() ? tr("Fewer details") : tr("More details")); adjustSize(); });
-        auto *stop = new QPushButton(tr("Cancel"));
-        connect(stop, &QPushButton::clicked, this, [this] { if (job) job->kill(KJob::EmitResult); });
-        foot->addWidget(more), foot->addStretch(), foot->addWidget(stop);
-        v->addLayout(foot);
-
-        connect(job, &KJob::description, this, [this](KJob *, const QString &title, const QPair<QString, QString> &a, const QPair<QString, QString> &b) { verb = title, from = QUrl(a.second), to = QUrl(b.second); refresh(); });
-        connect(job, &KJob::totalAmountChanged, this, [this] { refresh(); });
-        connect(job, &KJob::processedAmountChanged, this, [this] { refresh(); });
-        connect(job, &KJob::percentChanged, this, [this](KJob *, unsigned long p) { bar->setRange(0, 100); bar->setValue(int(p)); setWindowTitle(tr("%1% complete").arg(p)); });
-        connect(job, &KJob::speed, this, [this](KJob *, unsigned long s) { speed = s; refresh(); });
-        connect(job, &KJob::finished, this, &QWidget::close);
-        QTimer::singleShot(700, this, [this] { if (job && !job->isSuspended()) show(); });
-    }
-
-protected:
-    void closeEvent(QCloseEvent *e) override {
-        if (job) job->kill(KJob::EmitResult);
-        QDialog::closeEvent(e);
-    }
-
-private:
-    void refresh() {
-        if (!isVisible() && clock.isValid() && clock.elapsed() < 100) return;
-        clock.start();
-        const qint64 size = job->totalAmount(KJob::Bytes), done = job->processedAmount(KJob::Bytes);
-        const qint64 n = std::max<qint64>(job->totalAmount(KJob::Files), 1) + job->totalAmount(KJob::Directories);
-        const QString what = verb.contains(QLatin1String("elet")) ? tr("Deleting") : verb.contains(QLatin1String("ov")) ? tr("Moving") : tr("Copying");
-        head->setText(n == 1 ? tr("%1 1 item (%2)").arg(what, bytes(size)) : tr("%1 %2 items (%3)").arg(what).arg(n).arg(bytes(size)));
-        const auto name = [](const QUrl &u) { return QStringLiteral("<b>%1</b>").arg(label(u.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash)).toHtmlEscaped()); };
-        if (!from.isEmpty()) where->setText(to.isEmpty() ? tr("from %1").arg(name(from)) : tr("from %1 to %2").arg(name(from), name(to)));
-        details->setText(tr("Name: %1\nItems remaining: %2 (%3)\nSpeed: %4/second").arg(from.fileName()).arg(n - job->processedAmount(KJob::Files) - job->processedAmount(KJob::Directories)).arg(bytes(size - done), bytes(speed)));
-        if (speed > 0 && size > 0) {
-            const qint64 s = (size - done) / speed;
-            left->setText(s < 5 ? tr("About 5 seconds remaining") : s < 60 ? tr("About %1 seconds remaining").arg((s + 4) / 5 * 5) : s < 120 ? tr("About 1 minute remaining") : s < 7200 ? tr("About %1 minutes remaining").arg(s / 60) : tr("About %1 hours remaining").arg(s / 3600));
-        }
-    }
-    QPointer<KJob> job;
-    QLabel *head, *where, *details, *left;
-    QProgressBar *bar;
-    QString verb;
-    QUrl from, to;
-    qint64 speed = 0;
-    QElapsedTimer clock;
-};
-
-class Tracker : public KJobTrackerInterface {
-public:
-    void registerJob(KJob *job) override { new Progress(job); }
-    void unregisterJob(KJob *) override {}
-};
-
 static QLabel *card(const KFileItem &i, const QString &extra = {}) {
-    auto *l = new QLabel(QStringLiteral("<b>%1</b><br>%2%3%4").arg(i.name().toHtmlEscaped(), type(i).toHtmlEscaped(), i.isDir() ? QString() : tr("<br>Size: %1").arg(bytes(qint64(i.size()))), tr("<br>Date modified: %1").arg(brief(i.time(KFileItem::ModificationTime)))) + extra);
+    auto *l = new QLabel(QStringLiteral("<b>%1</b><br>%2%3%4").arg(title(i).toHtmlEscaped(), type(i).toHtmlEscaped(), i.isDir() ? QString() : tr("<br>Size: %1").arg(bytes(qint64(i.size()))), tr("<br>Date modified: %1").arg(brief(i.time(KFileItem::ModificationTime)))) + extra);
     return l;
 }
 
-static QUrl suggested(const QUrl &dest) {
-    const QFileInfo i(dest.path());
-    QUrl u = dest;
-    for (int n = 2; n == 2 || QFileInfo::exists(u.path()); ++n) u.setPath(i.path() + u'/' + i.completeBaseName() + QStringLiteral(" (%1)").arg(n) + (i.suffix().isEmpty() ? QString() : u'.' + i.suffix()));
-    return u;
-}
-
-class Ask : public KIO::WidgetsAskUserActionHandler {
-public:
-    using WidgetsAskUserActionHandler::WidgetsAskUserActionHandler;
-    void askUserRename(KJob *job, const QString &title, const QUrl &src, const QUrl &dest, KIO::RenameDialog_Options o, KIO::filesize_t, KIO::filesize_t, const QDateTime &, const QDateTime &, const QDateTime &, const QDateTime &) override {
-        const bool dir = o & KIO::RenameDialog_DestIsDirectory, move = job && title.contains(QLatin1String("ov"));
-        if (src == dest) {
-            QUrl u = dest;
-            const QString folder = dest.adjusted(QUrl::RemoveFilename).toLocalFile(), stem = dir ? dest.fileName() : QFileInfo(dest.fileName()).completeBaseName(), ext = dir ? QString() : QFileInfo(dest.fileName()).suffix();
-            QString name;
-            int n = 1;
-            do name = stem + (n == 1 ? tr(" - Copy") : tr(" - Copy (%1)").arg(n)) + (ext.isEmpty() ? QString() : u'.' + ext), ++n;
-            while (QFile::exists(folder + name));
-            u.setPath(folder + name);
-            QMetaObject::invokeMethod(this, [=, this] { Q_EMIT askUserRenameResult(KIO::Result_Rename, u, job); }, Qt::QueuedConnection);
-            return;
-        }
-        auto *d = new QDialog(KJobWidgets_window(job));
-        d->setAttribute(Qt::WA_DeleteOnClose);
-        d->setWindowTitle(dir ? tr("Confirm Folder Replace") : move ? tr("Move File") : tr("Copy File"));
-        d->setFixedWidth(500);
-        auto *v = new QVBoxLayout(d);
-        v->setContentsMargins(18, 14, 18, 14);
-        v->addWidget(heading(dir ? tr("This destination already contains a folder named '%1'.").arg(dest.fileName()) : tr("There is already a file with the same name in this location.")));
-        v->addWidget(new QLabel(dir ? tr("Do you still want to merge this folder with this one?") : tr("Click the file you want to keep")));
-        auto *all = new QCheckBox(tr("Do this for all conflicts"));
-        all->setVisible(o & KIO::RenameDialog_MultipleItems);
-        auto answer = [=, this](KIO::RenameDialog_Result one, KIO::RenameDialog_Result many) { return [=, this] {
-            Q_EMIT askUserRenameResult(all->isChecked() ? many : one, suggested(dest), job);
-            d->setProperty("done", true);
-            d->close();
-        }; };
-        const KFileItem a(src), b(dest);
-        auto text = [](const KFileItem &i) { return QStringLiteral("%1\n%2\n%3").arg(i.name(), tr("Size: %1").arg(bytes(qint64(i.size()))), tr("Date modified: %1").arg(brief(i.time(KFileItem::ModificationTime)))); };
-        auto add = [&](const QString &t, const QString &s, const QIcon &i, auto fn) {
-            auto *l = commandLink(t, s, i);
-            connect(l, &QPushButton::clicked, d, fn);
-            v->addWidget(l);
-        };
-        add(dir ? tr("Yes") : move ? tr("Move and Replace") : tr("Copy and Replace"), dir ? QString() : tr("Replace the file in the destination folder with the file you are %1:").arg(move ? tr("moving") : tr("copying")) + u'\n' + text(a), look::icon(a.iconName()), answer(KIO::Result_Overwrite, KIO::Result_OverwriteAll));
-        add(move ? tr("Don't move") : tr("Don't copy"), dir ? QString() : tr("No files will be changed. Leave this file in the destination folder:") + u'\n' + text(b), look::icon(b.iconName()), answer(KIO::Result_Skip, KIO::Result_AutoSkip));
-        if (!dir) add(move ? tr("Move, but keep both files") : tr("Copy, but keep both files"), tr("The file you are %1 will be renamed \"%2\"").arg(move ? tr("moving") : tr("copying"), suggested(dest).fileName()), {}, answer(KIO::Result_Rename, KIO::Result_AutoRename));
-        auto *row = new QHBoxLayout;
-        auto *cancel = new QPushButton(tr("Cancel"));
-        connect(cancel, &QPushButton::clicked, d, &QDialog::close);
-        connect(d, &QDialog::finished, this, [=, this] { if (!d->property("done").toBool()) Q_EMIT askUserRenameResult(KIO::Result_Cancel, {}, job); });
-        row->addWidget(all), row->addStretch(), row->addWidget(cancel);
-        v->addLayout(row);
-        d->show();
-    }
-    void askUserDelete(const QList<QUrl> &urls, DeletionType how, ConfirmationType, QWidget *w) override {
-        KFileItemList items;
-        for (const auto &u : urls) items << KFileItem(u);
-        const bool one = items.size() == 1, dir = one && items.first().isDir();
-        QString title = one ? dir ? tr("Delete Folder") : tr("Delete File") : tr("Delete Multiple Items"), q;
-        if (how == EmptyTrash) title = tr("Delete Multiple Items"), q = tr("Are you sure you want to permanently delete all of these items?"), items.clear();
-        else if (how == Trash) q = one ? dir ? tr("Are you sure you want to move this folder to the Recycle Bin?") : tr("Are you sure you want to move this file to the Recycle Bin?") : tr("Are you sure you want to move these %1 items to the Recycle Bin?").arg(items.size());
-        else q = one ? dir ? tr("Are you sure you want to permanently delete this folder?") : tr("Are you sure you want to permanently delete this file?") : tr("Are you sure you want to permanently delete these %1 items?").arg(items.size());
-        const bool yes = confirm(w, title, q, items, how == Trash ? QStringLiteral("user-trash-full") : QStringLiteral("edit-delete"));
-        QMetaObject::invokeMethod(this, [=, this, w = QPointer<QWidget>(w)] { Q_EMIT askUserDeleteResult(yes, urls, how, w); }, Qt::QueuedConnection);
-    }
-
-private:
-    static QWidget *KJobWidgets_window(KJob *job) {
-        auto *d = job ? qobject_cast<KDialogJobUiDelegate *>(job->uiDelegate()) : nullptr;
-        return d ? d->window() : nullptr;
-    }
-};
-
-class Picker : public KIO::OpenWithHandlerInterface {
-public:
-    void promptUserForApplication(KJob *, const QList<QUrl> &urls, const QString &mime) override {
-        auto *d = new QDialog;
-        d->setAttribute(Qt::WA_DeleteOnClose);
-        d->setWindowTitle(tr("Open with"));
-        d->setFixedSize(480, 420);
-        auto *v = new QVBoxLayout(d);
-        v->addWidget(heading(tr("Choose the program you want to use to open this file:")));
-        if (!urls.isEmpty()) v->addWidget(new QLabel(tr("File: %1").arg(urls.first().fileName())));
-        auto *list = new QTreeWidget;
-        list->setHeaderHidden(true);
-        list->setIconSize({32, 32});
-        auto fill = [&](const QString &name, const KService::List &from, bool open) {
-            auto *g = new QTreeWidgetItem(list, {name});
-            for (const auto &s : from) {
-                auto *i = new QTreeWidgetItem(g, {s->name()});
-                i->setIcon(0, look::icon(s->icon(), QStringLiteral("application-x-executable")));
-                i->setData(0, Qt::UserRole, s->storageId());
-            }
-            g->setExpanded(open);
-            if (open && g->childCount()) list->setCurrentItem(g->child(0));
-        };
-        const auto best = KApplicationTrader::queryByMimeType(mime);
-        KService::List rest;
-        for (const auto &s : KService::allServices())
-            if (!s->noDisplay() && !s->exec().isEmpty() && (s->exec().contains(QLatin1String("%f"), Qt::CaseInsensitive) || s->exec().contains(QLatin1String("%u"), Qt::CaseInsensitive)) && !std::ranges::any_of(best, [&](const auto &b) { return b->storageId() == s->storageId(); })) rest << s;
-        std::ranges::sort(rest, [](const auto &a, const auto &b) { return a->name().localeAwareCompare(b->name()) < 0; });
-        fill(tr("Recommended Programs"), best, true);
-        fill(tr("Other Programs"), rest, best.isEmpty());
-        v->addWidget(list);
-        auto *always = new QCheckBox(tr("Always use the selected program to open this kind of file"));
-        always->setChecked(true);
-        v->addWidget(always);
-        auto *b = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-        v->addWidget(b);
-        auto pick = [=, this] {
-            const auto s = list->currentItem() ? KService::serviceByStorageId(list->currentItem()->data(0, Qt::UserRole).toString()) : KService::Ptr();
-            if (!s) return;
-            if (always->isChecked() && !mime.isEmpty()) KApplicationTrader::setPreferredService(mime, s);
-            d->setProperty("done", true);
-            d->accept();
-            Q_EMIT serviceSelected(s);
-        };
-        connect(b, &QDialogButtonBox::accepted, d, pick);
-        connect(list, &QTreeWidget::itemDoubleClicked, d, pick);
-        connect(b, &QDialogButtonBox::rejected, d, &QDialog::reject);
-        connect(d, &QDialog::finished, this, [=, this] { if (!d->property("done").toBool()) Q_EMIT canceled(); });
-        d->show();
-    }
-};
-
-class Delegate : public KIO::JobUiDelegate {
-public:
-    Delegate(KJobUiDelegate::Flags f, QWidget *w) : JobUiDelegate(f, w, {new Ask, new Picker}) {}
-    void showErrorMessage() override {
-        if (job() && job()->error() != KJob::KilledJobError && job()->error() != KIO::ERR_USER_CANCELED) QMessageBox::critical(window(), tr("Error"), job()->errorString());
-    }
-};
-
-class Factory : public KIO::JobUiDelegateFactory {
-public:
-    KJobUiDelegate *createDelegate() const override { return new Delegate(KJobUiDelegate::AutoHandlingDisabled, nullptr); }
-    KJobUiDelegate *createDelegate(KJobUiDelegate::Flags f, QWidget *w) const override { return new Delegate(f, w); }
-};
-
 void setup() {
-    KIO::setDefaultJobUiDelegateFactory(new Factory);
-    KIO::setJobTracker(new Tracker);
+    setupJobs();
+    if (auto g = KSharedConfig::openConfig(QStringLiteral("ktrashrc"), KConfig::SimpleConfig)->group(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/Trash")); !g.hasKey("LimitReachedAction")) g.writeEntry("LimitReachedAction", 1), g.sync();
     auto *n = Solid::DeviceNotifier::instance();
     auto refresh = [] { stale = true; };
     QObject::connect(n, &Solid::DeviceNotifier::deviceAdded, qApp, [refresh](const QString &udi) {
@@ -496,8 +302,6 @@ void setup() {
     });
     QObject::connect(n, &Solid::DeviceNotifier::deviceRemoved, qApp, refresh);
 }
-
-static void watch(KJob *job, QWidget *w) { job->setUiDelegate(new Delegate(KJobUiDelegate::AutoErrorHandlingEnabled, w)); }
 
 void clip(const QList<QUrl> &urls, bool cut) {
     if (urls.isEmpty()) return;
@@ -513,29 +317,62 @@ bool canPaste() {
     return m && (m->hasUrls() || m->hasImage());
 }
 
-void transfer(const QList<QUrl> &urls, const QUrl &into, Qt::DropAction how, QWidget *w) {
+static bool locked(const QUrl &folder) { return folder.isLocalFile() && QFileInfo(folder.toLocalFile()).isDir() && !QFileInfo(folder.toLocalFile()).isWritable(); }
+static QUrl up(const QUrl &u) { return u.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash); }
+static bool local(const QList<QUrl> &urls) { return std::ranges::all_of(urls, &QUrl::isLocalFile); }
+static QStringList paths(const QList<QUrl> &urls) {
+    QStringList l;
+    for (const auto &u : urls) l << u.toLocalFile();
+    return l;
+}
+
+void transfer(const QList<QUrl> &urls, const QUrl &into, Qt::DropAction how, QWidget *w, Placed done) {
     if (urls.isEmpty()) return;
     if (into.scheme() == u"trash") return trash(urls, w);
+    auto inside = [&](const QUrl &u) { return u == into || u.isParentOf(into); };
+    if (how != Qt::LinkAction && std::ranges::any_of(urls, inside)) {
+        QList<QUrl> rest = urls;
+        rest.removeIf(inside);
+        QList<QPair<QString, QMessageBox::StandardButton>> answers{{tr("Cancel"), QMessageBox::Cancel}};
+        if (!rest.isEmpty()) answers.prepend({tr("Skip"), QMessageBox::Ignore});
+        if (look::ask(w, tr("Interrupted Action"), tr("The destination folder is a subfolder of the source folder."), answers, {}) == QMessageBox::Ignore) transfer(rest, into, how, w, done);
+        return;
+    }
+    const bool from = how == Qt::MoveAction && locked(up(urls.first()));
+    if (local(urls) && how != Qt::LinkAction && (from || locked(into))) {
+        QList<QUrl> placed;
+        for (const auto &u : urls) placed << QUrl::fromLocalFile(into.toLocalFile() + u'/' + u.fileName());
+        for (const auto &u : std::as_const(placed))
+            if (QFileInfo::exists(u.toLocalFile()) && !confirm(w, tr("Copy File"), tr("There is already a file with the same name in this location.\n\nDo you want to replace it?"), {KFileItem(u)})) return;
+        const QString text = from ? tr("You'll need to provide administrator permission to move this file") : how == Qt::MoveAction ? tr("You'll need to provide administrator permission to move to this folder") : tr("You'll need to provide administrator permission to copy to this folder");
+        return elevate(w, from ? tr("File Access Denied") : tr("Destination Folder Access Denied"), text, from ? urls.first() : into, QStringList{how == Qt::MoveAction ? QStringLiteral("move") : QStringLiteral("copy"), into.toLocalFile()} + paths(urls), [=] { if (done) done(placed); });
+    }
     KIO::CopyJob *job = how == Qt::MoveAction ? KIO::move(urls, into) : how == Qt::LinkAction ? KIO::link(urls, into) : KIO::copy(urls, into);
     watch(job, w);
     KIO::FileUndoManager::self()->recordCopyJob(job);
+    if (!done) return;
+    const auto made = std::make_shared<QList<QUrl>>();
+    auto keep = [made, into](const QUrl &to) { if (up(to) == into.adjusted(QUrl::StripTrailingSlash) && !made->contains(to)) *made << to; };
+    QObject::connect(job, &KIO::CopyJob::copyingDone, job, [keep](KIO::Job *, const QUrl &, const QUrl &to) { keep(to); });
+    QObject::connect(job, &KIO::CopyJob::copyingLinkDone, job, [keep](KIO::Job *, const QUrl &, const QString &, const QUrl &to) { keep(to); });
+    QObject::connect(job, &KJob::result, w, [=] { if (!made->isEmpty()) done(*made); });
 }
 
-void paste(const QUrl &into, QWidget *w, bool links) {
+void paste(const QUrl &into, QWidget *w, bool links, Placed done) {
     const auto *m = QApplication::clipboard()->mimeData();
     if (!m) return;
     if (m->hasUrls()) {
         const bool cut = m->data(QStringLiteral("application/x-kde-cutselection")) == "1" || m->data(QStringLiteral("x-special/gnome-copied-files")).startsWith("cut");
         const auto urls = m->urls();
         if (links) return shortcut(urls, into, w);
-        transfer(urls, into, cut ? Qt::MoveAction : Qt::CopyAction, w);
+        transfer(urls, into, cut ? Qt::MoveAction : Qt::CopyAction, w, done);
         if (cut) QApplication::clipboard()->clear();
     } else if (m->hasImage()) {
         QString p;
         int n = 1;
         do p = into.toLocalFile() + (n == 1 ? tr("/Picture.png") : tr("/Picture (%1).png").arg(n)), ++n;
         while (QFile::exists(p));
-        qvariant_cast<QImage>(m->imageData()).save(p);
+        if (qvariant_cast<QImage>(m->imageData()).save(p) && done) done({QUrl::fromLocalFile(p)});
     }
 }
 
@@ -561,20 +398,35 @@ void dropMenu(const QList<QUrl> &urls, const QUrl &into, QWidget *w, QPoint at) 
 static void discard(const QList<QUrl> &urls, KIO::AskUserActionInterface::DeletionType how, QWidget *w) {
     using Q = KIO::AskUserActionInterface;
     if (urls.isEmpty() && how != Q::EmptyTrash) return;
-    auto *job = new KIO::DeleteOrTrashJob(urls, how, Q::ForceConfirmation, w);
+    if (!urls.isEmpty() && local(urls) && locked(up(urls.first()))) {
+        const KFileItem i(urls.first());
+        const bool one = urls.size() == 1;
+        if (!confirm(w, one ? i.isDir() ? tr("Delete Folder") : tr("Delete File") : tr("Delete Multiple Items"), one ? i.isDir() ? tr("Are you sure you want to permanently delete this folder?") : tr("Are you sure you want to permanently delete this file?") : tr("Are you sure you want to permanently delete these %1 items?").arg(urls.size()), KFileItemList{i}.mid(0, one), QStringLiteral("edit-delete"))) return;
+        return elevate(w, i.isDir() ? tr("Folder Access Denied") : tr("File Access Denied"), i.isDir() ? tr("You'll need to provide administrator permission to delete this folder") : tr("You'll need to provide administrator permission to delete this file"), urls.first(), QStringList{QStringLiteral("delete")} + paths(urls));
+    }
+    auto *job = new KIO::DeleteOrTrashJob(urls, how, how == Q::Trash && !settings("Trash").readEntry("Confirm", true) ? Q::DefaultConfirmation : Q::ForceConfirmation, w);
     watch(job, w);
     job->start();
 }
 
+static bool kept(const QUrl &u) {
+    if (!u.isLocalFile()) return false;
+    const QString p = u.toLocalFile();
+    const Drive *best = nullptr;
+    const auto l = drives();
+    for (const auto &d : l) if (d.mounted && (d.path == u"/" || p.startsWith(d.path + u'/')) && (!best || d.path.size() > best->path.size())) best = &d;
+    return !best || (best->kind == Drive::Fixed && !settings("Trash").readEntry("Skip", QStringList()).contains(best->path));
+}
+
 void trash(const QList<QUrl> &urls, QWidget *w) {
-    if (!urls.isEmpty() && urls.first().scheme() == u"trash") return erase(urls, w);
+    if (!urls.isEmpty() && !kept(urls.first())) return erase(urls, w);
     discard(urls, KIO::AskUserActionInterface::Trash, w);
 }
 void erase(const QList<QUrl> &urls, QWidget *w) { discard(urls, KIO::AskUserActionInterface::Delete, w); }
 void emptyTrash(QWidget *w) { discard({}, KIO::AskUserActionInterface::EmptyTrash, w); }
 void restore(const QList<QUrl> &urls, QWidget *w) { watch(KIO::restoreFromTrash(urls), w); }
 
-void rename(const QUrl &u, const QString &name, QWidget *w) {
+void rename(const QUrl &u, const QString &name, QWidget *w, Placed done) {
     if (name.isEmpty() || name == u.fileName()) return;
     if (name.contains(u'/')) return void(QMessageBox::critical(w, tr("Rename"), tr("A file name can't contain any of the following characters: /")));
     QUrl to = u.adjusted(QUrl::RemoveFilename);
@@ -582,6 +434,10 @@ void rename(const QUrl &u, const QString &name, QWidget *w) {
     const QString a = QFileInfo(u.fileName()).suffix(), b = QFileInfo(name).suffix();
     if (a != b && !a.isEmpty() && !QFileInfo(u.toLocalFile()).isDir() &&
         QMessageBox::warning(w, tr("Rename"), tr("If you change a file name extension, the file might become unusable.\n\nAre you sure you want to change it?"), QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes) return;
+    if (u.isLocalFile() && locked(up(u))) {
+        const bool dir = QFileInfo(u.toLocalFile()).isDir();
+        return elevate(w, dir ? tr("Folder Access Denied") : tr("File Access Denied"), dir ? tr("You'll need to provide administrator permission to rename this folder") : tr("You'll need to provide administrator permission to rename this file"), u, {QStringLiteral("rename"), u.toLocalFile(), to.toLocalFile()}, [=] { if (done) done({to}); });
+    }
     auto *job = KIO::moveAs(u, to, KIO::HideProgressInfo);
     watch(job, w);
     KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Rename, {u}, to, job);
@@ -612,14 +468,6 @@ void shortcut(const QList<QUrl> &urls, const QUrl &into, QWidget *) {
 }
 
 void undo(QWidget *) { if (KIO::FileUndoManager::self()->isUndoAvailable()) KIO::FileUndoManager::self()->undo(); }
-
-void openWith(const QList<QUrl> &urls, QWidget *) {
-    if (urls.isEmpty()) return;
-    auto *p = new Picker;
-    QObject::connect(p, &Picker::serviceSelected, p, [=](const KService::Ptr &s) { ::launch(s, urls); p->deleteLater(); });
-    QObject::connect(p, &Picker::canceled, p, &QObject::deleteLater);
-    p->promptUserForApplication(nullptr, urls, KFileItem(urls.first()).mimetype());
-}
 
 static void busy(const QString &title, const QString &program, const QStringList &args, const QString &folder, QWidget *w, std::function<void()> then) {
     auto *d = new QProgressDialog(title, tr("Cancel"), 0, 0, w);
@@ -669,6 +517,7 @@ void newMenu(QMenu *m, const QUrl &into, QWidget *w, Then made) {
     };
     m->addAction(look::icon(QStringLiteral("folder")), tr("Folder"), [=] {
         const QUrl u = fresh(tr("New folder"), {});
+        if (locked(into)) return elevate(w, tr("Destination Folder Access Denied"), tr("You'll need to provide administrator permission to continue"), into, {QStringLiteral("folder"), u.toLocalFile()}, [=] { if (made) made(u); });
         auto *job = KIO::mkdir(u);
         watch(job, w);
         KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Mkdir, {}, u, job);
@@ -769,15 +618,25 @@ void itemMenu(QMenu *m, const KFileItemList &items, QWidget *w, std::function<vo
     m->addAction(tr("Properties"), [=] { properties(urls, w); });
 }
 
-void properties(const QList<QUrl> &urls, QWidget *) {
+static QString when(const QDateTime &t) { return t.isValid() ? QLocale().toString(t, QStringLiteral("dddd, MMMM d, yyyy, h:mm:ss AP")) : QString(); }
+static QString exactly(qint64 n) { return QStringLiteral("%1 (%2 bytes)").arg(bytes(n), QLocale().toString(n)); }
+
+void properties(const QList<QUrl> &urls, QWidget *w) {
     if (urls.isEmpty()) return;
+    const bool bin = urls.first().scheme() == u"trash";
+    if (bin && urls.first().path().size() < 2) return control(QStringLiteral("bin"));
     KFileItemList items;
+    if (bin) {
+        auto *job = KIO::stat(urls.first(), KIO::HideProgressInfo);
+        if (!job->exec()) return;
+        items << KFileItem(job->statResult(), urls.first());
+    } else
     for (const auto &u : urls) items << KFileItem(u);
     const KFileItem i = items.first();
     const bool one = items.size() == 1, app = one && i.isDesktopFile() && i.isLocalFile();
     auto *d = new QDialog;
     d->setAttribute(Qt::WA_DeleteOnClose);
-    d->setWindowTitle(one ? tr("%1 Properties").arg(label(i.url())) : tr("%1, ... Properties").arg(i.name()));
+    d->setWindowTitle(one ? tr("%1 Properties").arg(i.isDir() && !bin ? label(i.url()) : title(i)) : tr("%1, ... Properties").arg(title(i)));
     d->setWindowIcon(look::icon(i.iconName()));
     d->setFixedSize(368, 470);
     auto *v = new QVBoxLayout(d);
@@ -808,14 +667,15 @@ void properties(const QList<QUrl> &urls, QWidget *) {
         return l;
     };
     auto *pic = new QLabel;
-    pic->setPixmap(look::pixmap(one && i.isDir() ? iconFor(i.url()) : look::icon(i.iconName()), 32, d));
+    pic->setPixmap(look::pixmap(one && !bin && i.isDir() ? iconFor(i.url()) : look::icon(i.iconName()), 32, d));
     g->addWidget(pic, row, 0);
-    auto *name = new QLineEdit(one ? i.name() : tr("%1 Files").arg(items.size()));
-    name->setReadOnly(!one);
+    auto *name = new QLineEdit(one ? title(i) : tr("%1 Files").arg(items.size()));
+    name->setReadOnly(!one || bin);
     g->addWidget(name, row++, 1);
     line();
-    add(tr("Type of file:"), one ? type(i) : tr("Multiple Types"));
-    if (one && !i.isDir() && !app) {
+    const QString ext = i.isDir() ? QString() : QFileInfo(i.text()).suffix();
+    add(one && i.isDir() ? tr("Type:") : tr("Type of file:"), !one ? tr("Multiple Types") : ext.isEmpty() || app ? type(i) : QStringLiteral("%1 (.%2)").arg(type(i), ext));
+    if (one && !i.isDir() && !app && !bin) {
         const auto s = KApplicationTrader::preferredService(i.mimetype());
         auto *b = new QPushButton(tr("Change..."));
         QObject::connect(b, &QPushButton::clicked, d, [=] { openWith(urls, d); });
@@ -824,21 +684,20 @@ void properties(const QList<QUrl> &urls, QWidget *) {
         g->addWidget(new QLabel(tr("Opens with:")), row, 0);
         g->addLayout(h, row++, 1);
     }
-    line();
-    add(tr("Location:"), shown(i.url().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash)));
+    if (!bin) line();
+    add(bin ? tr("Origin:") : tr("Location:"), bin ? origin(i) : shown(i.url().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash)));
     auto *size = add(tr("Size:"), tr("Calculating..."));
-    auto exact = [](qint64 n) { return QStringLiteral("%1 (%2 bytes)").arg(bytes(n), QLocale().toString(n)); };
-    auto *disk = add(tr("Size on disk:"), {});
+    auto *disk = bin ? size : add(tr("Size on disk:"), {});
     QLabel *holds = one && !i.isDir() ? nullptr : add(tr("Contains:"), {});
     if (one && !i.isDir()) {
         struct stat s;
-        size->setText(exact(qint64(i.size())));
-        if (i.isLocalFile() && !stat(QFile::encodeName(i.localPath()), &s)) disk->setText(exact(qint64(s.st_blocks) * 512));
+        size->setText(exactly(qint64(i.size())));
+        if (i.isLocalFile() && !stat(QFile::encodeName(i.localPath()), &s)) disk->setText(exactly(qint64(s.st_blocks) * 512));
     } else {
         auto *job = KIO::directorySize(items);
         QObject::connect(job, &KJob::result, d, [=] {
-            size->setText(exact(qint64(job->totalSize())));
-            disk->setText(exact(qint64(job->totalSize())));
+            size->setText(exactly(qint64(job->totalSize())));
+            disk->setText(exactly(qint64(job->totalSize())));
             holds->setText(tr("%1 Files, %2 Folders").arg(QLocale().toString(job->totalFiles()), QLocale().toString(job->totalSubdirs())));
         });
         QObject::connect(d, &QObject::destroyed, job, [job] { job->kill(); });
@@ -846,22 +705,23 @@ void properties(const QList<QUrl> &urls, QWidget *) {
     line();
     QCheckBox *readonly = nullptr, *hidden = nullptr;
     if (one) {
-        auto when = [](const QDateTime &t) { return t.isValid() ? QLocale().toString(t, QStringLiteral("dddd, MMMM d, yyyy, h:mm:ss AP")) : QString(); };
+        if (bin) add(tr("Deleted:"), when(buried(i)));
         add(tr("Created:"), when(i.time(KFileItem::CreationTime).isValid() ? i.time(KFileItem::CreationTime) : i.time(KFileItem::ModificationTime)));
-        add(tr("Modified:"), when(i.time(KFileItem::ModificationTime)));
-        if (!i.isDir()) add(tr("Accessed:"), when(i.time(KFileItem::AccessTime)));
+        if (!bin) add(tr("Modified:"), when(i.time(KFileItem::ModificationTime)));
+        if (!i.isDir() && !bin) add(tr("Accessed:"), when(i.time(KFileItem::AccessTime)));
         line();
     }
     readonly = new QCheckBox(tr("Read-only"));
     hidden = new QCheckBox(tr("Hidden"));
-    readonly->setChecked(!i.isWritable());
+    readonly->setChecked(!bin && !i.isWritable());
+    readonly->setEnabled(!bin), hidden->setEnabled(!bin);
     hidden->setChecked(i.isHidden());
     auto *attrs = new QHBoxLayout;
     attrs->addWidget(readonly), attrs->addWidget(hidden), attrs->addStretch();
     g->addWidget(new QLabel(tr("Attributes:")), row, 0);
     g->addLayout(attrs, row++, 1);
     QCheckBox *program = nullptr;
-    if (one && !i.isDir() && !app) {
+    if (one && !i.isDir() && !app && !bin) {
         program = new QCheckBox(tr("Allow this file to run as a program"));
         program->setChecked(QFileInfo(i.localPath()).isExecutable());
         g->addWidget(program, row++, 1);
@@ -935,7 +795,8 @@ void properties(const QList<QUrl> &urls, QWidget *) {
             gr.writeEntry("Comment", comment->text());
             f.sync();
         }
-        QString n = name->text();
+        if (bin) return;
+        QString n = name->text() == title(i) ? i.name() : app ? name->text() + QStringLiteral(".desktop") : name->text() + (i.isDir() ? QString() : suffix(i.name()));
         if (one && hidden->isChecked() != i.isHidden()) n = hidden->isChecked() ? u'.' + n : n.mid(n.startsWith(u'.'));
         if (one) rename(i.url(), n, d);
     };
@@ -949,9 +810,9 @@ void properties(const QList<QUrl> &urls, QWidget *) {
 
 bool confirm(QWidget *w, const QString &title, const QString &question, const KFileItemList &items, const QString &icon) {
     QDialog d(w);
-    d.setWindowTitle(title);
-    d.setFixedWidth(480);
+    d.setWindowTitle(title + QChar(0x2061));
     auto *g = new QGridLayout(&d);
+    g->setSizeConstraint(QLayout::SetFixedSize);
     g->setContentsMargins(20, 16, 14, 12);
     g->setHorizontalSpacing(16);
     g->setColumnStretch(1, 1);
@@ -959,7 +820,7 @@ bool confirm(QWidget *w, const QString &title, const QString &question, const KF
     pic->setPixmap(look::pixmap(look::icon(icon.isEmpty() ? QStringLiteral("dialog-warning") : icon), 32, &d));
     g->addWidget(pic, 0, 0, Qt::AlignTop);
     auto *q = new QLabel(question);
-    q->setWordWrap(true);
+    q->setWordWrap(true), q->setFixedWidth(398);
     g->addWidget(q, 0, 1);
     if (items.size() == 1) {
         auto *h = new QHBoxLayout;

@@ -548,9 +548,9 @@ static QWidget *networkPage(Explorer *w) {
         s->body->addLayout(g);
     } else s->body->addWidget(new QLabel(tr("You are currently not connected to any networks.")));
     s->body->addWidget(section(tr("Change your networking settings")));
-    auto *c = commandLink(tr("Connect to a network"), tr("Connect or reconnect to a wireless, wired, or VPN network connection."), look::icon(QStringLiteral("network-wireless")));
+    auto *c = new look::Link(tr("Connect to a network"), tr("Connect or reconnect to a wireless, wired, or VPN network connection."), look::icon(QStringLiteral("network-wireless")));
     QObject::connect(c, &QPushButton::clicked, s, [] { networkFlyout()->toggle(); });
-    auto *v = commandLink(tr("Set up a new connection"), tr("Set up a VPN, broadband, or fixed-address connection."), look::icon(QStringLiteral("network-wired")));
+    auto *v = new look::Link(tr("Set up a new connection"), tr("Set up a VPN, broadband, or fixed-address connection."), look::icon(QStringLiteral("network-wired")));
     QObject::connect(v, &QPushButton::clicked, s, [] { command(QStringLiteral("nm-connection-editor")); });
     s->body->addWidget(c), s->body->addWidget(v);
     s->body->addStretch();
@@ -1364,9 +1364,9 @@ static QWidget *easePage(Explorer *w) {
         QDBusConnection::sessionBus().send(m);
     };
     s->body->addWidget(section(tr("Quick access to common tools")));
-    auto *zoom = commandLink(tr("Start Magnifier"), {}, look::icon(QStringLiteral("zoom-in")));
+    auto *zoom = new look::Link(tr("Start Magnifier"), {}, look::icon(QStringLiteral("zoom-in")));
     QObject::connect(zoom, &QPushButton::clicked, s, [=] { kwin("view_zoom_in"); });
-    auto *off = commandLink(tr("Stop Magnifier"), {}, look::icon(QStringLiteral("zoom-out")));
+    auto *off = new look::Link(tr("Stop Magnifier"), {}, look::icon(QStringLiteral("zoom-out")));
     QObject::connect(off, &QPushButton::clicked, s, [=] { kwin("view_actual_size"); });
     s->body->addWidget(zoom), s->body->addWidget(off);
     s->body->addWidget(section(tr("Make the keyboard easier to use")));
@@ -1384,11 +1384,11 @@ static QWidget *easePage(Explorer *w) {
 static QWidget *troubleshootPage(Explorer *w) {
     auto *s = new Sheet(w, tr("Troubleshoot computer problems"), {}, {{tr("Action Center"), QStringLiteral("action")}});
     for (auto [name, icon, what] : {std::tuple{"Internet Connections", "network-workgroup", "network"}, {"Playing Audio", "audio-volume-high", "audio"}, {"Printer", "printer", "printer"}, {"Heptane Update", "system-software-update", "packages"}}) {
-        auto *b = static_cast<QCommandLinkButton *>(commandLink(tr(name), {}, look::icon(QLatin1String(icon))));
+        auto *b = new look::Link(tr(name), {}, look::icon(QLatin1String(icon)));
         QObject::connect(b, &QPushButton::clicked, s, [=, k = QString::fromLatin1(what)] {
             b->setEnabled(false);
-            b->setDescription(tr("Repairing..."));
-            auto done = [=](int code, const QString &why) { b->setEnabled(true), b->setDescription(code ? why : tr("Repaired")); };
+            b->setNote(tr("Repairing..."));
+            auto done = [=](int code, const QString &why) { b->setEnabled(true), b->setNote(code ? why : tr("Repaired")); };
             if (k == u"audio") {
                 auto *p = new QProcess(s);
                 QObject::connect(p, &QProcess::finished, s, [=](int c) { done(c, QString::fromUtf8(p->readAllStandardError())); });

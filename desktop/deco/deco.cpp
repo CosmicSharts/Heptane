@@ -254,14 +254,14 @@ public:
         for (auto *b : buttons) b->paint(p, area);
         if (w->caption().endsWith(QChar(0x200b))) return p->restore();
         for (auto *b : quick) b->paint(p, area);
-        const int first = max ? 26 : 30, left = quick.isEmpty() ? first : int(quick.last()->geometry().right()) + 8;
+        const int first = bare() ? 10 : max ? 26 : 30, left = quick.isEmpty() ? first : int(quick.last()->geometry().right()) + 8;
         if (!quick.isEmpty()) for (const int x : {first, left - 5}) p->fillRect(QRect(x, max ? 4 : 8, 1, 15), QColor(40, 60, 85, 110)), p->fillRect(QRect(x + 1, max ? 4 : 8, 1, 15), QColor(255, 255, 255, 130));
         const int right = int(r.width() - buttonsLeft) + 8;
         const QRect title(left, max ? 1 : 2, std::max(0, int(r.width()) - left - right), (max ? Tight : Caption) - 3);
         const QFontMetrics fm(look::font());
         look::halo(p, title, Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine, fm.elidedText(w->caption().section(QChar(0x2063), 0, 0), Qt::ElideRight, title.width()),
                    look::font(), active ? QColor(Qt::black) : QColor(0x3c3c3c), QColor(255, 255, 255, active ? 200 : 130), 7);
-        icon->paint(p, area);
+        if (!bare()) icon->paint(p, area);
         p->restore();
     }
 
@@ -278,6 +278,7 @@ private:
     IconButton *icon = nullptr;
     qreal buttonsLeft = 0;
     int strip = 0;
+    bool bare() const { return window()->caption().endsWith(QChar(0x2061)); }
     static int stripOf(const QString &s) { return s.endsWith(QChar(0x200b)) || s.endsWith(QChar(0x200c)) ? StripHeight : 0; }
     Paint look_;
 
@@ -312,6 +313,7 @@ private:
         if (leftmost) leftmost->leading = true;
         buttonsLeft = x;
         icon->setGeometry(QRectF(max ? 5 : 9, max ? 3 : 7, 16, 16));
+        icon->setVisible(!bare());
         if (const QString now = w->caption().section(QChar(0x2063), 1); now != marks) {
             qDeleteAll(quick);
             quick.clear();

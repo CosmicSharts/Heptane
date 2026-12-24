@@ -60,6 +60,7 @@ Q_SIGNALS:
 private:
     Windows();
     KWayland::Client::PlasmaWindowManagement *manager = nullptr;
+    QList<QPointer<Window>> away;
 };
 
 class Flyout : public QWidget {
@@ -237,6 +238,7 @@ public:
     int anchorX(QWidget *flyout) const;
     void setStartOpen(bool on) { startOpen = on; update(); }
     void restyle();
+    void progress(const QString &id, qreal value);
     void focusTasks() { focus(Button); }
     void focusTray() { focus(Chevron); }
 
@@ -426,6 +428,7 @@ private:
     bool primary;
     int size = 48;
     QList<Icon> icons;
+    QList<QUrl> fresh;
     QPixmap wall;
     QFileSystemWatcher watch;
     QTimer later;
@@ -435,6 +438,7 @@ private:
 };
 
 void runDialog();
+bool runLine(const QString &line);
 void aboutDialog();
 void shutdownDialog();
 void endSession(const QString &then);
