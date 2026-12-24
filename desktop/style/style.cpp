@@ -122,6 +122,19 @@ public:
     }
 };
 
+class Titles : public QObject {
+public:
+    using QObject::QObject;
+    static void mark(QWidget *w) {
+        const QString t = w->windowTitle();
+        if (w->isWindow() && !t.isEmpty() && t.back().unicode() != 0x200b && t.back().unicode() != 0x200c && (t.back().unicode() < 0x2060 || t.back().unicode() > 0x2064)) w->setWindowTitle(t + QChar(0x2061));
+    }
+    bool eventFilter(QObject *o, QEvent *e) override {
+        if (e->type() == QEvent::WindowTitleChange) mark(static_cast<QWidget *>(o));
+        return false;
+    }
+};
+
 class Cues : public QObject {
 public:
     using QObject::QObject;
@@ -190,6 +203,7 @@ public:
         clock.start();
     }
     Cues cues;
+    Titles titles;
 
     QPalette standardPalette() const override { return look::palette(); }
     void polish(QPalette &p) override { p = standardPalette(); }
@@ -210,8 +224,8 @@ public:
                 v->setPalette(p);
             }
         }
+        if (qobject_cast<QDialog *>(w) && (w->parentWidget() || qobject_cast<QMessageBox *>(w))) Titles::mark(w), w->installEventFilter(&titles);
         if (auto *m = qobject_cast<QMessageBox *>(w)) {
-            if (!m->windowTitle().endsWith(QChar(0x2061))) m->setWindowTitle(m->windowTitle() + QChar(0x2061));
             if (m->layout()) m->layout()->setContentsMargins(25, 24, 11, 11);
             if (auto *l = m->findChild<QLabel *>(QStringLiteral("qt_msgbox_label"))) l->setContentsMargins(2, 0, 22, 0);
             if (auto *b = m->findChild<QDialogButtonBox *>()) {
@@ -219,6 +233,7 @@ public:
                 for (auto *x : b->buttons()) x->setMinimumSize(88, 26);
             }
             m->installEventFilter(&boxes);
+            if (!m->isVisible() && m->icon() != QMessageBox::NoIcon) look::sound(m->icon() == QMessageBox::Information ? "dialog-information" : m->icon() == QMessageBox::Warning ? "dialog-warning" : m->icon() == QMessageBox::Critical ? "dialog-error" : "dialog-question");
         }
         if (qobject_cast<QMenu *>(w) || isTipLabel(w) || isComboPopup(w)) {
             if (isTipLabel(w)) w->setAttribute(Qt::WA_TranslucentBackground);

@@ -1021,6 +1021,7 @@ static QWidget *personalizePage(Explorer *w) {
             auto g = look::Glass::load();
             g.color = all[i].color, g.intensity = all[i].intensity;
             applyGlass(g);
+            sound(QStringLiteral("theme-changed"));
         }
     };
     auto *g = new Gallery;
@@ -1028,7 +1029,7 @@ static QWidget *personalizePage(Explorer *w) {
     s->body->addWidget(g);
     s->body->addStretch();
     auto *f = static_cast<QHBoxLayout *>(s->foot->layout());
-    for (auto [name, page, icon] : {std::tuple{"Desktop Background", "background", "preferences-desktop-wallpaper"}, {"Window Color", "color", "preferences-desktop-color"}, {"Sounds", "sound", "audio-volume-high"}, {"Screen Saver", "saver", "video-display"}}) {
+    for (auto [name, page, icon] : {std::tuple{"Desktop Background", "background", "preferences-desktop-wallpaper"}, {"Window Color", "color", "preferences-desktop-color"}, {"Sounds", "sound:2", "audio-volume-high"}, {"Screen Saver", "saver", "video-display"}}) {
         auto *b = new QToolButton;
         b->setAutoRaise(true);
         b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);

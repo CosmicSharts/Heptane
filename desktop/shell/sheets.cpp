@@ -327,8 +327,138 @@ static QDialog *icons() {
     return d;
 }
 
+static void schemes(Property *d) {
+    static const QHash<QString, QString> names{{"bell", "Ding"}, {"dialog-information", "Information"}, {"dialog-error", "Critical Stop"}, {"dialog-warning", "Exclamation"}, {"dialog-question", "Question"}, {"message-new-instant", "Balloon"}, {"message-new-email", "Notify Email"},
+                                               {"desktop-login", "Logon Sound"}, {"desktop-logout", "Logoff Sound"}, {"system-shutdown", "Shutdown"}, {"authentication-request", "User Account Control"}, {"device-added", "Hardware Insert"}, {"device-removed", "Hardware Remove"},
+                                               {"battery-low", "Battery Low"}, {"battery-caution", "Battery Critical"}, {"complete", "Notify"}, {"trash-empty", "Recycle"}, {"button-pressed", "Navigation Start"}};
+    using Set = QMap<QString, QString>;
+    auto *t = d->tab(tr("Sounds"));
+    t->setSpacing(6);
+    auto line = [t](const QString &s) { auto *l = new QLabel(s); l->setWordWrap(true), t->addWidget(l); return l; };
+    line(tr("A sound theme is a set of sounds applied to events in Heptane and programs.  You can select an existing scheme or save one you have modified."));
+    auto *scheme = new QComboBox;
+    line(tr("Sound Sc&heme:"))->setBuddy(scheme);
+    auto *row = new QHBoxLayout;
+    auto *keep = new QPushButton(tr("Sav&e As...")), *drop = new QPushButton(tr("&Delete"));
+    row->setSpacing(6), row->addWidget(scheme, 1), row->addWidget(keep), row->addWidget(drop);
+    t->addLayout(row), t->addSpacing(4);
+    line(tr("To change sounds, click a program event in the following list and then select a sound to apply.  You can save the changes as a new sound scheme."));
+    auto *tree = new QTreeWidget;
+    line(tr("Program E&vents:"))->setBuddy(tree);
+    tree->setHeaderHidden(true), tree->setIndentation(17), tree->setIconSize({16, 16});
+    t->addWidget(tree, 1);
+    auto g = settings("Sounds"), saved = settings("Sound Schemes");
+    auto *play = check(t, tr("&Play Heptane Startup sound"), g.readEntry("Startup", true));
+    auto *what = line(tr("&Sounds:"));
+    auto *low = new QHBoxLayout;
+    auto *file = new QComboBox;
+    auto *test = new QPushButton(look::icon(QStringLiteral("media-playback-start")), tr("&Test")), *find = new QPushButton(tr("&Browse..."));
+    low->setSpacing(6), low->addWidget(file, 1), low->addWidget(test), low->addWidget(find);
+    t->addLayout(low);
+    what->setBuddy(file);
+
+    auto *now = new Set;
+    QObject::connect(d, &QObject::destroyed, [now] { delete now; });
+    Set normal, none;
+    for (const auto &s : sounds) normal[s.id] = s.file, none[s.id] = QString(), (*now)[s.id] = g.readEntry(s.id, QString::fromLatin1(s.file)).remove(QRegularExpression(QStringLiteral("^none$")));
+    auto stored = [=](const QString &n) {
+        Set r = normal;
+        for (const auto &e : saved.readEntry(n, QStringList())) r[e.section(u'=', 0, 0)] = e.section(u'=', 1);
+        return r;
+    };
+    auto pack = [](const Set &s) { QStringList l; for (auto i = s.begin(); i != s.end(); ++i) l << i.key() + u'=' + i.value(); return l; };
+
+    QIcon mute, loud = look::icon(QStringLiteral("audio-volume-high"));
+    QPixmap blank(16, 16);
+    blank.fill(Qt::transparent), mute.addPixmap(blank);
+    QHash<QString, QTreeWidgetItem *> roots;
+    for (const auto &s : sounds) {
+        auto *&r = roots[QLatin1String(s.group)];
+        if (!r) r = new QTreeWidgetItem(tree, {tr(s.group)}), r->setIcon(0, look::icon(s.group == QLatin1String("Explorer") ? QStringLiteral("folder") : QStringLiteral("heptane"))), r->setExpanded(true);
+        (new QTreeWidgetItem(r, {tr(s.name)}))->setData(0, Qt::UserRole, QLatin1String(s.id));
+    }
+    file->addItem(tr("(None)"), QString());
+    QMap<QString, QString> sorted;
+    for (auto i = names.begin(); i != names.end(); ++i) sorted[tr("Heptane ") + i.value()] = i.key();
+    for (auto i = sorted.begin(); i != sorted.end(); ++i) file->addItem(i.key(), i.value());
+
+    auto id = [tree] { return tree->currentItem() ? tree->currentItem()->data(0, Qt::UserRole).toString() : QString(); };
+    auto paint = [=] {
+        for (QTreeWidgetItemIterator i(tree); *i; ++i) if (const QString k = (*i)->data(0, Qt::UserRole).toString(); !k.isEmpty()) (*i)->setIcon(0, now->value(k).isEmpty() ? mute : loud);
+    };
+    auto pick = [=] {
+        const QString k = id(), v = now->value(k);
+        const QSignalBlocker b(file);
+        int at = file->findData(v);
+        if (at < 0) file->addItem(QFileInfo(v).completeBaseName(), v), at = file->count() - 1;
+        file->setCurrentIndex(k.isEmpty() ? -1 : at);
+        for (QWidget *w : {static_cast<QWidget *>(file), static_cast<QWidget *>(find), static_cast<QWidget *>(what)}) w->setEnabled(!k.isEmpty());
+        test->setEnabled(!v.isEmpty());
+    };
+    auto fill = [=](const QString &n) {
+        const QSignalBlocker b(scheme);
+        scheme->clear();
+        scheme->addItem(tr("Heptane Default"), QStringLiteral("*")), scheme->addItem(tr("No Sounds"), QStringLiteral("-"));
+        for (const auto &k : saved.keyList()) scheme->addItem(k, k);
+        const Set s = n == u"-" ? none : n == u"*" ? normal : stored(n);
+        int at = std::max(0, scheme->findData(n));
+        if (s != *now) scheme->addItem(scheme->itemText(at) + tr(" (modified)"), scheme->itemData(at)), at = scheme->count() - 1;
+        scheme->setCurrentIndex(at);
+        drop->setEnabled(n != u"*" && n != u"-");
+    };
+    auto put = [=](const QString &v) { (*now)[id()] = v, paint(), pick(), fill(scheme->currentData().toString()); };
+    paint(), pick(), fill(g.readEntry("Scheme", QStringLiteral("*")));
+    QObject::connect(tree, &QTreeWidget::currentItemChanged, d, pick);
+    QObject::connect(tree, &QTreeWidget::itemDoubleClicked, d, [=] { Audio::self()->ring(soundPath(now->value(id()))); });
+    QObject::connect(file, &QComboBox::activated, d, [=] { put(file->currentData().toString()); });
+    QObject::connect(test, &QPushButton::clicked, d, [=] { Audio::self()->ring(soundPath(now->value(id()))); });
+    QObject::connect(find, &QPushButton::clicked, d, [=] {
+        const QString f = QFileDialog::getOpenFileName(d, tr("Browse for new %1 sound.").arg(tree->currentItem()->text(0)), QStringLiteral("/usr/share/sounds"), tr("Sound Files (*.wav)"));
+        if (!f.isEmpty()) put(f);
+    });
+    QObject::connect(scheme, &QComboBox::activated, d, [=] {
+        const QString n = scheme->currentData().toString();
+        *now = n == u"-" ? none : n == u"*" ? normal : stored(n);
+        paint(), pick(), fill(n);
+    });
+    QObject::connect(keep, &QPushButton::clicked, d, [=]() mutable {
+        const QString n = QInputDialog::getText(d, tr("Save Scheme As"), tr("Save this sound scheme as:"), QLineEdit::Normal, drop->isEnabled() ? scheme->currentData().toString() : tr("Heptane Default (modified)")).trimmed();
+        if (n.isEmpty() || n == u"*" || n == u"-") return;
+        saved.writeEntry(n, pack(*now)), saved.sync(), fill(n);
+    });
+    QObject::connect(drop, &QPushButton::clicked, d, [=]() mutable {
+        const QString n = scheme->currentData().toString();
+        if (QMessageBox::question(d, tr("Change Scheme"), tr("Are you sure you want to remove the sound scheme \"%1\"?").arg(n)) != QMessageBox::Yes) return;
+        saved.deleteEntry(n), saved.sync(), *now = normal, paint(), pick(), fill(QStringLiteral("*"));
+    });
+    d->apply = [=]() mutable {
+        for (auto i = now->begin(); i != now->end(); ++i)
+            if (i.value() == normal[i.key()]) g.deleteEntry(i.key()); else g.writeEntry(i.key(), i.value().isEmpty() ? QStringLiteral("none") : i.value());
+        g.writeEntry("Startup", play->isChecked()), g.writeEntry("Scheme", scheme->currentData().toString()), g.sync();
+    };
+}
+
+static QIcon chosen(const QIcon &from, bool on) {
+    if (!on) return from;
+    QIcon r;
+    for (const int k : {1, 2}) {
+        QPixmap m = from.pixmap({48, 48}, k);
+        QPainter p(&m);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QRectF c(1, 29, 18, 18);
+        QRadialGradient g(c.center() - QPointF(2, 4), 12);
+        g.setColorAt(0, QColor(0x8fe36a)), g.setColorAt(1, QColor(0x1f8a1c));
+        p.setPen(QPen(Qt::white, 1.4)), p.setBrush(g), p.drawEllipse(c);
+        p.setPen(QPen(Qt::white, 2.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPolyline(QPolygonF{{5.6, 38.4}, {8.8, 41.8}, {14.4, 34.6}});
+        p.end();
+        r.addPixmap(m);
+    }
+    return r;
+}
+
 static QDialog *sound() {
-    auto *d = new Property(tr("Sound"), {420, 470});
+    auto *d = new Property(tr("Sound"), {420, 506});
     for (auto [name, kind, icon, say] : {std::tuple{"Playback", "sink", "audio-card", "Select a playback device below to modify its settings:"}, {"Recording", "source", "audio-input-microphone", "Select a recording device below to modify its settings:"}}) {
         auto *t = d->tab(tr(name));
         t->addWidget(new QLabel(tr(say)));
@@ -342,9 +472,8 @@ static QDialog *sound() {
                 const auto o = v.toObject();
                 const QString id = o["name"].toString();
                 if (id.endsWith(QLatin1String(".monitor"))) continue;
-                auto *x = new QListWidgetItem(look::icon(i), o["description"].toString() + u'\n' + (id == best ? tr("Default Device") : tr("Ready")), l);
+                auto *x = new QListWidgetItem(chosen(look::icon(i), id == best), o["description"].toString() + u'\n' + (id == best ? tr("Default Device") : tr("Ready")), l);
                 x->setData(Qt::UserRole, id);
-                if (id == best) l->setCurrentItem(x);
             }
         };
         fill();
@@ -356,12 +485,7 @@ static QDialog *sound() {
         });
         t->addWidget(b, 0, Qt::AlignRight);
     }
-    auto *t = d->tab(tr("Sounds"));
-    auto g = settings("Sounds");
-    auto *play = check(t, tr("Play Heptane startup sound"), g.readEntry("Startup", true));
-    auto *events = check(t, tr("Play sounds for program events"), g.readEntry("Events", true));
-    t->addStretch();
-    d->apply = [=]() mutable { g.writeEntry("Startup", play->isChecked()), g.writeEntry("Events", events->isChecked()), g.sync(); };
+    schemes(d);
     return d;
 }
 
@@ -599,16 +723,16 @@ bool controlDialog(const QString &id) {
         return QProcess::startDetached(QStringLiteral("heptane-saver"), {});
     }
     static const QHash<QString, QDialog *(*)()> all{{"taskbar", taskbar}, {"folders", folders}, {"icons", icons}, {"bin", bin}, {"sound", sound}, {"mouse", mouse}, {"keyboard", keyboard}, {"date", date}, {"region", region}, {"startup", startup}, {"mobility", mobility}};
-    const auto f = all.value(id);
+    const auto f = all.value(id.section(u':', 0, 0));
     if (!f) return false;
     static QHash<QString, QPointer<QDialog>> open;
-    auto &d = open[id];
+    auto &d = open[id.section(u':', 0, 0)];
     if (!d) {
         static const QHash<QString, QString> pics{{"taskbar", "preferences-system"}, {"folders", "folder"}, {"icons", "user-desktop"}, {"bin", "user-trash"}, {"sound", "audio-volume-high"}, {"mouse", "input-mouse"}, {"keyboard", "input-keyboard"}, {"date", "preferences-system-time"}, {"region", "preferences-desktop-locale"}, {"startup", "preferences-system"}, {"mobility", "computer-laptop"}};
         d = f();
-        d->setWindowIcon(look::icon(pics[id]));
+        d->setWindowIcon(look::icon(pics[id.section(u':', 0, 0)]));
     }
-    d->show();
-    d->activateWindow();
+    if (id.contains(u':')) if (auto *t = d->findChild<QTabWidget *>()) t->setCurrentIndex(id.section(u':', 1).toInt());
+    present(d, qPrintable(QStringLiteral("heptane-") + id.section(u':', 0, 0)));
     return true;
 }

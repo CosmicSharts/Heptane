@@ -160,6 +160,11 @@ uint Notes::Notify(const QString &app, uint replaces, const QString &icon, const
     if (!hints.value(QStringLiteral("transient")).toBool()) log << n;
     if (log.size() > 50) log.removeFirst();
     Balloon::self()->push(n);
+    if (!hints.value(QStringLiteral("suppress-sound")).toBool()) {
+        const QString own = hints.value(QStringLiteral("sound-file")).toString();
+        if (own.endsWith(QLatin1String(".wav"))) Audio::self()->ring(own);
+        else sound(hints.value(QStringLiteral("category")).toString().startsWith(QLatin1String("email")) ? QStringLiteral("message-new-email") : QStringLiteral("message-new-instant"));
+    }
     Q_EMIT changed();
     return id;
 }

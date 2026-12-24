@@ -201,6 +201,11 @@ Windows::Windows() {
             for (auto s : {&Window::titleChanged, &Window::appIdChanged, &Window::iconChanged, &Window::skipTaskbarChanged, &Window::minimizedChanged,
                            &Window::demandsAttentionChanged, &Window::parentWindowChanged})
                 connect(w, s, this, &Windows::changed);
+            auto noise = [w](const char *event) { if (!w->skipTaskbar()) sound(QLatin1String(event)); };
+            QTimer::singleShot(0, w, [noise] { noise("window-new"); });
+            connect(w, &Window::unmapped, this, [noise] { noise("window-close"); });
+            connect(w, &Window::minimizedChanged, this, [w, noise] { noise(w->isMinimized() ? "window-minimized" : "window-unminimized"); });
+            connect(w, &Window::maximizedChanged, this, [w, noise] { noise(w->isMaximized() ? "window-maximized" : "window-unmaximized"); });
             Q_EMIT changed();
         });
     });

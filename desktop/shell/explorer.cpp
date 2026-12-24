@@ -1382,6 +1382,7 @@ void Explorer::go(const QUrl &to, bool remember) {
     if (u.scheme() == u"control" && u.path().size() > 1 && controlDialog(u.path().mid(1))) return;
     if (u.isLocalFile() && !QFileInfo(u.toLocalFile()).isDir()) return open(u);
     fresh.clear();
+    if (u != url && isVisible() && !choice) sound(QStringLiteral("button-pressed"));
     if (remember && u != url) {
         back.resize(at + 1);
         back << u;

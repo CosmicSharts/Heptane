@@ -99,7 +99,7 @@ void runDialog() {
         QMessageBox::critical(nullptr, s, tr("Heptane cannot find '%1'. Make sure you typed the name correctly, and then try again.").arg(s));
         runDialog();
     });
-    d->show();
+    present(d, "heptane-run");
 }
 
 void aboutDialog() {
@@ -172,8 +172,9 @@ void shutdownDialog() {
 
 class FullScreen : public QWidget {
 public:
-    FullScreen() {
+    explicit FullScreen(QScreen *s = nullptr) {
         setAttribute(Qt::WA_DeleteOnClose);
+        if (s) setScreen(s);
         dock(this, Layer::LayerOverlay, {Layer::AnchorTop | Layer::AnchorBottom | Layer::AnchorLeft | Layer::AnchorRight}, -1, Layer::KeyboardInteractivityExclusive);
         resize(screen()->size());
     }
@@ -222,9 +223,36 @@ void securityScreen() {
     f->show();
 }
 
+class Leaving : public FullScreen {
+public:
+    Leaving(QScreen *s, const QString &text) : FullScreen(s), text(text) {
+        connect(&beat, &QTimer::timeout, this, [this] { ++step, update(); });
+        beat.start(40);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *e) override {
+        FullScreen::paintEvent(e);
+        QPainter p(this);
+        const QFont f = look::font(12);
+        const int w = QFontMetrics(f).horizontalAdvance(text) + 32, x = (width() - w) / 2, y = height() / 2;
+        look::ring(&p, QRectF(x, y + 3, 22, 22), step);
+        p.setFont(f);
+        p.setPen(QColor(0, 0, 0, 120)), p.drawText(QRect(x + 31, y + 1, w, 28), Qt::AlignVCenter, text);
+        p.setPen(Qt::white), p.drawText(QRect(x + 30, y, w, 28), Qt::AlignVCenter, text);
+    }
+    void keyPressEvent(QKeyEvent *) override {}
+
+private:
+    QString text;
+    QTimer beat;
+    int step = 0;
+};
+
 static void leave(const QString &then) {
-    if (then.isEmpty()) return QCoreApplication::exit(0);
-    Power::act(then);
+    for (auto *s : QGuiApplication::screens()) (new Leaving(s, then.isEmpty() ? tr("Logging off...") : then == u"Reboot" ? tr("Restarting...") : tr("Shutting down...")))->show();
+    const bool heard = sound(then.isEmpty() ? QStringLiteral("desktop-logout") : QStringLiteral("system-shutdown"));
+    QTimer::singleShot(heard ? 1000 : 60, qApp, [then] { then.isEmpty() ? QCoreApplication::exit(0) : Power::act(then); });
 }
 
 void endSession(const QString &then) {

@@ -479,6 +479,7 @@ static void discard(const QList<QUrl> &urls, KIO::AskUserActionInterface::Deleti
     }
     auto *job = new KIO::DeleteOrTrashJob(urls, how, how == Q::Trash && !settings("Trash").readEntry("Confirm", true) ? Q::DefaultConfirmation : Q::ForceConfirmation, w);
     watch(job, w);
+    if (how == Q::EmptyTrash) QObject::connect(job, &KJob::result, [](KJob *j) { if (!j->error()) sound(QStringLiteral("trash-empty")); });
     job->start();
 }
 

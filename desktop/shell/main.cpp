@@ -2,6 +2,7 @@
 #include <KGlobalAccel>
 #include <KIdleTime>
 #include <KWindowSystem>
+#include <Solid/DeviceNotifier>
 
 void startPortal();
 void installPackage(const QString &path);
@@ -43,6 +44,7 @@ public Q_SLOTS:
     void Placed(const QString &app, const QString &at) { memory().writeEntry(app, at); }
     void Idle() { idleRules(); }
     void Snip() { snippingTool(); }
+    void Sound(const QString &event) { sound(event); }
     void Frame(const QString &id, int x, int y, bool caption) { for (auto *w : std::as_const(Windows::self()->all)) if (w->uuid() == id.toUtf8()) return frameMenu(w, {x, y}, caption); }
     void Note() { stickyNotes(true); }
     QStringList Tasks() {
@@ -58,8 +60,16 @@ public Q_SLOTS:
     void SwitchTo(const QString &id) { for (auto *w : std::as_const(Windows::self()->all)) if (w->uuid() == id.toUtf8()) return w->requestActivate(); }
 };
 
-static void play(const QString &name) {
-    QProcess::startDetached(QStringLiteral("pw-play"), {QStringLiteral("/usr/share/sounds/heptane/stereo/%1.oga").arg(name)});
+static void devices() {
+    static QElapsedTimer last;
+    const auto heard = [](const QString &id, const char *event) {
+        if (!id.contains(u"/usb") && !id.startsWith(u"/org/freedesktop/UDisks2/block_devices/sd") && !id.startsWith(u"/org/freedesktop/UDisks2/block_devices/mmc")) return;
+        if (!last.isValid() || last.elapsed() > 2000) sound(QLatin1String(event));
+        last.start();
+    };
+    auto *n = Solid::DeviceNotifier::instance();
+    QObject::connect(n, &Solid::DeviceNotifier::deviceAdded, n, [heard](const QString &id) { heard(id, "device-added"); });
+    QObject::connect(n, &Solid::DeviceNotifier::deviceRemoved, n, [heard](const QString &id) { heard(id, "device-removed"); });
 }
 
 void idleRules() {
@@ -189,7 +199,8 @@ int main(int argc, char **argv) {
         idleRules();
         if (!KSharedConfig::openConfig(QStringLiteral("heptane-gadgets"))->group(QStringLiteral("Gadgets")).readEntry("List", QStringList()).isEmpty()) QProcess::startDetached(QStringLiteral("heptane-gadgets"), {});
         QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("--user"), QStringLiteral("start"), QStringLiteral("heptane-session.target")});
-        if (settings("Sounds").readEntry("Startup", true) && !qEnvironmentVariableIsSet("HEPTANE_RESTARTED")) play(QStringLiteral("desktop-login"));
+        if (settings("Sounds").readEntry("Startup", true) && !qEnvironmentVariableIsSet("HEPTANE_RESTARTED")) sound(QStringLiteral("desktop-login"));
+        devices();
     });
     QTimer::singleShot(1200, &app, [] { Start::self(); });
     if (auto g = settings("Explorer"); g.hasKey("Open")) {

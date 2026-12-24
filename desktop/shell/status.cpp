@@ -8,6 +8,7 @@
 #include <NetworkManagerQt/WirelessSecuritySetting>
 #include <NetworkManagerQt/WirelessSetting>
 #include <pulse/pulseaudio.h>
+#include <QtEndian>
 
 struct Audio::Impl {
     pa_threaded_mainloop *loop = nullptr;
@@ -15,6 +16,64 @@ struct Audio::Impl {
     QByteArray sink;
     uint32_t channels = 2;
     QHash<uint32_t, uint8_t> width;
+    QSet<QByteArray> known;
+    QString late;
+    QDeadlineTimer until;
+
+    struct Clip {
+        QByteArray id, data;
+        pa_sample_spec spec{};
+        Impl *d;
+
+        bool load(const QString &file) {
+            QFile f(file);
+            if (f.size() > 16 << 20 || !f.open(QIODevice::ReadOnly)) return false;
+            const QByteArray b = f.readAll();
+            if (!b.startsWith("RIFF") || b.mid(8, 4) != "WAVE") return false;
+            int kind = 0, bits = 0;
+            for (qsizetype i = 12; i + 8 <= b.size();) {
+                const char *c = b.constData() + i;
+                const quint32 n = qFromLittleEndian<quint32>(c + 4);
+                if (!memcmp(c, "data", 4)) { data = b.mid(i + 8, n); break; }
+                if (!memcmp(c, "fmt ", 4) && n >= 16 && i + 8 + qsizetype(n) <= b.size()) {
+                    kind = qFromLittleEndian<quint16>(c + 8), spec.channels = uint8_t(qFromLittleEndian<quint16>(c + 10)), spec.rate = qFromLittleEndian<quint32>(c + 12), bits = qFromLittleEndian<quint16>(c + 22);
+                    if (kind == 0xfffe && n >= 26) kind = qFromLittleEndian<quint16>(c + 32);
+                }
+                i += 8 + qsizetype(n) + (n & 1);
+            }
+            spec.format = kind == 3 && bits == 32 ? PA_SAMPLE_FLOAT32LE : kind != 1 ? PA_SAMPLE_INVALID : bits == 8 ? PA_SAMPLE_U8 : bits == 16 ? PA_SAMPLE_S16LE : bits == 24 ? PA_SAMPLE_S24LE : bits == 32 ? PA_SAMPLE_S32LE : PA_SAMPLE_INVALID;
+            if (!pa_sample_spec_valid(&spec)) return false;
+            data.chop(data.size() % qsizetype(pa_frame_size(&spec)));
+            return !data.isEmpty();
+        }
+    };
+
+    void play(const QByteArray &id) {
+        auto *p = pa_proplist_new();
+        pa_proplist_sets(p, PA_PROP_MEDIA_ROLE, "event"), pa_proplist_sets(p, PA_PROP_MEDIA_NAME, "System Sounds");
+        pa_proplist_sets(p, PA_PROP_APPLICATION_NAME, "System Sounds"), pa_proplist_sets(p, PA_PROP_APPLICATION_ICON_NAME, "audio-volume-high");
+        if (auto *o = pa_context_play_sample_with_proplist(context, id.constData(), nullptr, PA_VOLUME_INVALID, p, nullptr, nullptr)) pa_operation_unref(o);
+        pa_proplist_free(p);
+    }
+
+    void ring(const QString &file) {
+        const QByteArray id = "heptane-" + QCryptographicHash::hash((file + QString::number(QFileInfo(file).lastModified().toMSecsSinceEpoch())).toUtf8(), QCryptographicHash::Md5).toHex();
+        if (known.contains(id)) return play(id);
+        auto *c = new Clip;
+        c->id = id, c->d = this;
+        auto *s = c->load(file) ? pa_stream_new(context, id.constData(), &c->spec, nullptr) : nullptr;
+        if (!s) { delete c; return; }
+        pa_stream_set_state_callback(s, [](pa_stream *s, void *u) {
+            auto *c = static_cast<Clip *>(u);
+            const auto now = pa_stream_get_state(s);
+            if (now == PA_STREAM_READY) pa_stream_write(s, c->data.constData(), size_t(c->data.size()), nullptr, 0, PA_SEEK_RELATIVE), pa_stream_finish_upload(s);
+            if (now != PA_STREAM_TERMINATED && now != PA_STREAM_FAILED) return;
+            if (now == PA_STREAM_TERMINATED) c->d->known << c->id, c->d->play(c->id);
+            pa_stream_set_state_callback(s, nullptr, nullptr), pa_stream_unref(s);
+            delete c;
+        }, c);
+        pa_stream_connect_upload(s, size_t(c->data.size()));
+    }
 
     struct Lock {
         pa_threaded_mainloop *l;
@@ -66,6 +125,10 @@ Audio::Audio() : d(new Impl) {
     static auto ask = query;
     pa_context_set_state_callback(d->context, [](pa_context *c, void *u) {
         if (pa_context_get_state(c) != PA_CONTEXT_READY) return;
+        auto *d = static_cast<Audio *>(u)->d;
+        d->known.clear();
+        if (!d->late.isEmpty() && !d->until.hasExpired()) d->ring(d->late);
+        d->late.clear();
         pa_context_set_subscribe_callback(c, [](pa_context *c, pa_subscription_event_type_t, uint32_t, void *u) { ask(c, static_cast<Audio *>(u)); }, u);
         pa_operation_unref(pa_context_subscribe(c, pa_subscription_mask_t(PA_SUBSCRIPTION_MASK_SINK | PA_SUBSCRIPTION_MASK_SERVER | PA_SUBSCRIPTION_MASK_SINK_INPUT), nullptr, nullptr));
         ask(c, static_cast<Audio *>(u));
@@ -104,6 +167,53 @@ void Audio::setStream(uint32_t i, int p) {
 void Audio::muteStream(uint32_t i, bool on) {
     Impl::Lock l(d->loop);
     pa_operation_unref(pa_context_set_sink_input_mute(d->context, i, on, nullptr, nullptr));
+}
+
+void Audio::ring(const QString &file) {
+    if (file.isEmpty()) return;
+    Impl::Lock l(d->loop);
+    if (pa_context_get_state(d->context) == PA_CONTEXT_READY) d->ring(file);
+    else d->late = file, d->until.setRemainingTime(6000);
+}
+
+const QList<Sound> sounds{
+    {"Heptane", "dialog-information", "Asterisk", "dialog-information"},
+    {"Heptane", "window-close", "Close Program", ""},
+    {"Heptane", "battery-caution", "Critical Battery Alarm", "battery-caution"},
+    {"Heptane", "dialog-error", "Critical Stop", "dialog-error"},
+    {"Heptane", "bell", "Default Beep", "bell"},
+    {"Heptane", "device-added", "Device Connect", "device-added"},
+    {"Heptane", "device-removed", "Device Disconnect", "device-removed"},
+    {"Heptane", "dialog-warning", "Exclamation", "dialog-warning"},
+    {"Heptane", "system-shutdown", "Exit Heptane", "system-shutdown"},
+    {"Heptane", "battery-low", "Low Battery Alarm", "battery-low"},
+    {"Heptane", "window-maximized", "Maximize", ""},
+    {"Heptane", "window-minimized", "Minimize", ""},
+    {"Heptane", "message-new-email", "New Mail Notification", "message-new-email"},
+    {"Heptane", "window-new", "Open Program", ""},
+    {"Heptane", "dialog-question", "Question", ""},
+    {"Heptane", "window-unmaximized", "Restore Down", ""},
+    {"Heptane", "window-unminimized", "Restore Up", ""},
+    {"Heptane", "message-new-instant", "System Notification", "message-new-instant"},
+    {"Heptane", "theme-changed", "Heptane Change Theme", "complete"},
+    {"Heptane", "desktop-logout", "Heptane Logoff", "desktop-logout"},
+    {"Heptane", "desktop-login", "Heptane Logon", "desktop-login"},
+    {"Heptane", "authentication-request", "Heptane User Account Control", "authentication-request"},
+    {"Explorer", "trash-empty", "Empty Recycle Bin", "trash-empty"},
+    {"Explorer", "button-pressed", "Start Navigation", "button-pressed"},
+};
+
+QString soundPath(const QString &name) { return name.isEmpty() || name == u"none" ? QString() : name.startsWith(u'/') ? name : QStringLiteral("/usr/share/sounds/heptane/stereo/%1.wav").arg(name); }
+
+QString soundFor(const QString &event) {
+    for (const auto &s : sounds) if (event == QLatin1String(s.id)) return soundPath(settings("Sounds").readEntry(s.id, QString::fromLatin1(s.file)));
+    return {};
+}
+
+bool sound(const QString &event) {
+    const QString f = soundFor(event);
+    Audio::self()->ring(f);
+    return !f.isEmpty() && Audio::self()->ready;
 }
 
 namespace NM = NetworkManager;
@@ -246,6 +356,12 @@ void Power::update() {
         full = state == 4 || state == 5;
         percent = qRound(v["Percentage"].toDouble());
         seconds = int(v[charging ? "TimeToFull" : "TimeToEmpty"].toLongLong());
+        static int told = 100;
+        const int mark = !present || charging || full || percent > 10 ? 100 : percent > 5 ? 10 : 5;
+        if (mark < std::exchange(told, mark)) {
+            Notes::self()->Notify(tr("Power Options"), 0, QStringLiteral("battery-caution"), tr("Low battery"), tr("You should plug in your computer or find another power source."), {}, {{QStringLiteral("suppress-sound"), true}}, -1);
+            sound(mark == 5 ? QStringLiteral("battery-caution") : QStringLiteral("battery-low"));
+        }
         Q_EMIT changed();
     });
 }

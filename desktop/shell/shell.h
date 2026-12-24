@@ -136,6 +136,7 @@ public:
     void mute(bool on);
     void setStream(uint32_t index, int percent);
     void muteStream(uint32_t index, bool on);
+    void ring(const QString &file);
     struct Impl;
 Q_SIGNALS:
     void changed();
@@ -144,6 +145,12 @@ private:
     Audio();
     Impl *d;
 };
+
+struct Sound { const char *group, *id, *name, *file; };
+extern const QList<Sound> sounds;
+QString soundPath(const QString &name);
+QString soundFor(const QString &event);
+bool sound(const QString &event);
 
 class Network : public QObject {
     Q_OBJECT

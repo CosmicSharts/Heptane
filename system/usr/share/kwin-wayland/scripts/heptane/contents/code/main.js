@@ -16,7 +16,7 @@ function move(w, x, y) {
 function place(w) {
     if (!w.managed || !w.moveable || w.transient || w.fullScreen || w.maximizeMode || (!w.normalWindow && !w.dialog)) return;
     const a = area(w), g = w.frameGeometry, key = String(w.resourceClass);
-    if (key === "heptane-shell" && w.caption === "Run") return move(w, a.x + 8, a.y + a.height - g.height - 8);
+    if (key === "heptane-run") return move(w, a.x + 8, a.y + a.height - g.height - 8);
     if (!w.maximizable) return;
     let {x, y} = places[key] || {x: a.x + (a.width - g.width) / 2, y: a.y + (a.height - g.height) / 2};
     const taken = () => workspace.stackingOrder.some(o => o !== w && real(o) && !o.minimized && Math.abs(o.frameGeometry.x - x) < 8 && Math.abs(o.frameGeometry.y - y) < 8);

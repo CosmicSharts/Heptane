@@ -30,7 +30,7 @@ pkg_check_modules(PULSE REQUIRED IMPORTED_TARGET libpulse)
 pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
 
 add_library(look STATIC lib/look.cpp)
-target_link_libraries(look PUBLIC Qt6::Widgets KF6::ConfigCore KF6::ConfigGui)
+target_link_libraries(look PUBLIC Qt6::Widgets Qt6::DBus KF6::ConfigCore KF6::ConfigGui)
 
 add_library(ribbon STATIC lib/ribbon.cpp)
 target_link_libraries(ribbon PUBLIC look Qt6::DBus)

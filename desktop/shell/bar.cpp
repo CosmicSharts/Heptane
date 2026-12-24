@@ -459,7 +459,7 @@ void Bar::context(Hit h, QPoint at) {
         auto *m = new QMenu(this);
         m->addAction(tr("Open Volume Mixer"), [] { volumeMixer(); });
         m->addSeparator();
-        for (const char *t : {"Playback devices", "Recording devices", "Sounds"}) m->addAction(tr(t), [] { control(QStringLiteral("sound")); });
+        for (int i = 0; const char *t : {"Playback devices", "Recording devices", "Sounds"}) m->addAction(tr(t), [n = i++] { control(QStringLiteral("sound:%1").arg(n)); });
         showMenu(m, this, at);
         break;
     }

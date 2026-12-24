@@ -154,6 +154,7 @@ public Q_SLOTS:
         if (open.toInt() == 2) box->need(false);
         box->yes = [this](const QString &s) { secret = s, begin(); };
         box->no = [this] { finish(tr("Cancelled")); };
+        sound(QStringLiteral("authentication-request"));
     }
     bool initiateAuthenticationFinish() override { return true; }
     void cancelAuthentication() override { finish(tr("Cancelled")); }

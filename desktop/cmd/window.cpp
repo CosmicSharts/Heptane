@@ -293,6 +293,7 @@ public:
         t->setWorkingDirectory(dir.isEmpty() ? QDir::homePath() : dir);
         t->setShellProgram(argv.value(0)), t->setArgs(argv.mid(1));
         connect(t, &QTermWidget::finished, this, &QWidget::close);
+        connect(t, &QTermWidget::bell, this, [] { look::sound("bell"); });
         if (!bash) connect(t, &QTermWidget::titleChanged, this, [this] { if (!t->title().isEmpty()) name = t->title(), caption(); });
         t->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(t, &QWidget::customContextMenuRequested, this, [this](const QPoint &p) { c.quick ? quick() : menu(t->mapToGlobal(p)); });

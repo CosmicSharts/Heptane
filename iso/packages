@@ -8,7 +8,7 @@ xz-utils zstd zip unzip 7zip bzip2 squashfs-tools rsync
 e2fsprogs dosfstools ntfs-3g exfatprogs btrfs-progs fdisk gdisk parted libblockdev-crypto3 cryptsetup-bin
 network-manager wpasupplicant wireless-regdb iw nm-connection-editor bluez blueman avahi-daemon libnss-mdns ufw netplan.io
 cups cups-client cups-bsd cups-filters ipp-usb printer-driver-gutenprint printer-driver-brlaser printer-driver-splix printer-driver-hpcups system-config-printer sane-airscan sane-utils simple-scan
-pipewire pipewire-pulse pipewire-alsa wireplumber libspa-0.2-bluetooth rtkit alsa-utils alsa-ucm-conf pulseaudio-utils
+pipewire pipewire-pulse pipewire-alsa libcanberra-pulse wireplumber libspa-0.2-bluetooth rtkit alsa-utils alsa-ucm-conf pulseaudio-utils
 libgl1-mesa-dri mesa-vulkan-drivers mesa-va-drivers intel-media-va-driver libegl1 libgles2
 xdg-user-dirs xdg-utils xdg-desktop-portal xwayland libkscreen-bin brightnessctl pciutils usbutils kio-fuse kio-extras ffmpegthumbs kdegraphics-thumbnailers
 fonts-noto-cjk fonts-noto-core fonts-noto-color-emoji

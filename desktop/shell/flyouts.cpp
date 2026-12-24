@@ -126,7 +126,8 @@ protected:
         p.setBrush(hot ? look::halves(t, 0xffeaf6fd, 0xffd9f0fc, 0xffbee6fd, 0xffa7d9f5) : look::halves(t, 0xfff2f2f2, 0xffebebeb, 0xffdddddd, 0xffcfcfcf));
         p.drawRoundedRect(t, 2, 2);
     }
-    void mousePressEvent(QMouseEvent *e) override { jump(e); }
+    void mousePressEvent(QMouseEvent *e) override { setSliderDown(true), jump(e); }
+    void mouseReleaseEvent(QMouseEvent *) override { setSliderDown(false); }
     void mouseMoveEvent(QMouseEvent *e) override { if (e->buttons()) jump(e); }
     void enterEvent(QEnterEvent *) override { update(); }
     void leaveEvent(QEvent *) override { update(); }
@@ -157,6 +158,7 @@ public:
         mute = new MuteButton(this);
         mute->move(body().left() + 18, body().top() + 180);
         connect(slider, &QSlider::valueChanged, this, [this](int v) { if (!loading) Audio::self()->set(v); });
+        connect(slider, &QSlider::sliderReleased, this, [] { sound(QStringLiteral("bell")); });
         connect(mute, &QToolButton::clicked, this, [] { Audio::self()->mute(!Audio::self()->muted); });
         connect(Audio::self(), &Audio::changed, this, &VolumeFlyout::refresh);
         refresh();

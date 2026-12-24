@@ -72,3 +72,6 @@ DecorationFocus=51,153,255
 DecorationHover=125,162,206
 ForegroundNormal=87,87,87
 ForegroundInactive=109,109,109
+
+[Sounds]
+Theme=heptane

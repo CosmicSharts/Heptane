@@ -1,6 +1,7 @@
 #include "look.h"
 #include "paths.h"
 #include <KConfigGroup>
+#include <QtDBus>
 #include <KSharedConfig>
 
 namespace look {
@@ -424,6 +425,12 @@ QPushButton *glassy(const QString &text, QWidget *parent) {
     b->setFixedSize(93, 28);
     b->setCursor(Qt::PointingHandCursor);
     return b;
+}
+
+void sound(const char *event) {
+    auto m = QDBusMessage::createMethodCall(QStringLiteral("org.heptane.Shell"), QStringLiteral("/Shell"), QStringLiteral("org.heptane.Shell"), QStringLiteral("Sound"));
+    m.setAutoStartService(false);
+    QDBusConnection::sessionBus().send(m << QString::fromLatin1(event));
 }
 
 class Memory : public QObject {

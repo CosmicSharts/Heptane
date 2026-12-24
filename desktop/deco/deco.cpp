@@ -308,7 +308,7 @@ private:
         setTitleBar(QRectF(0, 0, width, max ? Tight : Caption));
         setResizeOnlyBorders({});
 
-        const bool pair = w->isMaximizeable() || (w->isMinimizeable() && w->caption().endsWith(QChar(0x2060)));
+        const bool pair = !bare() && (w->isMaximizeable() || (w->isMinimizeable() && w->caption().endsWith(QChar(0x2060))));
         qreal x = width - (max ? 2 : 6);
         const qreal y = max ? 0 : 1, h = max ? 18 : 20;
         Button *leftmost = nullptr;
