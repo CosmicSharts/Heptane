@@ -365,11 +365,18 @@ def _():
     window_(2.02, 1.62, 'graph', glowing=1.2)
 
 
-@icon('apps/utilities-terminal', 'apps/org.kde.konsole', high=9, side=17, at=(0, 0, .80), wide=2.34)
+@icon('apps/utilities-terminal', 'apps/heptane-cmd', high=9, side=17, at=(0, 0, .80), wide=2.34)
 def _():
     e = window_(2.02, 1.58, 'term', glowing=1)
     t = words('C:\\>_', .46, white(0xf4f4f4, .8), FONT['regular'], .004, 0, 'LEFT')
     t.location, t.parent = (-.84, .36, .062), e
+
+
+@icon('apps/heptane-terminal', high=9, side=17, at=(0, 0, .80), wide=2.34)
+def _():
+    e = window_(2.02, 1.58, 'shell', glowing=1)
+    t = words('>_', .92, white(0xffffff, .9), FONT['bold'], .01, 0, 'LEFT')
+    t.location, t.parent = (-.80, -.22, .064), e
 
 
 @icon('apps/kolourpaint', 'apps/heptane-paint', 'apps/org.kde.kolourpaint', high=30, side=0, at=(0, 0, .50), wide=2.40)
@@ -579,12 +586,20 @@ def _():
     return raise_(rules(.16, 1.50, .66, 1, .125, .034, 0x9db8d4)) + [e]
 
 
-@sheet_of('mimetypes/text-x-script', 'mimetypes/application-x-shellscript', 'mimetypes/text-x-python', 'mimetypes/application-x-ms-dos-batch', 'mimetypes/application-javascript', 'mimetypes/application-json', 'mimetypes/application-xml', 'mimetypes/text-xml', 'mimetypes/application-x-sharedlib', 'mimetypes/text-x-ini', 'mimetypes/application-x-yaml')
+@sheet_of('mimetypes/text-x-script', 'mimetypes/application-x-shellscript', 'mimetypes/text-x-python', 'mimetypes/application-javascript', 'mimetypes/application-json', 'mimetypes/application-xml', 'mimetypes/text-xml', 'mimetypes/application-x-sharedlib', 'mimetypes/text-x-ini', 'mimetypes/application-x-yaml')
 def _():
     a, b = group(gear(.40, 10, .14)), group(gear(.27, 8, .14, c=0x8fc2ee))
     a.location, b.location = (.52, .62, .10), (.92, 1.02, .10)
     b.rotation_euler.z = .25
     return raise_(rules(.16, 1.50, .66, 1, .125, .034, 0x9db8d4)) + [a, b]
+
+
+@icon('mimetypes/application-x-bat', high=9, side=17, at=(0, 0, .80), wide=2.34)
+def _():
+    e = window_(2.02, 1.58, 'doc')
+    for r, x, y, a, c in ((.45, -.26, .02, 0, 0x9fb0c0), (.31, .39, -.30, 16, 0x3f8fd8)):
+        g = group(gear(r, 10 if r > .4 else 8, .10, .40, c))
+        g.parent, g.location, g.rotation_euler.z = e, (x, y, .09), math.radians(a)
 
 
 @sheet_of('mimetypes/font-x-generic', 'mimetypes/font-ttf', 'mimetypes/font-otf', 'mimetypes/application-x-font-ttf')

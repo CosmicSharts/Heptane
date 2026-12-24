@@ -26,6 +26,7 @@ QString kilobytes(qint64 n);
 QString shown(const QUrl &u);
 QUrl parse(const QString &text, const QUrl &base = {});
 QString label(const QUrl &u);
+void prompt(const QUrl &at);
 QIcon iconFor(const QUrl &u);
 QList<QUrl> crumbs(const QUrl &u);
 bool archive(const KFileItem &i);

@@ -497,7 +497,7 @@ public:
             p->done = [this, i] { if (i + 1 < pages.size()) show(i + 1); };
         }
         for (auto k : {Qt::Key_Return, Qt::Key_Enter}) connect(new QShortcut(k, this), &QShortcut::activated, next, &QPushButton::click);
-        connect(new QShortcut(Qt::SHIFT | Qt::Key_F10, this), &QShortcut::activated, this, [] { QProcess::startDetached(QStringLiteral("konsole")); });
+        connect(new QShortcut(Qt::SHIFT | Qt::Key_F10, this), &QShortcut::activated, this, [] { QProcess::startDetached(QStringLiteral("heptane-cmd")); });
         setMouseTracking(true);
         show(0);
     }

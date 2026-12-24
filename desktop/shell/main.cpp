@@ -35,6 +35,11 @@ public Q_SLOTS:
         for (const auto &k : g.keyList()) o[k] = QJsonArray::fromVariantList(QVariantList{g.readEntry(k, QList<int>{0, 0})[0], g.readEntry(k, QList<int>{0, 0}).value(1)});
         return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
     }
+    QString Drives() {
+        QStringList l;
+        for (const auto &d : files::drives()) if (d.mounted && d.letter != u'C') l << d.letter + d.path;
+        return l.join(u'|');
+    }
     void Placed(const QString &app, const QString &at) { memory().writeEntry(app, at); }
     void Idle() { idleRules(); }
     void Snip() { snippingTool(); }

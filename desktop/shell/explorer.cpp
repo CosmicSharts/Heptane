@@ -1423,8 +1423,10 @@ void Explorer::contextMenu(QPoint at) {
             m->addAction(tr("Paste"), this, [this] { files::paste(url, this); })->setEnabled(files::canPaste());
             m->addAction(tr("Paste shortcut"), this, [this] { files::paste(url, this, true); })->setEnabled(files::canPaste());
             m->addSeparator();
-            m->addAction(tr("Open command window here"), this, [this] { command(QStringLiteral("konsole --workdir \"%1\"").arg(url.toLocalFile())); });
-            m->addSeparator();
+            if (QGuiApplication::keyboardModifiers() & Qt::ShiftModifier) {
+                m->addAction(tr("Open command window here"), this, [this] { files::prompt(url); });
+                m->addSeparator();
+            }
             files::newMenu(m->addMenu(tr("New")), url, this, [this](const QUrl &u) { made(u); });
         }
         if (url.scheme() == u"trash") m->addAction(tr("Empty Recycle Bin"), this, [this] { files::emptyTrash(this); });

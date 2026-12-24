@@ -160,7 +160,10 @@
  ],
  "apps/utilities-terminal": [
   "apps/utilities-terminal",
-  "apps/org.kde.konsole"
+  "apps/heptane-cmd"
+ ],
+ "apps/heptane-terminal": [
+  "apps/heptane-terminal"
  ],
  "apps/kolourpaint": [
   "apps/kolourpaint",
@@ -271,7 +274,6 @@
   "mimetypes/text-x-script",
   "mimetypes/application-x-shellscript",
   "mimetypes/text-x-python",
-  "mimetypes/application-x-ms-dos-batch",
   "mimetypes/application-javascript",
   "mimetypes/application-json",
   "mimetypes/application-xml",
@@ -413,5 +415,8 @@
   "apps/heptane",
   "places/start-here",
   "places/start-here-kde"
+ ],
+ "mimetypes/application-x-bat": [
+  "mimetypes/application-x-bat"
  ]
 }

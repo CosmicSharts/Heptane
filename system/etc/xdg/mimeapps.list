@@ -1,4 +1,5 @@
 [Default Applications]
+application/x-bat=heptane-batch.desktop
 application/msword=libreoffice-writer.desktop
 application/rtf=libreoffice-writer.desktop
 text/rtf=libreoffice-writer.desktop

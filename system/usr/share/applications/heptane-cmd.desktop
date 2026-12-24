@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Command Prompt
+Exec=heptane-cmd
+Icon=heptane-cmd
+Categories=Heptane-Accessories;System;
+Keywords=cmd;console;command;prompt;

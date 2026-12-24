@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Command Prompt
+Exec=heptane-cmd /c %f
+Icon=heptane-cmd
+NoDisplay=true
+MimeType=application/x-bat;

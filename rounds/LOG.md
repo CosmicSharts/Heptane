@@ -9,3 +9,4 @@
 | 6 | 94 icons modelled and ray-traced in Blender; glass Start orb with rest, hot and pressed states | yes | Photo-real against flat drawings ([pair](06.jpg)) |
 | 7 | Logon and setup picture, twelve rendered user pictures, glass logo, boot animation with light trails | yes | Photographs instead of clip art ([picture](07.jpg)) |
 | 8 | Own Paint with the 7 ribbon, nine brushes, 23 shapes, text tab and title-bar buttons, replacing KolourPaint; menu headings | yes | KolourPaint has the old toolbox and menus ([picture](08.jpg)) |
+| 9 | Command Prompt with 7's commands, `C:\` paths, batch files, raster font, F7 history and Properties; blue Terminal; Run box suggestions | yes | Konsole looked and behaved like Linux ([picture](09.jpg)) |

@@ -690,6 +690,8 @@ void newMenu(QMenu *m, const QUrl &into, QWidget *w, Then made) {
     }
 }
 
+void prompt(const QUrl &at) { QProcess::startDetached(QStringLiteral("heptane-cmd"), {QStringLiteral("--workdir"), at.toLocalFile()}); }
+
 void itemMenu(QMenu *m, const KFileItemList &items, QWidget *w, std::function<void()> open, std::function<void()> rename) {
     if (items.isEmpty()) return;
     const QList<QUrl> urls = items.urlList();
@@ -707,6 +709,8 @@ void itemMenu(QMenu *m, const KFileItemList &items, QWidget *w, std::function<vo
     }
     m->setDefaultAction(m->addAction(one && i.isDesktopFile() ? look::icon(i.iconName()) : QIcon(), tr("Open"), open));
     if (dir && one) m->addAction(tr("Open in new window"), [=] { explore(urls.first()); });
+    const bool more = QGuiApplication::keyboardModifiers() & Qt::ShiftModifier;
+    if (more && dir && one && local) m->addAction(tr("Open command window here"), [=] { prompt(urls.first()); });
     if (one && i.isDesktopFile()) {
         const auto s = KService::serviceByStorageId(i.name());
         if (s && s->isApplication()) {
@@ -723,6 +727,7 @@ void itemMenu(QMenu *m, const KFileItemList &items, QWidget *w, std::function<vo
         });
         m->addAction(tr("Edit"), [=] { ::launch(KService::serviceByDesktopName(QStringLiteral("heptane-paint")), urls); });
     }
+    if (one && i.mimetype() == u"application/x-bat") m->addAction(tr("Edit"), [=] { ::launch(KService::serviceByDesktopName(QStringLiteral("heptane-notepad")), urls); });
     if (one && archive(i)) m->addAction(tr("Extract All..."), [=] { extract(i.url(), w); });
     if (!dir) {
         m->addSeparator();
@@ -735,6 +740,14 @@ void itemMenu(QMenu *m, const KFileItemList &items, QWidget *w, std::function<vo
         } else m->addAction(tr("Open with..."), [=] { openWith(urls, w); });
     }
     m->addSeparator();
+    if (more) {
+        m->addAction(tr("Copy as path"), [=] {
+            QStringList l;
+            for (const auto &u : urls) l << u'"' + shown(u) + u'"';
+            QGuiApplication::clipboard()->setText(l.join(u'\n'));
+        });
+        m->addSeparator();
+    }
     if (local) {
         auto *to = m->addMenu(tr("Send to"));
         to->addAction(look::icon(QStringLiteral("application-zip")), tr("Compressed (zipped) folder"), [=] { compress(urls, w); });

@@ -471,6 +471,9 @@ def page_art(w=600, h=420, kind='doc'):
     if kind == 'term':
         a[:] = .004
         a += np.linspace(.05, 0, h)[:, None, None]
+    elif kind == 'shell':
+        a[:] = c(0x0d3f86)
+        a += np.linspace(.10, 0, h)[:, None, None] * np.array([.6, .9, 1.3], np.float32)
     elif kind == 'graph':
         a[:] = c(0x02280c)
         for i in range(0, w, 50):

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Exec=heptane-cmd --shell
+Icon=heptane-terminal
+Categories=Heptane-Accessories;System;TerminalEmulator;
+Keywords=powershell;bash;shell;linux;console;
+StartupWMClass=heptane-terminal

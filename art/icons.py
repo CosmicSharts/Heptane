@@ -366,7 +366,8 @@ def icons():
     d['apps/utilities-system-monitor'] = d['apps/heptane-taskmgr']
     term = window(18, 34, 220, 186, box(30, 66, 196, 142, 1, lin(0, 66, 0, 208, (0, '#33383e'), (.3, '#0a0c0e'), (1, '#000000'))) + text('C:\\&gt;_', 44, 116, 40, '#f0f0f0', 400, 'start', 'DejaVu Sans Mono'))
     d['apps/utilities-terminal'] = term
-    d['apps/org.kde.konsole'] = term
+    d['apps/heptane-cmd'] = term
+    d['apps/heptane-terminal'] = window(18, 34, 220, 186, box(30, 66, 196, 142, 1, lin(0, 66, 0, 208, (0, '#3f7fce'), (1, '#0d3f86'))) + text('&gt;_', 48, 168, 92, '#ffffff', 700, 'start', 'DejaVu Sans Mono'))
     pal = shade(120, 226, 96, 12, .4) + path('M120,58 C40,58 14,112 20,152 C26,204 82,226 126,220 C150,216 140,196 148,182 C158,166 204,186 214,146 C222,100 188,58 120,58 Z', lin(40, 58, 180, 220, (0, '#fdf0d2'), (.5, '#e8c890'), (1, '#b98a4a')), '#7a5420', 2.6) + ''.join(oval(x, y, 15, 12, rad(x - 4, y - 5, 18, (0, '#ffffff'), (.3, a), (1, b)), b, 1.6) for x, y, a, b in [(62, 118, '#ff7050', '#c42808'), (100, 90, '#ffd84c', '#d89a08'), (148, 92, '#7cd850', '#308810'), (52, 160, '#6cb8f8', '#1458a8'), (86, 192, '#b088e8', '#5c2ca0')])
     pal += g(box(118, 20, 14, 116, 6, lin(118, 0, 132, 0, (0, '#ffd27a'), (.5, '#f0a030'), (1, '#a86008')), '#6e3e04', 2) + box(115, 132, 20, 26, 2, lin(115, 0, 135, 0, (0, '#ffffff'), (.5, '#c8d0d8'), (1, '#78828c')), '#4a545e', 2) + path('M115,158 H135 Q138,184 125,200 Q112,184 115,158 Z', lin(0, 158, 0, 200, (0, '#8a5a30'), (1, '#2a78d0')), '#3a2410', 2), 'rotate(38 125 110) translate(38 -34)')
     d['apps/org.kde.kolourpaint'] = pal
