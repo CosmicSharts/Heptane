@@ -1,0 +1,6 @@
+#!/bin/bash
+mkdir -p /run/heptane; cp /etc/heptane/logon.toml /run/heptane/logon.toml
+[ -e /etc/heptane/first-run ] || grep -q initial_session /etc/heptane/logon.toml && exit 0
+mapfile -t u < <(awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /nologin|false/ {print $1}' /etc/passwd)
+[ ${#u[@]} = 1 ] && [ "$(passwd -S "${u[0]}" | cut -d' ' -f2)" = NP ] || exit 0
+printf '\n[initial_session]\ncommand = "env XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=heptane XDG_CURRENT_DESKTOP=Heptane:KDE /usr/bin/heptane-session"\nuser = "%s"\n' "${u[0]}" >> /run/heptane/logon.toml

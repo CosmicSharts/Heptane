@@ -6,7 +6,8 @@ Conflicts=getty@tty1.service plymouth-quit.service
 
 [Service]
 ExecStartPre=-/usr/bin/plymouth quit --retain-splash
-ExecStart=/usr/sbin/greetd --config /etc/heptane/logon.toml
+ExecStartPre=/usr/lib/heptane/autologon
+ExecStart=/usr/sbin/greetd --config /run/heptane/logon.toml
 IgnoreSIGPIPE=no
 SendSIGHUP=yes
 KeyringMode=shared
