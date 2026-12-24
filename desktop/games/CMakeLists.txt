@@ -1,6 +1,6 @@
-add_executable(heptane-games main.cpp cards.cpp rules.cpp art.cpp scores.cpp)
+add_executable(heptane-games main.cpp cards.cpp mines.cpp rules.cpp art.cpp scores.cpp)
 target_link_libraries(heptane-games PRIVATE look Qt6::Widgets Qt6::DBus)
 install(TARGETS heptane-games DESTINATION bin)
-foreach(name solitaire freecell spider)
+foreach(name solitaire freecell spider minesweeper)
   install(CODE "file(CREATE_LINK heptane-games \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin/heptane-${name} SYMBOLIC)")
 endforeach()

@@ -888,7 +888,7 @@ def _():
     stand(q, (.50, -.42, .60), -14, 12, 1.12)
 
 
-@icon('apps/kmines', high=16, side=0, at=(0, 0, .80), wide=2.20)
+@icon('apps/heptane-minesweeper', high=16, side=0, at=(0, 0, .80), wide=2.20)
 def _():
     k = solid(0x22262b, .22, .5, 1)
     ball(.66, (0, 0, .82), k, 6)

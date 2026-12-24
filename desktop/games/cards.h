@@ -52,3 +52,4 @@ Rules *klondike();
 Rules *freecell();
 Rules *spider();
 QWidget *cards(Rules *r);
+QWidget *mines();

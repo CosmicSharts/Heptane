@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Minesweeper
+Exec=heptane-minesweeper
+Icon=heptane-minesweeper
+Categories=Game;LogicGame;
+Keywords=mines;winmine;

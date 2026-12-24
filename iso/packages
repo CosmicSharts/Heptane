@@ -17,4 +17,4 @@ unattended-upgrades ubuntu-drivers-common python3-apt apt-utils
 firefox thunderbird
 libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-math libreoffice-base libreoffice-qt6 libreoffice-style-colibre libreoffice-help-en-us
 hunspell-en-us hunspell-en-gb mythes-en-us hyphen-en-us
-kmines kmahjongg kcharselect remmina remmina-plugin-rdp gnome-disk-utility synaptic
+kmahjongg kcharselect remmina remmina-plugin-rdp gnome-disk-utility synaptic
