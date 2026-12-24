@@ -96,6 +96,7 @@ static const QMap<QString, QVariantMap> &offered() {
         {QStringLiteral("org.gnome.desktop.interface"), {{QStringLiteral("gtk-theme"), QStringLiteral("Heptane")}, {QStringLiteral("icon-theme"), QStringLiteral("Heptane")},
             {QStringLiteral("cursor-theme"), QStringLiteral("Heptane-Cursors")}, {QStringLiteral("cursor-size"), 24}, {QStringLiteral("font-name"), QStringLiteral("Segoe UI 9")},
             {QStringLiteral("document-font-name"), QStringLiteral("Segoe UI 9")}, {QStringLiteral("monospace-font-name"), QStringLiteral("Consolas 10")},
+            {QStringLiteral("font-antialiasing"), QStringLiteral("grayscale")}, {QStringLiteral("font-hinting"), QStringLiteral("slight")}, {QStringLiteral("font-rgba-order"), QStringLiteral("rgb")}, {QStringLiteral("font-rendering"), QStringLiteral("automatic")},
             {QStringLiteral("enable-animations"), false}, {QStringLiteral("overlay-scrolling"), false}, {QStringLiteral("gtk-enable-primary-paste"), false}}},
         {QStringLiteral("org.gnome.desktop.wm.preferences"), {{QStringLiteral("button-layout"), QStringLiteral("icon:minimize,maximize,close")}}},
         {QStringLiteral("org.gnome.desktop.sound"), {{QStringLiteral("event-sounds"), false}}}};

@@ -1,0 +1,9 @@
+:root { --window-radius: 0; --accent-bg-color: #3399ff; --window-bg-color: #f0f0f0; --view-bg-color: #ffffff; --headerbar-bg-color: #c3d9ef; }
+window.csd { border-radius: 0; }
+headerbar { min-height: 32px; padding: 0 6px; color: #000000; background: linear-gradient(#d9e9f9, #c3d9ef 40%, #b4cfea); box-shadow: inset 0 1px rgba(255, 255, 255, .8), inset 0 -1px #a0afc3; }
+headerbar:backdrop { background: linear-gradient(#e6eff8, #dce7f2); }
+headerbar .title { font-weight: normal; }
+windowcontrols > button { min-width: 27px; min-height: 17px; padding: 0; margin: 0 -1px 12px; color: #1e3246; border: 1px solid #4b6680; border-radius: 0 0 4px 4px; background: linear-gradient(rgba(255, 255, 255, .7), rgba(255, 255, 255, .3) 49%, rgba(255, 255, 255, .05) 50%, rgba(255, 255, 255, .5)); }
+windowcontrols > button > image { min-width: 0; min-height: 0; padding: 0; background: none; -gtk-icon-size: 12px; }
+windowcontrols > button.close { min-width: 46px; color: #ffffff; background: linear-gradient(#e3b0a4, #cb6e5c 49%, #b83c26 50%, #d88068); }
+windowcontrols > button.close:hover { background: linear-gradient(#f7bfb0, #e87b5f 49%, #d8371c 50%, #f8a860); }
