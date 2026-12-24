@@ -1,0 +1,14 @@
+[Unit]
+Description=Heptane device drivers
+ConditionPathExists=/etc/heptane/drivers
+ConditionPathExists=!/etc/heptane/first-run
+After=NetworkManager.service
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/lib/heptane/drivers
+Restart=on-failure
+RestartSec=120
+
+[Install]
+WantedBy=multi-user.target

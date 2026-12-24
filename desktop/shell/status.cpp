@@ -239,8 +239,13 @@ Network::Network() {
         const auto d = NM::findNetworkInterface(uni);
         if (!d) return;
         connect(d.get(), &NM::Device::stateChanged, this, [this, soon, uni](NM::Device::State now, NM::Device::State, NM::Device::StateChangeReason why) {
-            if (now == NM::Device::Failed && (why == NM::Device::NoSecretsReason || why == NM::Device::AuthSupplicantFailedReason || why == NM::Device::AuthSupplicantDisconnectReason))
-                Q_EMIT failed(name);
+            if (now == NM::Device::Activated) wanted.clear(), made.clear();
+            else if (now == NM::Device::Failed && !wanted.isEmpty()) {
+                const bool key = why == NM::Device::NoSecretsReason || why == NM::Device::AuthSupplicantFailedReason;
+                if (const auto c = made.isEmpty() ? NM::Connection::Ptr() : NM::findConnection(made)) c->remove();
+                made.clear();
+                Q_EMIT failed(std::exchange(wanted, {}), key);
+            }
             soon();
         });
         if (auto w = d.objectCast<NM::WirelessDevice>()) {
@@ -296,6 +301,7 @@ void Network::scan() {
 }
 
 void Network::join(const Spot &s, const QString &password) {
+    wanted = s.ssid, made.clear();
     if (password.isEmpty())
         for (const auto &c : NM::listConnections()) {
             const auto w = c->settings()->setting(NM::Setting::Wireless).dynamicCast<NM::WirelessSetting>();
@@ -319,8 +325,13 @@ void Network::join(const Spot &s, const QString &password) {
         k->setPsk(password);
         k->setInitialized(true);
     }
-    name = s.ssid;
-    NM::addAndActivateConnection(set->toMap(), s.device, s.path);
+    auto *call = new QDBusPendingCallWatcher(NM::addAndActivateConnection(set->toMap(), s.device, s.path), this);
+    connect(call, &QDBusPendingCallWatcher::finished, this, [this, call, ssid = s.ssid] {
+        call->deleteLater();
+        const QDBusPendingReply<QDBusObjectPath, QDBusObjectPath> r = *call;
+        if (r.isError()) wanted.clear(), Q_EMIT failed(ssid, false);
+        else if (wanted == ssid) made = r.argumentAt<0>().path();
+    });
 }
 
 void Network::leave() {

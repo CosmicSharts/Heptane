@@ -46,7 +46,7 @@ set -e
 [ "$1" = configure ] || exit 0
 chown _greetd: /var/lib/heptane
 systemctl disable -q greetd.service 2> /dev/null || true
-systemctl enable -q heptane-logon.service
+systemctl enable -q heptane-logon.service heptane-drivers.service
 systemctl set-default -q graphical.target
 plymouth-set-default-theme heptane 2> /dev/null || update-alternatives --quiet --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/heptane/heptane.plymouth 200
 update-alternatives --quiet --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/heptane-cmd 90

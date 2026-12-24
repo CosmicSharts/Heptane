@@ -1,0 +1,10 @@
+#!/bin/bash
+set -e
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+until curl -sfm 10 -o /dev/null http://archive.ubuntu.com/ubuntu/dists/resolute/Release.gpg; do sleep 20; done
+say() { mkdir -p /run/heptane; echo "$1" > /run/heptane/drivers.new; mv /run/heptane/drivers.new /run/heptane/drivers; }
+say busy
+apt-get -q -o DPkg::Lock::Timeout=900 update
+ubuntu-drivers install
+rm /etc/heptane/drivers
+say done

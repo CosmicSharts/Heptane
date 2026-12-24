@@ -233,7 +233,12 @@ public:
     NetworkFlyout() : Flyout({276, 300}, Bar::tr("Open Network and Sharing Center"), [] { control(QStringLiteral("network")); }) {
         setMouseTracking(true);
         connect(Network::self(), &Network::changed, this, [this] { if (isVisible()) refresh(); });
-        connect(Network::self(), &Network::failed, this, [this](const QString &s) { ask(s, true); });
+        connect(Network::self(), &Network::failed, this, [](const QString &s, bool key) {
+            if (key) return ask(s, true);
+            auto *b = new QMessageBox(QMessageBox::Critical, Bar::tr("Connect to a Network"), Bar::tr("Heptane was unable to connect to %1.").arg(s), QMessageBox::Close);
+            b->setAttribute(Qt::WA_DeleteOnClose);
+            b->show();
+        });
     }
     void refresh() override {
         const int rows = std::min<int>(9, Network::self()->spots.size());

@@ -2,6 +2,20 @@
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C.UTF-8
 [ -e /etc/heptane/first-run ]
+case ${1:-} in
+  air)
+    kinds=$(nmcli -t -f TYPE,STATE device)
+    grep -q '^wifi:' <<< "$kinds" && ! grep -qE '^(ethernet|wifi):connected' <<< "$kinds" || exit 0
+    echo air
+    nmcli radio wifi on
+    nmcli -t -e no -f SIGNAL,SECURITY,SSID device wifi list --rescan "$([ "${2:-}" = yes ] && echo yes || echo auto)" | sed 's/:/\t/;s/:/\t/'
+    exit;;
+  join)
+    IFS= read -r ssid; IFS= read -r key || true
+    nmcli -w 40 device wifi connect "$ssid" ${key:+password "$key"} > /dev/null && exit
+    nmcli -g UUID,TYPE connection | sed -n 's/:802-11-wireless$//p' | xargs -r nmcli connection delete > /dev/null
+    exit 1;;
+esac
 IFS= read -r name; IFS= read -r host; IFS= read -r zone; IFS= read -r secret || true; IFS= read -r hint || true
 name=${name//[:,=]/}
 [[ $host =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,62}$ && $zone =~ ^[A-Za-z0-9_+/-]+$ && -f /usr/share/zoneinfo/$zone ]]
@@ -17,5 +31,6 @@ if [ -n "$secret" ]; then chpasswd <<< "$login:$secret"; else passwd -dq "$login
 hostnamectl set-hostname "$host"
 printf '127.0.0.1 localhost\n127.0.1.1 %s\n::1 localhost ip6-localhost ip6-loopback\n' "$host" > /etc/hosts
 timedatectl set-timezone "$zone"
+systemctl start --no-block heptane-drivers.service
 rm -f /etc/sudoers.d/heptane-first-run /usr/bin/heptane-setup /usr/lib/heptane/first-run
 echo "$login"

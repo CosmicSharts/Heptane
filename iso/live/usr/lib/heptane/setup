@@ -262,11 +262,15 @@ def install(target, form, keys):
     inside('update-grub')
 
     say(3, 0)
+    nvidia = any(open(f'/sys/bus/pci/devices/{d}/class').read().startswith('0x03') and open(f'/sys/bus/pci/devices/{d}/vendor').read().strip() == '0x10de' for d in os.listdir('/sys/bus/pci/devices'))
+    if nvidia:
+        put('etc/heptane/drivers', '')
     if sp.run(['curl', '-sfm', '5', '-o', '/dev/null', 'http://archive.ubuntu.com/ubuntu/dists/resolute/Release.gpg']).returncode == 0:
         try:
             inside('apt-get', '-q', 'update', timeout=120)
-            if b'10de' in b''.join(open(f'/sys/bus/pci/devices/{d}/vendor', 'rb').read() for d in os.listdir('/sys/bus/pci/devices') if open(f'/sys/bus/pci/devices/{d}/class').read().startswith('0x03')):
+            if nvidia:
                 inside('ubuntu-drivers', 'install', timeout=1200)
+                os.remove(f'{T}/etc/heptane/drivers')
         except (sp.CalledProcessError, sp.TimeoutExpired):
             pass
     say(4, 0)

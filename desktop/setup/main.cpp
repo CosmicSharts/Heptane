@@ -3,11 +3,10 @@
 #include "../lib/world.h"
 #include <KConfigGroup>
 #include <KSharedConfig>
-#include <KWindowEffects>
 #include <LayerShellQt/Window>
 #include <QtDBus>
 
-static constexpr int Strip = 33, Foot = 41;
+static constexpr int High = 447, Foot = 41;
 static bool first = false;
 static struct { QString format, keyboard, target; } plan{QStringLiteral("en_US.UTF-8"), QStringLiteral("us"), {}};
 
@@ -100,11 +99,12 @@ private:
 };
 
 struct Page : QWidget {
-    QString head, forward = tr("Next");
+    QString head, forward = tr("Next"), other;
     bool cover = false, back = true, ready = true;
     std::function<void()> changed, done;
     virtual void enter() {}
     virtual void go() { done(); }
+    virtual void pass() { done(); }
     void allow(bool on) { ready = on; if (changed) changed(); }
 };
 
@@ -380,6 +380,40 @@ struct Restart : Page {
 
 static struct { QString name, host, zone, secret, hint; } person;
 
+static struct { bool here = false; QList<QStringList> spots; } air;
+
+static void scan(QObject *on, const QString &how, std::function<void()> then) {
+    auto *found = new QList<QStringList>;
+    auto *here = new bool(false);
+    run(on, {QStringLiteral("/usr/lib/heptane/first-run"), QStringLiteral("air"), how}, [=](const QString &l) {
+        if (l == u"air") return void(*here = true);
+        const QStringList r{l.section(u'\t', 0, 0), l.section(u'\t', 1, 1), l.section(u'\t', 2)};
+        if (!r[2].isEmpty() && std::ranges::none_of(*found, [&](const auto &x) { return x[2] == r[2]; })) *found << r;
+    }, [=](int) {
+        air.here = *here, air.spots = *found;
+        delete found, delete here;
+        then();
+    });
+}
+
+static void finish(QWidget *on) {
+    on->window()->hide(), Backdrop::say(tr("Preparing your desktop..."));
+    auto *login = new QString;
+    const QByteArray in = (QStringList{person.name, person.host, person.zone, person.secret, person.hint}.join(u'\n') + u'\n').toUtf8();
+    run(on, {QStringLiteral("/usr/lib/heptane/first-run")}, [login](const QString &l) { *login = l; }, [login](int) {
+        if (login->isEmpty()) return QCoreApplication::exit(1);
+        QSettings(QStringLiteral("/var/lib/heptane/logon.conf"), QSettings::IniFormat).setValue(QStringLiteral("last"), *login);
+        auto *g = new Greetd;
+        g->on = [g, started = false](const QJsonObject &o) mutable {
+            const auto t = o["type"].toString();
+            if (t == u"auth_message") return g->send(Greetd::answer(o, person.secret));
+            if (t != u"success" || std::exchange(started, true)) return QCoreApplication::exit(t != u"success");
+            g->send(Greetd::session());
+        };
+        g->send({{"type", "create_session"}, {"username", *login}});
+    }, in);
+}
+
 struct Form : Page {
     Form() { l = new QVBoxLayout(this), l->setContentsMargins(0, 0, 0, 0), l->setSpacing(5); }
     QLineEdit *field(const QString &t, bool secret = false) {
@@ -439,7 +473,7 @@ struct Secret : Form {
 
 struct Time : Form {
     Time() {
-        head = tr("Review your time and date settings"), forward = tr("Finish");
+        head = tr("Review your time and date settings");
         const QString here = QLocale::system().name().section(u'_', 1);
         zone = combo(world::zones(), world::zoneOf(here));
         l->addWidget(new QLabel(tr("Time zone:"))), l->addWidget(zone);
@@ -450,21 +484,8 @@ struct Time : Form {
     void enter() override { beat.start(), zone->setFocus(); }
     void go() override {
         person.zone = zone->currentData().toString();
-        beat.stop(), window()->hide(), Backdrop::say(tr("Preparing your desktop..."));
-        auto *login = new QString;
-        const QByteArray in = (QStringList{person.name, person.host, person.zone, person.secret, person.hint}.join(u'\n') + u'\n').toUtf8();
-        run(this, {QStringLiteral("/usr/lib/heptane/first-run")}, [login](const QString &l) { *login = l; }, [login](int) {
-            if (login->isEmpty()) return QCoreApplication::exit(1);
-            QSettings(QStringLiteral("/var/lib/heptane/logon.conf"), QSettings::IniFormat).setValue(QStringLiteral("last"), *login);
-            auto *g = new Greetd;
-            g->on = [g, started = false](const QJsonObject &o) mutable {
-                const auto t = o["type"].toString();
-                if (t == u"auth_message") return g->send(Greetd::answer(o, person.secret));
-                if (t != u"success" || std::exchange(started, true)) return QCoreApplication::exit(t != u"success");
-                g->send(Greetd::session());
-            };
-            g->send({{"type", "create_session"}, {"username", *login}});
-        }, in);
+        beat.stop();
+        air.here ? done() : finish(this);
     }
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
@@ -479,88 +500,134 @@ struct Time : Form {
     QComboBox *zone;
 };
 
+struct Signal : QStyledItemDelegate {
+    using QStyledItemDelegate::QStyledItemDelegate;
+    QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override { return {0, 40}; }
+    void paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &x) const override {
+        look::item(p, o.rect.adjusted(1, 1, -1, 0), o.state & QStyle::State_Selected, o.state & QStyle::State_MouseOver);
+        const QRect r = o.rect.adjusted(12, 4, -12, -4);
+        for (int i = 0; i < 5; ++i) p->fillRect(QRect(r.left() + i * 5, r.bottom() - 6 - i * 4, 4, 5 + i * 4), QColor(x.data(Qt::UserRole).toInt() > i * 20 ? 0x3f9a28 : 0xc9d2c5));
+        p->setFont(look::font()), p->setPen(Qt::black);
+        p->drawText(r.adjusted(40, 0, 0, -16), Qt::AlignVCenter, p->fontMetrics().elidedText(x.data().toString(), Qt::ElideRight, r.width() - 40));
+        p->setPen(QColor(0x6d6d6d));
+        p->drawText(r.adjusted(40, 16, 0, 0), Qt::AlignVCenter, x.data(Qt::UserRole + 1).toBool() ? tr("Security-enabled network") : tr("Unsecured network"));
+    }
+    static QString tr(const char *s) { return ::tr(s); }
+};
+
+struct Air : Form {
+    Air() {
+        head = tr("Join a wireless network"), other = tr("Skip");
+        list = new QListWidget, list->setItemDelegate(new Signal(list)), list->setFixedHeight(164), list->setMouseTracking(true);
+        l->addWidget(list);
+        auto *again = new QLabel(QStringLiteral("<a style='color:#0066cc;text-decoration:none' href='x'>%1</a>").arg(tr("Refresh")));
+        connect(again, &QLabel::linkActivated, this, [this] { look(QStringLiteral("yes")); });
+        l->addWidget(again, 0, Qt::AlignRight);
+        auto *row = new QHBoxLayout;
+        name = new QLabel(tr("Security key:")), key = new QLineEdit, conceal = new QCheckBox(tr("Hide characters"));
+        key->setFixedWidth(260), key->setMaxLength(64), key->setEchoMode(QLineEdit::Password), conceal->setChecked(true);
+        row->addWidget(name), row->addSpacing(8), row->addWidget(key), row->addSpacing(8), row->addWidget(conceal), row->addStretch();
+        l->addLayout(row);
+        note = new QLabel, l->addWidget(note), l->addStretch();
+        connect(conceal, &QCheckBox::toggled, this, [this](bool on) { key->setEchoMode(on ? QLineEdit::Password : QLineEdit::Normal); });
+        connect(key, &QLineEdit::textChanged, this, [this] { note->clear(), check(); });
+        connect(list, &QListWidget::currentItemChanged, this, [this] { key->clear(), note->clear(), check(); });
+        connect(list, &QListWidget::itemClicked, this, [this] { if (key->isEnabled()) key->setFocus(); });
+        check();
+    }
+    void enter() override { fill(), look(QStringLiteral("auto")); }
+    void look(const QString &how) { if (!busy) scan(this, how, [this] { if (!busy) fill(); }); }
+    void fill() {
+        const QString old = ssid(), typed = key->text();
+        const QSignalBlocker quiet(list);
+        list->clear();
+        for (const auto &s : std::as_const(air.spots)) {
+            auto *i = new QListWidgetItem(s[2], list);
+            i->setData(Qt::UserRole, s[0].toInt()), i->setData(Qt::UserRole + 1, !s[1].isEmpty() && s[1] != u"--");
+            if (s[2] == old) list->setCurrentItem(i);
+        }
+        if (ssid() != old) key->clear();
+        else key->setText(typed);
+        check();
+    }
+    QString ssid() const { return list->currentItem() ? list->currentItem()->text() : QString(); }
+    void check() override {
+        const bool lock = list->currentItem() && list->currentItem()->data(Qt::UserRole + 1).toBool();
+        for (QWidget *w : std::initializer_list<QWidget *>{name, key, conceal}) w->setEnabled(lock && !busy);
+        list->setEnabled(!busy), allow(!busy && list->currentItem() && (!lock || key->text().size() >= 8));
+    }
+    void go() override {
+        const QByteArray in = (ssid() + u'\n' + (key->isEnabled() ? key->text() : QString()) + u'\n').toUtf8();
+        busy = true, check(), note->setStyleSheet({}), note->setText(tr("Connecting to %1...").arg(ssid()));
+        run(this, {QStringLiteral("/usr/lib/heptane/first-run"), QStringLiteral("join")}, [](const QString &) {}, [this](int code) {
+            busy = false;
+            if (!code) return finish(this);
+            check(), note->setStyleSheet(QStringLiteral("color:#c00000")), note->setText(tr("Heptane was unable to connect to %1.").arg(ssid()));
+            if (key->isEnabled()) key->setFocus(), key->selectAll();
+        }, in);
+    }
+    void pass() override { if (!busy) finish(this); }
+    QListWidget *list;
+    QLabel *name, *note;
+    QLineEdit *key;
+    QCheckBox *conceal;
+    bool busy = false;
+};
+
 class Wizard : public QWidget {
+    Q_OBJECT
 public:
     Wizard(const QString &title, const QList<Page *> &all) : title(title), pages(all) {
-        setAttribute(Qt::WA_TranslucentBackground);
-        setWindowTitle(title + QChar(0x200b));
         setWindowIcon(look::icon(QStringLiteral("heptane")));
-        setFixedSize(640, 480);
+        setFixedSize(640, High);
+        QDBusConnection::sessionBus().connect({}, "/Frame", "org.heptane.Frame", "Back", this, SLOT(back()));
         next = new QPushButton(this);
         next->setDefault(true), next->setMinimumWidth(80);
         connect(next, &QPushButton::clicked, this, [this] { pages[now]->go(); });
+        other = new QPushButton(this), other->setMinimumWidth(80);
+        connect(other, &QPushButton::clicked, this, [this] { pages[now]->pass(); });
         for (int i = 0; i < pages.size(); ++i) {
             auto *p = pages[i];
             p->setParent(this), p->hide();
-            p->setGeometry(p->cover ? QRect(0, Strip, 640, 480 - Strip) : QRect(38, Strip + 54, 640 - 76, 480 - Strip - 54 - Foot - 12));
+            p->setGeometry(p->cover ? QRect(0, 0, 640, High) : QRect(38, 54, 640 - 76, High - 54 - Foot - 12));
             p->changed = [this] { fit(); };
             p->done = [this, i] { if (i + 1 < pages.size()) show(i + 1); };
         }
         for (auto k : {Qt::Key_Return, Qt::Key_Enter}) connect(new QShortcut(k, this), &QShortcut::activated, next, &QPushButton::click);
         connect(new QShortcut(Qt::SHIFT | Qt::Key_F10, this), &QShortcut::activated, this, [] { QProcess::startDetached(QStringLiteral("heptane-cmd")); });
-        setMouseTracking(true);
         show(0);
     }
+public Q_SLOTS:
+    void back() { if (canBack()) Backdrop::phase = 0, Backdrop::say({}), show(now - 1); }
+
+public:
     using QWidget::show;
     void show(int i) {
         if (now >= 0) pages[now]->hide();
         now = i;
+        setWindowTitle(title + (canBack() ? QChar(0x2062) : QChar(0x2064)));
         fit();
         pages[now]->show(), next->raise(), pages[now]->enter(), update();
     }
 
 private:
-    QRect orb() const { return {6, 3, 27, 27}; }
     bool canBack() const { return now > 0 && pages[now]->back; }
     void fit() {
         auto *p = pages[now];
         next->setText(p->forward), next->setVisible(!p->forward.isEmpty()), next->setEnabled(p->ready);
         next->adjustSize(), next->resize(std::max(80, next->width() + 8), 23);
         next->move(width() - 11 - next->width() - (p->cover ? 7 : 0), height() - 32 - (p->cover ? 6 : 0));
+        other->setText(p->other), other->setVisible(!p->other.isEmpty()), other->resize(next->size());
+        other->move(next->x() - 8 - other->width(), next->y());
         if (p->ready && isActiveWindow() && !qobject_cast<QLineEdit *>(focusWidget())) next->setFocus();
     }
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
-        p.setCompositionMode(QPainter::CompositionMode_Source), p.fillRect(rect(), Qt::transparent), p.setCompositionMode(QPainter::CompositionMode_SourceOver);
-        p.setRenderHint(QPainter::Antialiasing);
-        const QRect s(0, 0, width(), Strip);
-        const auto g = look::Glass::load();
-        if (!g.transparent) p.fillRect(s, g.flat());
-        int x = 8;
-        if (canBack()) {
-            const QRectF r = QRectF(orb()).adjusted(1, 1, -1, -1);
-            const qreal f = look::Fade::value(this, 0, hot, this, 160);
-            QPainterPath c;
-            c.addEllipse(r);
-            p.fillPath(c, look::vertical(r, {{0, 0xffa9c8ea}, {.49, 0xff4d86c4}, {.5, 0xff164f9c}, {1, 0xff3f9be0}}));
-            if (f > 0) p.setOpacity(f), p.fillPath(c, look::vertical(r, {{0, 0xffd3ecff}, {.49, 0xff64b0ea}, {.5, 0xff1f76cc}, {1, 0xff7ee0ff}})), p.setOpacity(1);
-            p.setPen(QPen(QColor(255, 255, 255, 190), 1)), p.drawEllipse(r.adjusted(.8, .8, -.8, -.8));
-            p.setPen(QPen(QColor(16, 36, 70, 220), 1)), p.drawEllipse(r);
-            const QPointF m = r.center();
-            p.setPen(QPen(Qt::white, 3, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
-            p.drawLine(m - QPointF(4, 0), m + QPointF(6, 0)), p.drawPolyline(QPolygonF{m + QPointF(.5, -5), m + QPointF(-4.5, 0), m + QPointF(.5, 5)});
-            x = 42;
-        }
-        p.drawPixmap(x, 8, look::pixmap(windowIcon(), 16, this));
-        look::halo(&p, {x + 22, 0, width() - x - 30, Strip}, Qt::AlignVCenter | Qt::AlignLeft, title, look::font(), Qt::black, QColor(255, 255, 255, 210), 7);
         if (pages[now]->cover) return;
-        p.fillRect(QRect(0, Strip, width(), height() - Strip - Foot), Qt::white);
+        p.fillRect(QRect(0, 0, width(), height() - Foot), Qt::white);
         p.fillRect(QRect(0, height() - Foot, width(), Foot), QColor(0xf0f0f0)), p.fillRect(QRect(0, height() - Foot, width(), 1), QColor(0xdfdfdf));
         p.setFont(look::font(12)), p.setPen(QColor(0x003399));
-        p.drawText(QRect(38, Strip + 14, width() - 76, 30), Qt::AlignVCenter, pages[now]->head);
-    }
-    void showEvent(QShowEvent *e) override {
-        QWidget::showEvent(e);
-        KWindowEffects::enableBlurBehind(windowHandle(), look::Glass::load().transparent, QRect(0, 0, width(), Strip));
-    }
-    void mouseMoveEvent(QMouseEvent *e) override {
-        const bool on = canBack() && orb().contains(e->position().toPoint());
-        if (on != hot) hot = on, update();
-    }
-    void mousePressEvent(QMouseEvent *e) override {
-        if (e->button() != Qt::LeftButton || e->position().y() >= Strip) return;
-        if (hot) hot = false, Backdrop::phase = 0, Backdrop::say({}), show(now - 1);
-        else windowHandle()->startSystemMove();
+        p.drawText(QRect(38, 14, width() - 76, 30), Qt::AlignVCenter, pages[now]->head);
     }
     void closeEvent(QCloseEvent *e) override {
         e->ignore();
@@ -571,9 +638,8 @@ private:
 
     QString title;
     QList<Page *> pages;
-    QPushButton *next;
+    QPushButton *next, *other;
     int now = -1;
-    bool hot = false;
 };
 
 int main(int argc, char **argv) {
@@ -591,8 +657,11 @@ int main(int argc, char **argv) {
         cover();
         for (auto sig : {&QGuiApplication::screenAdded, &QGuiApplication::screenRemoved}) QObject::connect(&app, sig, &app, [&] { QTimer::singleShot(0, &app, cover); });
     }
-    Wizard w(first ? tr("Set Up Heptane") : tr("Install Heptane"), first ? QList<Page *>{new Name, new Secret, new Time} : QList<Page *>{new Language, new Start, new Disks, new Work, new Restart});
+    Wizard w(first ? tr("Set Up Heptane") : tr("Install Heptane"), first ? QList<Page *>{new Name, new Secret, new Time, new Air} : QList<Page *>{new Language, new Start, new Disks, new Work, new Restart});
     app.setQuitOnLastWindowClosed(Backdrop::all.isEmpty());
+    if (first) scan(&app, QStringLiteral("auto"), [] {});
     w.show();
     return app.exec();
 }
+
+#include "main.moc"

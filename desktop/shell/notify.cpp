@@ -127,6 +127,18 @@ Notes::Notes() {
     auto bus = QDBusConnection::sessionBus();
     bus.registerObject(QStringLiteral("/org/freedesktop/Notifications"), this, QDBusConnection::ExportAllSlots | QDBusConnection::ExportNonScriptableSignals);
     bus.registerService(QStringLiteral("org.freedesktop.Notifications"));
+    auto *w = new QFileSystemWatcher({QStringLiteral("/run/heptane")}, this);
+    auto look = [this] {
+        static QString was;
+        QFile f(QStringLiteral("/run/heptane/drivers"));
+        const QString now = f.open(QIODevice::ReadOnly) ? QString::fromLatin1(f.readAll()).trimmed() : QString();
+        if (now.isEmpty() || now == std::exchange(was, now)) return;
+        static uint id = 0;
+        if (now == u"busy") id = Notify({}, id, QStringLiteral("video-display"), Bar::tr("Installing device driver software"), {}, {}, {}, 0);
+        if (now == u"done") id = Notify({}, id, QStringLiteral("video-display"), Bar::tr("Device driver software installed successfully"), Bar::tr("Restart your computer to finish."), {QStringLiteral("restart"), Bar::tr("Restart now")}, {}, 0);
+    };
+    connect(w, &QFileSystemWatcher::directoryChanged, this, look);
+    QTimer::singleShot(4000, this, look);
 }
 
 static QImage picture(const QVariantMap &hints) {
@@ -140,7 +152,7 @@ static QImage picture(const QVariantMap &hints) {
         a.beginStructure();
         a >> w >> h >> stride >> alpha >> bits >> channels >> d;
         a.endStructure();
-        if (bits != 8 || w <= 0 || h <= 0 || w > 4096 || h > 4096 || d.size() < qint64(h - 1) * stride + qint64(w) * channels) return {};
+        if (bits != 8 || w <= 0 || h <= 0 || w > 4096 || h > 4096 || channels != (alpha ? 4 : 3) || stride < w * channels || d.size() < qint64(h - 1) * stride + qint64(w) * channels) return {};
         return QImage(reinterpret_cast<const uchar *>(d.constData()), w, h, stride, alpha ? QImage::Format_RGBA8888 : QImage::Format_RGB888).copy();
     }
     for (const char *k : {"image-path", "image_path"}) {
@@ -170,6 +182,7 @@ uint Notes::Notify(const QString &app, uint replaces, const QString &icon, const
 }
 
 void Notes::act(uint id, const QString &key) {
+    if (key == u"restart" && std::ranges::any_of(log, [id](const Note &n) { return n.id == id && n.app.isEmpty(); })) endSession(QStringLiteral("Reboot"));
     Q_EMIT ActionInvoked(id, key);
     close(id, 2);
 }

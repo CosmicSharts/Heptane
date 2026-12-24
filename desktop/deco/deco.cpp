@@ -167,6 +167,31 @@ private:
     const bool on;
 };
 
+class Back : public DecorationButton {
+    Q_OBJECT
+public:
+    explicit Back(Decoration *d) : DecorationButton(Kind::Custom, d, d) {
+        for (auto s : {&DecorationButton::hoveredChanged, &DecorationButton::pressedChanged}) connect(this, s, this, [this] { update(); });
+        connect(this, &DecorationButton::clicked, this, [] { QDBusConnection::sessionBus().send(QDBusMessage::createSignal(QStringLiteral("/Frame"), QStringLiteral("org.heptane.Frame"), QStringLiteral("Back"))); });
+    }
+    void paint(QPainter *p, const QRectF &) override {
+        if (!isVisible()) return;
+        const QRectF r = geometry().adjusted(1, 1, -1, -1);
+        const QPointF m = r.center();
+        QPainterPath c;
+        c.addEllipse(r);
+        p->save();
+        p->setRenderHint(QPainter::Antialiasing);
+        p->fillPath(c, isPressed() ? look::vertical(r, {{0, 0xff6f93b8}, {.49, 0xff2f649c}, {.5, 0xff0c3a78}, {1, 0xff2a7cb8}}) : isHovered() ? look::vertical(r, {{0, 0xffd3ecff}, {.49, 0xff64b0ea}, {.5, 0xff1f76cc}, {1, 0xff7ee0ff}}) : look::vertical(r, {{0, 0xffa9c8ea}, {.49, 0xff4d86c4}, {.5, 0xff164f9c}, {1, 0xff3f9be0}}));
+        p->setBrush(Qt::NoBrush);
+        p->setPen(QPen(QColor(255, 255, 255, 190), 1)), p->drawEllipse(r.adjusted(.8, .8, -.8, -.8));
+        p->setPen(QPen(QColor(16, 36, 70, 220), 1)), p->drawEllipse(r);
+        p->setPen(QPen(Qt::white, 2.6, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
+        p->drawLine(m - QPointF(3.5, 0), m + QPointF(5.5, 0)), p->drawPolyline(QPolygonF{m + QPointF(.5, -4.5), m + QPointF(-4, 0), m + QPointF(.5, 4.5)});
+        p->restore();
+    }
+};
+
 class Frame : public Decoration {
     Q_OBJECT
 public:
@@ -175,7 +200,7 @@ public:
     bool init() override {
         auto *w = window();
         for (auto k : {Kind::ContextHelp, Kind::Minimize, Kind::Maximize, Kind::Close}) buttons << new Button(k, this);
-        icon = new IconButton(this);
+        icon = new IconButton(this), back = new Back(this);
         auto again = [this] { arrange(); update(); };
         connect(w, &DecoratedWindow::sizeChanged, this, again);
         connect(w, &DecoratedWindow::maximizedChanged, this, again);
@@ -264,14 +289,15 @@ public:
         for (auto *b : buttons) b->paint(p, area);
         if (w->caption().endsWith(QChar(0x200b))) return p->restore();
         for (auto *b : quick) b->paint(p, area);
-        const int first = bare() ? 10 : max ? 26 : 30, left = quick.isEmpty() ? first : int(quick.last()->geometry().right()) + 8;
+        const int first = bare() ? 10 : (max ? 26 : 30) + (back->isVisible() ? 27 : 0), left = quick.isEmpty() ? first : int(quick.last()->geometry().right()) + 8;
         if (!quick.isEmpty()) for (const int x : {first, left - 5}) p->fillRect(QRect(x, max ? 4 : 8, 1, 15), QColor(40, 60, 85, 110)), p->fillRect(QRect(x + 1, max ? 4 : 8, 1, 15), QColor(255, 255, 255, 130));
         const int right = int(r.width() - buttonsLeft) + 8;
         const QRect title(left, max ? 1 : 2, std::max(0, int(r.width()) - left - right), (max ? Tight : Caption) - 3);
         const QFontMetrics fm(look::font());
         look::halo(p, title, Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine, fm.elidedText(w->caption().section(QChar(0x2063), 0, 0), Qt::ElideRight, title.width()),
                    look::font(), active ? QColor(Qt::black) : QColor(0x3c3c3c), QColor(255, 255, 255, active ? 200 : 130), 7);
-        if (!bare()) icon->paint(p, area);
+        if (icon->isVisible()) icon->paint(p, area);
+        back->paint(p, area);
         p->restore();
     }
 
@@ -294,6 +320,7 @@ private:
     QList<Quick *> quick;
     QString marks;
     IconButton *icon = nullptr;
+    Back *back = nullptr;
     qreal buttonsLeft = 0;
     int strip = 0;
     bool bare() const { return window()->caption().endsWith(QChar(0x2061)); }
@@ -330,7 +357,9 @@ private:
         }
         if (leftmost) leftmost->leading = true;
         buttonsLeft = x;
-        icon->setGeometry(QRectF(max ? 5 : 9, max ? 3 : 7, 16, 16));
+        back->setVisible(w->caption().endsWith(QChar(0x2062)));
+        back->setGeometry(QRectF(7, 3, 24, 24));
+        icon->setGeometry(QRectF((max ? 5 : 9) + (back->isVisible() ? 27 : 0), max ? 3 : 7, 16, 16));
         icon->setVisible(!bare());
         if (const QString now = w->caption().section(QChar(0x2063), 1); now != marks) {
             qDeleteAll(quick);

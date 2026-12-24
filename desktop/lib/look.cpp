@@ -1,3 +1,4 @@
+#include <KConfigGui>
 #include "look.h"
 #include "paths.h"
 #include <KConfigGroup>
@@ -18,6 +19,8 @@ static KConfigGroup glassGroup() {
     c->reparseConfiguration();
     return c->group(QStringLiteral("Glass"));
 }
+
+[[gnu::used]] static const auto gui = &KConfigGui::sessionConfig;
 
 Glass Glass::load() {
     auto g = glassGroup();
