@@ -43,6 +43,7 @@ public Q_SLOTS:
     void Placed(const QString &app, const QString &at) { memory().writeEntry(app, at); }
     void Idle() { idleRules(); }
     void Snip() { snippingTool(); }
+    void Frame(const QString &id, int x, int y, bool caption) { for (auto *w : std::as_const(Windows::self()->all)) if (w->uuid() == id.toUtf8()) return frameMenu(w, {x, y}, caption); }
     void Note() { stickyNotes(true); }
     QStringList Tasks() {
         QStringList l;
@@ -123,6 +124,7 @@ static void shortcuts() {
     QObject::connect(KGlobalAccel::self(), &KGlobalAccel::globalShortcutActiveChanged, qApp, [](QAction *a, bool on) {
         if (a->objectName() == u"peek") Windows::self()->peek(on ? QStringList{QStringLiteral("{00000000-0000-0000-0000-000000000000}")} : QStringList());
     });
+    bind("window", QStringLiteral("Window menu"), {QKeySequence(Qt::ALT | Qt::Key_Space)}, [] { if (auto *w = Windows::self()->active()) frameMenu(w, {}, false, true); });
     bind("gadgets", QStringLiteral("Gadgets"), {win(Qt::Key_G)}, [] { QProcess::startDetached(QStringLiteral("heptane-gadgets"), {}); });
     bind("lock", QStringLiteral("Lock"), {win(Qt::Key_L)}, [] { Power::lock(); });
     bind("find", QStringLiteral("Search"), {win(Qt::Key_F)}, [] { explore(QUrl::fromLocalFile(QDir::homePath())); });

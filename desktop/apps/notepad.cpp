@@ -8,7 +8,7 @@ class Notepad : public QMainWindow {
 public:
     explicit Notepad(const QString &path) {
         setAttribute(Qt::WA_DeleteOnClose);
-        resize(conf.value("size", QSize(780, 560)).toSize());
+        look::remember(this, QStringLiteral("notepad"), {780, 560});
         edit = new QPlainTextEdit;
         edit->setFrameShape(QFrame::NoFrame);
         edit->setFont(conf.value("font", QFont(QStringLiteral("Lucida Console"), 10)).value<QFont>());
@@ -78,7 +78,7 @@ public:
     }
 
 protected:
-    void closeEvent(QCloseEvent *e) override { settle() ? (conf.setValue("size", size()), e->accept()) : e->ignore(); }
+    void closeEvent(QCloseEvent *e) override { settle() ? e->accept() : e->ignore(); }
     void dragEnterEvent(QDragEnterEvent *e) override { if (e->mimeData()->hasUrls()) e->acceptProposedAction(); }
     void dropEvent(QDropEvent *e) override { if (const auto u = e->mimeData()->urls().value(0); u.isLocalFile() && settle()) load(u.toLocalFile()); }
 

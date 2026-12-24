@@ -6,7 +6,20 @@
 #include <QtNetwork/QLocalSocket>
 #include <QtWidgets>
 #include <qtermwidget6/qtermwidget.h>
+#include <QtDBus>
 #include <unistd.h>
+
+using namespace Qt::StringLiterals;
+
+class Ear : public QObject {
+    Q_OBJECT
+public:
+    Ear() { QDBusConnection::sessionBus().connect({}, QStringLiteral("/Frame"), QStringLiteral("org.heptane.Frame"), QStringLiteral("Console"), this, SLOT(hear(qlonglong, QString))); }
+Q_SIGNALS:
+    void said(const QString &verb);
+private Q_SLOTS:
+    void hear(qlonglong pid, const QString &verb) { if (pid == getpid()) Q_EMIT said(verb); }
+};
 
 namespace {
 
@@ -285,6 +298,7 @@ public:
         connect(t, &QWidget::customContextMenuRequested, this, [this](const QPoint &p) { c.quick ? quick() : menu(t->mapToGlobal(p)); });
         name = windowTitle();
         if (view) view->installEventFilter(this), view->setAcceptDrops(true), setFocusProxy(view);
+        connect(&ear, &Ear::said, this, [this](const QString &verb) { act(QLatin1String(verb.toLatin1())); });
         t->startShellProgram();
         t->setFocus();
     }
@@ -301,7 +315,7 @@ protected:
         const bool picked = !t->selectedText().isEmpty();
         if (mode == Idle && !(picked && (enter || esc))) return QWidget::eventFilter(o, e);
         if (e->type() == QEvent::ShortcutOverride) return k->accept(), true;
-        if (enter && mode != Scrolling) t->copyClipboard();
+        if (enter && mode != Scrolling) copy();
         if (enter || esc) { mode = Idle, clear(), caption(); return true; }
         if (mode == Scrolling) {
             const int d = k->key() == Qt::Key_Up ? -1 : k->key() == Qt::Key_Down ? 1 : k->key() == Qt::Key_PageUp ? -c.rows : k->key() == Qt::Key_PageDown ? c.rows : k->key() == Qt::Key_Home ? -99999 : k->key() == Qt::Key_End ? 99999 : 0;
@@ -322,9 +336,23 @@ private:
 
     static QString shown(QString p) { p = QStringLiteral("C:") + QString::fromStdString(paths::shown(p.toStdString())).replace(u'/', u'\\'); return p.contains(u' ') ? u'"' + p + u'"' : p; }
     void caption() { setWindowTitle((mode == Marking ? QCoreApplication::translate("Console", "Mark ") : mode == Scrolling ? QCoreApplication::translate("Console", "Scroll ") : QString()) + name); }
-    void clear() { t->setSelectionStart(0, 0), t->setSelectionEnd(0, 0); QMouseEvent p(QEvent::MouseButtonPress, {-1, -1}, {-1, -1}, Qt::LeftButton, Qt::LeftButton, {}); if (view) QCoreApplication::sendEvent(view, &p); QMouseEvent r(QEvent::MouseButtonRelease, {-1, -1}, {-1, -1}, Qt::LeftButton, {}, {}); if (view) QCoreApplication::sendEvent(view, &r); }
-    void select() { const bool ahead = at.y() > from.y() || (at.y() == from.y() && at.x() >= from.x()); const QPoint a = ahead ? from : at, b = ahead ? at : from; t->setSelectionStart(a.y(), a.x()), t->setSelectionEnd(b.y(), b.x()); }
-    void quick() { if (t->selectedText().isEmpty()) t->pasteClipboard(); else t->copyClipboard(), clear(); }
+    void copy() {
+        if (marked.isNull()) return t->copyClipboard();
+        QStringList rows;
+        for (int y = marked.top(); y <= marked.bottom(); ++y) {
+            t->setSelectionStart(y, marked.left()), t->setSelectionEnd(y, marked.right());
+            QString s = t->selectedText();
+            while (!s.isEmpty() && s.back().isSpace()) s.chop(1);
+            rows << s;
+        }
+        while (rows.size() > 1 && rows.last().isEmpty()) rows.removeLast();
+        QGuiApplication::clipboard()->setText(rows.join(u'\n'));
+    }
+    void clear() { marked = {}, t->setSelectionStart(0, 0), t->setSelectionEnd(0, 0); QMouseEvent p(QEvent::MouseButtonPress, {-1, -1}, {-1, -1}, Qt::LeftButton, Qt::LeftButton, {}); if (view) QCoreApplication::sendEvent(view, &p); QMouseEvent r(QEvent::MouseButtonRelease, {-1, -1}, {-1, -1}, Qt::LeftButton, {}, {}); if (view) QCoreApplication::sendEvent(view, &r), fresh(); }
+    void fresh() { if (view) QMetaObject::invokeMethod(view, "scrollBarPositionChanged", Q_ARG(int, 0)); }
+    void select() { mark(QRect(from, at).normalized().translated(0, bar ? bar->value() : 0)); }
+    void mark(QRect r) { marked = r, t->setSelectionStart(r.top(), r.left()), t->setSelectionEnd(r.bottom(), r.right()), fresh(); }
+    void quick() { if (t->selectedText().isEmpty()) t->pasteClipboard(); else copy(), clear(); }
 
     void apply(bool first) {
         t->setColorScheme(c.scheme()), t->setTerminalFont(c.face()), t->setHistorySize(c.buffer);
@@ -335,22 +363,24 @@ private:
 
     void menu(QPoint p) {
         QMenu m;
-        const auto say = [](const char *s) { return QCoreApplication::translate("Console", s); };
-        const bool picked = !t->selectedText().isEmpty();
-        m.addAction(say("Mar&k"), this, [this] { mode = Marking, at = from = {0, 0}, caption(), select(); });
-        auto *copy = m.addAction(say("Cop&y") + QStringLiteral("\tEnter"), this, [this] { t->copyClipboard(), clear(); });
-        copy->setEnabled(picked);
-        m.addAction(say("&Paste"), this, [this] { t->pasteClipboard(); })->setEnabled(!QGuiApplication::clipboard()->text().isEmpty());
-        m.addAction(say("Select &All"), this, [this] { t->setSelectionStart(0, 0), t->setSelectionEnd(t->historyLinesCount() + t->screenLinesCount() - 1, t->screenColumnsCount() - 1); });
-        m.addAction(say("Scro&ll"), this, [this] { mode = Scrolling, caption(); });
-        m.addAction(say("&Find..."), this, [this] { t->toggleShowSearchBar(); });
-        m.addSeparator();
-        m.addAction(say("P&roperties"), this, [this] { properties(); });
+        const auto add = [&](const char *s, const char *verb, bool on = true) { m.addAction(QCoreApplication::translate("Console", s), this, [this, verb] { act(QLatin1String(verb)); })->setEnabled(on); };
+        add("Mar&k", "mark"), add("Cop&y\tEnter", "copy", !t->selectedText().isEmpty()), add("&Paste", "paste", !QGuiApplication::clipboard()->text().isEmpty());
+        add("Select &All", "all"), add("Scro&ll", "scroll"), add("&Find...", "find");
         m.exec(p);
     }
 
-    void properties() {
-        Properties d(c, u'"' + (bash ? windowTitle() : QCoreApplication::translate("Console", "Command Prompt")) + QStringLiteral("\" ") + QCoreApplication::translate("Console", "Properties"), this);
+    void act(QLatin1StringView verb) {
+        if (verb == "mark"_L1) mode = Marking, at = from = {0, 0}, caption(), select();
+        else if (verb == "copy"_L1) copy(), clear();
+        else if (verb == "paste"_L1) t->pasteClipboard();
+        else if (verb == "all"_L1) mark({0, 0, t->screenColumnsCount(), t->historyLinesCount() + t->screenLinesCount()});
+        else if (verb == "scroll"_L1) mode = Scrolling, caption();
+        else if (verb == "find"_L1) t->toggleShowSearchBar();
+        else properties(verb == "defaults"_L1);
+    }
+
+    void properties(bool all) {
+        Properties d(c, all ? QCoreApplication::translate("Console", "Console Windows Properties") : u'"' + (bash ? windowTitle() : QCoreApplication::translate("Console", "Command Prompt")) + QStringLiteral("\" ") + QCoreApplication::translate("Console", "Properties"), this);
         if (d.exec() == QDialog::Accepted) c = d.c, c.save(bash), apply(false);
     }
 
@@ -378,9 +408,11 @@ private:
     QWidget *view = nullptr;
     QScrollBar *bar = nullptr;
     QLocalServer server;
+    Ear ear;
     QString name;
     int mode = Idle;
     QPoint at, from;
+    QRect marked;
 };
 
 }
@@ -406,3 +438,5 @@ int main(int argc, char **argv) {
     w.show();
     return app.exec();
 }
+
+#include "window.moc"

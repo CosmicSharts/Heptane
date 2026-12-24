@@ -8,8 +8,7 @@ class Photos : public QMainWindow {
 public:
     explicit Photos(const QString &path) {
         setAttribute(Qt::WA_DeleteOnClose);
-        resize(conf.value("size", QSize(860, 640)).toSize());
-        if (conf.value("max", false).toBool()) setWindowState(Qt::WindowMaximized);
+        look::remember(this, QStringLiteral("photos"), {860, 640}, true);
         setMinimumSize(480, 320);
         bar = new Bar(this), view = new View(this), deck = new Deck(this);
         auto *w = new QWidget;
@@ -78,7 +77,7 @@ public:
     }
 
 protected:
-    void closeEvent(QCloseEvent *) override { commit(), conf.setValue("max", isMaximized()); if (!isMaximized() && !isFullScreen()) conf.setValue("size", size()); }
+    void closeEvent(QCloseEvent *) override { commit(); }
     void keyPressEvent(QKeyEvent *e) override {
         switch (e->key()) {
         case Qt::Key_Left: case Qt::Key_Up: case Qt::Key_PageUp: return step(-1);

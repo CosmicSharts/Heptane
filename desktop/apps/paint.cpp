@@ -1087,7 +1087,7 @@ public:
     explicit Paint(const QString &path) {
         setAttribute(Qt::WA_DeleteOnClose);
         setAcceptDrops(true);
-        resize(conf.value("size", QSize(1040, 700)).toSize());
+        look::remember(this, QStringLiteral("paint"), {1040, 700}, true);
         setMinimumSize(420, 320);
         auto *v = new QVBoxLayout(this);
         v->setContentsMargins(0, 0, 0, 0), v->setSpacing(0);
@@ -1126,7 +1126,7 @@ protected:
         if (!keep()) return e->ignore();
         QStringList l;
         for (const auto &c : std::as_const(own)) l << c.name();
-        conf.setValue("colors", l), conf.setValue("size", QWidget::size());
+        conf.setValue("colors", l);
         e->accept();
     }
     void dragEnterEvent(QDragEnterEvent *e) override { if (e->mimeData()->hasUrls() || e->mimeData()->hasImage()) e->acceptProposedAction(); }

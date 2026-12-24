@@ -143,16 +143,7 @@ void Preview::mouseReleaseEvent(QMouseEvent *e) {
         return update();
     }
     if (e->button() == Qt::RightButton) {
-        auto *m = new QMenu(this);
-        auto *a = m->addAction(tr("Restore"), w, [w] { w->isMinimized() ? w->requestToggleMinimized() : w->requestToggleMaximized(); });
-        a->setEnabled(w->isMinimized() || w->isMaximized());
-        m->addAction(tr("Minimize"), w, [w] { w->requestToggleMinimized(); })->setEnabled(!w->isMinimized());
-        m->addAction(tr("Maximize"), w, [w] { w->requestToggleMaximized(); })->setEnabled(!w->isMaximized() && w->isMaximizeable());
-        m->addSeparator();
-        auto *c = m->addAction(tr("Close"), w, [w] { w->requestClose(); });
-        c->setShortcut(QKeySequence(QStringLiteral("Alt+F4")));
-        m->setDefaultAction(c);
-        return showMenu(m, this, e->position().toPoint());
+        return showMenu(windowMenu(w, false, this), this, e->position().toPoint());
     }
     hideNow();
     w->requestActivate();

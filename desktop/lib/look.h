@@ -41,6 +41,7 @@ QPixmap picture(const QString &file, QSize fill, qreal dpr);
 void ring(QPainter *p, const QRectF &r, int step);
 void clock(QPainter *p, QPointF centre, qreal radius, QTime time);
 QString path(const QString &file);
+void remember(QWidget *w, const QString &name, QSize normal, bool zoom = false);
 void month(QPainter *p, QPoint at, QDate month, QDate today, QPoint hover = {-1, -1});
 QPushButton *glassy(const QString &text, QWidget *parent = nullptr);
 QMessageBox::StandardButton ask(QWidget *on, const QString &title, const QString &head, const QList<QPair<QString, QMessageBox::StandardButton>> &buttons, const QString &note = {});

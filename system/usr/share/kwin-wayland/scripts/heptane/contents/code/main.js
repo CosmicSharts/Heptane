@@ -63,6 +63,13 @@ function added(w) {
     if (w.dock && !added.asked) added.asked = true, callDBus(...shell, "Places", s => { const all = JSON.parse(s || "{}"); for (const k in all) places[k] = {x: all[k][0], y: all[k][1]}; });
     if (!w.managed) return;
     place(w), watch(w);
+    if (!w.maximizeMode) return;
+    const back = () => {
+        if (w.maximizeMode || w.tile || w.frameGeometry.width > area(w).width - 20) return;
+        w.frameGeometryChanged.disconnect(back), w.maximizedChanged.disconnect(back);
+        if (!w.move) place(w);
+    };
+    w.frameGeometryChanged.connect(back), w.maximizedChanged.connect(back);
 }
 
 workspace.windowAdded.connect(added);

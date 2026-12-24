@@ -315,6 +315,7 @@ public:
             if (m->menuItemType == QStyleOptionMenuItem::Separator) return m->text.isEmpty() ? QSize(10, 7) : QSize(s.width() + 36, 24);
             int width = s.width() + 32 + 20;
             if (m->text.contains(u'\t')) width += 18;
+            if (const QString t = m->text.section(u'\t', 0, 0); m->menuItemType == QStyleOptionMenuItem::DefaultItem) width += QFontMetrics(heavy(m)).horizontalAdvance(t) - QFontMetrics(m->font).horizontalAdvance(t);
             return {width, std::max(22, s.height() + 5)};
         }
         case CT_HeaderSection: return QSize(z.width(), std::max(z.height(), 24));
@@ -656,6 +657,12 @@ private:
         p->restore();
     }
 
+    static QFont heavy(const QStyleOptionMenuItem *m) {
+        QFont f = m->font;
+        if (m->menuItemType == QStyleOptionMenuItem::DefaultItem) f.setBold(true);
+        return f;
+    }
+
     void menuRow(ControlElement e, const QStyleOption *o, QPainter *p, const QWidget *w) const {
         const QRect r = o->rect;
         const int gutter = r.left() + 27;
@@ -701,7 +708,7 @@ private:
             m->icon.paint(p, at, Qt::AlignCenter, on ? QIcon::Normal : QIcon::Disabled);
         }
         const QStringList parts = m->text.split(u'\t');
-        p->setFont(m->font);
+        p->setFont(heavy(m));
         const int flags = Qt::AlignVCenter | Qt::TextSingleLine | Qt::TextShowMnemonic | (styleHint(SH_UnderlineShortcut, o, w, nullptr) ? 0 : int(Qt::TextHideMnemonic));
         const QColor c = on ? QColor(Qt::black) : QColor(0x6d6d6d);
         p->setPen(c);

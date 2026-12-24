@@ -231,7 +231,7 @@ class TaskManager : public QMainWindow {
 public:
     TaskManager() {
         setWindowTitle(tr("Task Manager"));
-        resize(conf.value("size", QSize(430, 520)).toSize());
+        look::remember(this, QStringLiteral("taskmgr"), {430, 520});
         for (const auto &d : {QStringLiteral("/usr/share/applications"), QDir::homePath() + QStringLiteral("/.local/share/applications")})
             for (const auto &f : QDir(d).entryInfoList({QStringLiteral("*.desktop")})) {
                 QString n, e;
@@ -377,8 +377,6 @@ public:
     }
 
 protected:
-    void closeEvent(QCloseEvent *) override { conf.setValue("size", QMainWindow::size()); }
-
 private:
     void show(int page) {
         if (page == 0) tasks();

@@ -398,7 +398,10 @@ void Bar::mouseReleaseEvent(QMouseEvent *e) {
     dragging = false;
     update();
     if (!same) return;
-    if (e->button() == Qt::RightButton) return context(h, e->position().toPoint());
+    if (e->button() == Qt::RightButton) {
+        if (h.part == Button && e->modifiers() & Qt::ShiftModifier && tasks[h.index].windows.size() == 1) return Preview::self()->hideNow(), showMenu(windowMenu(tasks[h.index].windows.first(), false, this), this, e->position().toPoint());
+        return context(h, e->position().toPoint());
+    }
     if (e->button() == Qt::MiddleButton) {
         if (h.part == Button) activateTask(h.index, true);
         return;

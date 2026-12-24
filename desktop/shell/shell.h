@@ -25,6 +25,8 @@ void control(const QString &page = {});
 void present(QWidget *w, const char *id);
 void copy(const QImage &image);
 void showMenu(QMenu *menu, QWidget *owner, QPoint local);
+QMenu *windowMenu(Window *w, bool caption, QWidget *owner);
+void frameMenu(Window *w, QPoint at, bool caption, bool keys = false);
 QPixmap userPicture(int size, qreal dpr);
 QString userName();
 QString brief(QDate d);

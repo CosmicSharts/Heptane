@@ -196,6 +196,16 @@ public:
         return true;
     }
 
+    void menu(QPoint at, bool caption) {
+        QDBusConnection::sessionBus().send(QDBusMessage::createMethodCall(QStringLiteral("org.heptane.Shell"), QStringLiteral("/Shell"), QStringLiteral("org.heptane.Shell"), QStringLiteral("Frame"))
+                                           << parent()->property("internalId").toUuid().toString() << at.x() << at.y() << caption);
+    }
+
+    void mouseReleaseEvent(QMouseEvent *e) override {
+        Decoration::mouseReleaseEvent(e);
+        if (e->button() == Qt::RightButton && titleBar().contains(e->position())) menu(e->globalPosition().toPoint(), true);
+    }
+
     void paint(QPainter *p, const QRectF &area) override {
         auto *w = window();
         const bool active = w->isActive(), max = w->isMaximized(), clear = look_.clear();
@@ -268,7 +278,15 @@ public:
 private:
     class IconButton : public DecorationButton {
     public:
-        explicit IconButton(Decoration *d) : DecorationButton(Kind::Menu, d, d) {}
+        explicit IconButton(Frame *d) : DecorationButton(Kind::Custom, d, d) {
+            late.setSingleShot(true), late.setInterval(QGuiApplication::styleHints()->mouseDoubleClickInterval() / 2);
+            QObject::connect(&late, &QTimer::timeout, d, [d] { d->menu({}, false); });
+            QObject::connect(this, &DecorationButton::pressed, d, [this, d] {
+                if (late.isActive()) return late.stop(), d->requestClose();
+                late.start();
+            });
+        }
+        QTimer late;
         void paint(QPainter *p, const QRectF &) override { decoration()->window()->icon().paint(p, geometry().toRect()); }
     };
 

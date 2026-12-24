@@ -60,6 +60,8 @@ CommandAll3=Nothing
 CommandAllKey=Alt
 CommandActiveTitlebar2=Nothing
 CommandInactiveTitlebar2=Nothing
+CommandActiveTitlebar3=Nothing
+CommandInactiveTitlebar3=Activate and raise
 
 [ModifierOnlyShortcuts]
 Meta=

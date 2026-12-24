@@ -952,7 +952,6 @@ protected:
 Explorer::Explorer(const QUrl &start) {
     setAttribute(Qt::WA_DeleteOnClose);
     setAttribute(Qt::WA_TranslucentBackground);
-    resize(settings("Explorer").readEntry("Size", QSize(880, 560)));
     auto *v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);
@@ -1316,7 +1315,7 @@ void Explorer::choose(const Choice &c) {
     list->setSelectionMode(tree->selectionMode());
     if (c.kind == Choice::Folder) lister->setDirOnlyMode(true);
     narrow(c.filter);
-    resize(settings("Explorer").readEntry("DialogSize", QSize(800, 520)));
+    look::remember(this, QStringLiteral("dialog"), {800, 520});
     connect(new QShortcut(Qt::Key_Escape, this), &QShortcut::activated, this, &QWidget::close);
     QTimer::singleShot(50, name, [this] {
         name->setFocus();
@@ -1993,7 +1992,6 @@ void Explorer::showEvent(QShowEvent *e) {
 void Explorer::resizeEvent(QResizeEvent *) {
     if (isVisible()) frost(this, QRect(0, 0, width(), StripHeight));
     empty->setGeometry(0, library->isVisible() ? 130 : 60, listPage->width(), 40);
-    if (!isMaximized() && isVisible()) settings("Explorer").writeEntry(choice ? "DialogSize" : "Size", size());
 }
 
 bool Explorer::event(QEvent *e) {
@@ -2005,6 +2003,7 @@ void Explorer::mousePressEvent(QMouseEvent *e) {
     if (e->button() == Qt::BackButton) return strip->step(-1);
     if (e->button() == Qt::ForwardButton) return strip->step(1);
     if (e->button() == Qt::LeftButton && e->position().y() < StripHeight) windowHandle()->startSystemMove();
+    if (auto *w = Windows::self()->active(); w && e->button() == Qt::RightButton && e->position().y() < StripHeight) showMenu(windowMenu(w, true, this), this, e->position().toPoint());
 }
 
 bool Explorer::eventFilter(QObject *o, QEvent *e) {
@@ -2092,6 +2091,7 @@ void explore(const QUrl &u) {
     static const auto warm = [] { QTimer::singleShot(1500, qApp, [] { if (!spare) spare = new Explorer({}); }); };
     Explorer *e = spare ? spare.data() : new Explorer({});
     spare = nullptr;
+    look::remember(e, QStringLiteral("explorer"), {880, 560}, true);
     e->go(u.isEmpty() ? QUrl(QStringLiteral("libraries:/")) : u);
     present(e, u.scheme() == u"control" ? "heptane-control" : "heptane-explorer");
     warm();

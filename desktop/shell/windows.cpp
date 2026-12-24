@@ -96,6 +96,74 @@ void showMenu(QMenu *menu, QWidget *owner, QPoint local) {
     menu->popup(owner->mapToGlobal(local));
 }
 
+static QIcon sign(int kind) {
+    QIcon icon;
+    for (const auto mode : {QIcon::Normal, QIcon::Disabled})
+        for (const int k : {1, 2}) {
+            QPixmap m(QSize(16, 16) * k);
+            m.fill(Qt::transparent), m.setDevicePixelRatio(k);
+            QPainter p(&m);
+            const QColor c(mode == QIcon::Normal ? 0x000000 : 0x9a9a9a);
+            auto box = [&](int x, int y, int w, int h) { p.fillRect(x, y, w, 2, c), p.fillRect(x, y, 1, h, c), p.fillRect(x + w - 1, y, 1, h, c), p.fillRect(x, y + h - 1, w, 1, c); };
+            if (kind == 1) p.fillRect(4, 10, 7, 2, c);
+            else if (kind == 2) box(3, 3, 10, 9);
+            else if (kind == 3) p.setRenderHint(QPainter::Antialiasing), p.setPen(QPen(c, 1.9)), p.drawLine(QPointF(4.5, 4), QPointF(11.5, 11)), p.drawLine(QPointF(11.5, 4), QPointF(4.5, 11));
+            else {
+                box(5, 2, 8, 7), p.setCompositionMode(QPainter::CompositionMode_Clear), p.fillRect(2, 5, 9, 8, c), p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+                box(3, 6, 8, 7);
+            }
+            p.end();
+            icon.addPixmap(m, mode);
+        }
+    return icon;
+}
+
+QMenu *windowMenu(Window *w, bool caption, QWidget *owner) {
+    static const QIcon pics[]{sign(0), sign(1), sign(2), sign(3)};
+    const auto tr = [](const char *s) { return QCoreApplication::translate("Windows", s); };
+    auto *m = new QMenu(owner);
+    const bool min = w->isMinimized(), max = w->isMaximized(), full = w->isMaximizeable() || w->title().contains(QChar(0x2060));
+    auto add = [&](QMenu *to, const QString &t, int pic, bool on, auto fn) { auto *a = to->addAction(pic < 0 ? QIcon() : pics[pic], t, w, fn); a->setEnabled(on); return a; };
+    QAction *restore = nullptr, *grow = nullptr;
+    if (full) restore = add(m, tr("&Restore"), 0, min || max, [w] { w->isMinimized() ? w->requestToggleMinimized() : w->requestToggleMaximized(); });
+    add(m, tr("&Move"), -1, !min && !max && w->isMovable(), [w] { w->requestMove(); });
+    if (full) {
+        add(m, tr("&Size"), -1, !min && !max && w->isResizable(), [w] { w->requestResize(); });
+        add(m, tr("Mi&nimize"), 1, !min && w->isMinimizeable(), [w] { w->requestToggleMinimized(); });
+        grow = add(m, tr("Ma&ximize"), 2, !max && w->isMaximizeable(), [w] { w->requestToggleMaximized(); });
+        m->addSeparator();
+    }
+    auto *close = add(m, tr("&Close"), 3, w->isCloseable(), [w] { w->requestClose(); });
+    close->setShortcut(QKeySequence(Qt::ALT | Qt::Key_F4)), close->setShortcutContext(Qt::WidgetShortcut);
+    m->setDefaultAction(min || (caption && max) ? restore : caption && grow && grow->isEnabled() ? grow : close);
+    if (w->appId() == u"heptane-cmd" || w->appId() == u"heptane-terminal") {
+        m->addSeparator();
+        auto say = [w](const char *verb) { return [w, verb] { QDBusConnection::sessionBus().send(QDBusMessage::createSignal(QStringLiteral("/Frame"), QStringLiteral("org.heptane.Frame"), QStringLiteral("Console")) << qlonglong(w->pid()) << QString::fromLatin1(verb)); }; };
+        auto *e = m->addMenu(tr("&Edit"));
+        add(e, tr("Mar&k"), -1, true, say("mark"));
+        add(e, tr("Cop&y") + QStringLiteral("\tEnter"), -1, true, say("copy"));
+        add(e, tr("&Paste"), -1, true, say("paste"));
+        add(e, tr("&Select All"), -1, true, say("all"));
+        add(e, tr("Scro&ll"), -1, true, say("scroll"));
+        add(e, tr("&Find..."), -1, true, say("find"));
+        add(m, tr("&Defaults"), -1, true, say("defaults"));
+        add(m, tr("&Properties"), -1, true, say("properties"));
+    }
+    return m;
+}
+
+void frameMenu(Window *w, QPoint at, bool caption, bool keys) {
+    Desktop *on = nullptr;
+    if (!caption) at = w->geometry().topLeft() + (w->isMaximized() ? QPoint(0, 22) : QPoint(8, 30));
+    for (auto *t : QApplication::topLevelWidgets())
+        if (auto *d = qobject_cast<Desktop *>(t); d && (!on || d->screen()->geometry().contains(at))) on = d;
+    if (!on) return;
+    const QRect s = on->screen()->geometry();
+    auto *m = windowMenu(w, caption, on);
+    if (QKeyEvent alt(QEvent::KeyPress, Qt::Key_Alt, Qt::NoModifier); keys) QCoreApplication::sendEvent(on->windowHandle(), &alt);
+    showMenu(m, on, QPoint(std::clamp(at.x(), s.left(), s.right()), std::clamp(at.y(), s.top(), s.bottom())) - s.topLeft());
+}
+
 QString userName() {
     const auto *u = getpwuid(getuid());
     const QString full = u ? QString::fromUtf8(u->pw_gecos).section(u',', 0, 0) : QString();

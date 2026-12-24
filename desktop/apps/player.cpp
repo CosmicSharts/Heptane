@@ -266,7 +266,7 @@ class Player : public QMainWindow {
 public:
     Player() {
         setWindowTitle(tr("Media Player"));
-        resize(conf.value("size", QSize(860, 590)).toSize());
+        look::remember(this, QStringLiteral("player"), {860, 590}, true);
         setAcceptDrops(true);
         library = new QWidget;
         auto *v = new QVBoxLayout(library);
@@ -398,7 +398,6 @@ Q_SIGNALS:
     void status();
 
 protected:
-    void closeEvent(QCloseEvent *) override { if (!isFullScreen() && !isMaximized()) conf.setValue("size", size()); }
     void dragEnterEvent(QDragEnterEvent *e) override { if (e->mimeData()->hasUrls()) e->acceptProposedAction(); }
     void dropEvent(QDropEvent *e) override { QStringList l; for (const auto &u : e->mimeData()->urls()) l << u.toString(); openFiles(l); }
     bool eventFilter(QObject *o, QEvent *e) override {

@@ -426,6 +426,36 @@ QPushButton *glassy(const QString &text, QWidget *parent) {
     return b;
 }
 
+class Memory : public QObject {
+public:
+    Memory(QWidget *w, const QString &name, QSize normal, bool zoom) : QObject(w), name(name), normal(normal), zoom(zoom) { w->installEventFilter(this), w->resize(normal); }
+
+protected:
+    bool eventFilter(QObject *o, QEvent *e) override {
+        auto *w = static_cast<QWidget *>(o);
+        auto g = KSharedConfig::openConfig(QStringLiteral("heptane-places"), KConfig::SimpleConfig)->group(QStringLiteral("Sizes"));
+        const bool plain = !(w->windowState() & (Qt::WindowMaximized | Qt::WindowFullScreen | Qt::WindowMinimized));
+        if (e->type() == QEvent::Show && !e->spontaneous() && !shown) {
+            shown = true;
+            w->resize(g.readEntry(name, normal));
+            if (zoom && g.readEntry(name + QStringLiteral(" max"), false)) w->setWindowState(w->windowState() | Qt::WindowMaximized);
+        } else if (e->type() == QEvent::Resize && shown && plain && w->height() < w->screen()->size().height() * .88) size = w->size();
+        else if (e->type() == QEvent::Close && shown) {
+            if (size.isValid()) g.writeEntry(name, size);
+            if (zoom) g.writeEntry(name + QStringLiteral(" max"), w->isMaximized());
+            g.sync();
+        }
+        return false;
+    }
+
+private:
+    QString name;
+    QSize normal, size;
+    bool zoom, shown = false;
+};
+
+void remember(QWidget *w, const QString &name, QSize normal, bool zoom) { new Memory(w, name, normal, zoom); }
+
 QString path(const QString &file) { return QStringLiteral("C:") + QString::fromStdString(paths::shown(file.toStdString())).replace(u'/', u'\\'); }
 
 Dialog::Dialog(const QString &title, int width, QWidget *parent) : QDialog(parent) {

@@ -1,6 +1,6 @@
 [kwin]
 Window Close=Alt+F4,Alt+F4,Close Window
-Window Operations Menu=Alt+Space,Alt+F3,Window Menu
+Window Operations Menu=none,Alt+F3,Window Menu
 Walk Through Windows=Alt+Tab,Alt+Tab,Walk Through Windows
 Walk Through Windows (Reverse)=Alt+Shift+Tab,Alt+Shift+Tab,Walk Through Windows (Reverse)
 Walk Through Windows Alternative=Meta+Tab,none,Walk Through Windows Alternative
