@@ -155,7 +155,7 @@ bool sound(const QString &event);
 class Network : public QObject {
     Q_OBJECT
 public:
-    struct Spot { QString ssid, path, device; int strength; bool secure, active, known; };
+    struct Spot { QString ssid, path, device, type; int strength; bool secure, active, known; };
     static Network *self();
     enum Kind { Offline, Wired, Wireless, Limited } kind = Offline;
     int strength = 0;

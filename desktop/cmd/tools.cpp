@@ -175,7 +175,9 @@ static int copy(const S &tail) {
     if (parts.size() > 1) {
         if (sets.size() < 2) to = real(parts[0]);
         S all;
-        for (const auto &p : parts) for (const auto &f : sweep(p)) say("{}\n", f), all += read(f);
+        bool any = false;
+        for (const auto &p : parts) for (const auto &f : sweep(p)) say("{}\n", f), all += read(f), any = true;
+        if (!any) return lost();
         std::ofstream(to, std::ios::binary) << all;
         put("        1 file(s) copied.\n");
         return code = 0;

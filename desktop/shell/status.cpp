@@ -288,7 +288,9 @@ void Network::update() {
                 return s && QString::fromUtf8(s->ssid()) == n->ssid();
             });
             const bool secure = ap->capabilities() & NM::AccessPoint::Privacy || ap->wpaFlags() || ap->rsnFlags();
-            spots << Spot{n->ssid(), ap->uni(), d->uni(), n->signalStrength(), secure, on && on->ssid() == n->ssid(), known};
+            const auto f = ap->rsnFlags() | ap->wpaFlags();
+            const QString type = !secure ? tr("Unsecured") : f & (NM::AccessPoint::KeyMgmtPsk) ? (ap->rsnFlags() ? QStringLiteral("WPA2-PSK") : QStringLiteral("WPA-PSK")) : f & NM::AccessPoint::KeyMgmtSAE ? QStringLiteral("WPA3-SAE") : f & NM::AccessPoint::KeyMgmt8021x ? QStringLiteral("WPA2-Enterprise") : QStringLiteral("WEP");
+            spots << Spot{n->ssid(), ap->uni(), d->uni(), type, n->signalStrength(), secure, on && on->ssid() == n->ssid(), known};
         }
     }
     std::ranges::sort(spots, [](const Spot &a, const Spot &b) { return a.active != b.active ? a.active : a.strength > b.strength; });

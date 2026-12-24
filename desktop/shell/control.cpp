@@ -574,10 +574,11 @@ static QWidget *networkPage(Explorer *w) {
     return s;
 }
 
-static QString nmcli(const QStringList &a) {
+static QString nmcli(const QStringList &a, QString *wrong = nullptr) {
     QProcess p;
     p.start(QStringLiteral("nmcli"), a);
     p.waitForFinished(4000);
+    if (wrong && p.exitCode()) *wrong = QString::fromUtf8(p.readAllStandardError()).trimmed().remove(QStringLiteral("Error: "));
     return QString::fromUtf8(p.readAllStandardOutput());
 }
 
@@ -615,8 +616,10 @@ static void adapterDialog(const QString &dev, const QString &shown, Explorer *w)
     auto *b = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
     QObject::connect(b, &QDialogButtonBox::rejected, d, &QDialog::reject);
     QObject::connect(b, &QDialogButtonBox::accepted, d, [=] {
-        if (manual->isChecked()) nmcli({"connection", "modify", uuid, "ipv4.method", "manual", "ipv4.addresses", ip->text().contains(u'/') ? ip->text() : ip->text() + "/24", "ipv4.gateway", gw->text(), "ipv4.dns", dns->text()});
-        else if (!dhcp) nmcli({"connection", "modify", uuid, "ipv4.method", "auto", "ipv4.addresses", "", "ipv4.gateway", "", "ipv4.dns", ""});
+        QString wrong;
+        if (manual->isChecked()) nmcli({"connection", "modify", uuid, "ipv4.method", "manual", "ipv4.addresses", ip->text().contains(u'/') ? ip->text() : ip->text() + "/24", "ipv4.gateway", gw->text(), "ipv4.dns", dns->text()}, &wrong);
+        else if (!dhcp) nmcli({"connection", "modify", uuid, "ipv4.method", "auto", "ipv4.addresses", "", "ipv4.gateway", "", "ipv4.dns", ""}, &wrong);
+        if (!wrong.isEmpty()) return void(QMessageBox::warning(d, d->windowTitle(), wrong));
         if (manual->isChecked() || !dhcp) nmcli({"--wait", "0", "connection", "up", uuid});
         d->accept();
     });

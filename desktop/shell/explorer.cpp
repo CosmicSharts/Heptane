@@ -1691,7 +1691,7 @@ void Explorer::choose(const Choice &c) {
     kinds->setMinimumContentsLength(24);
     for (const auto &f : c.filters) kinds->addItem(f.globs.isEmpty() ? f.name : QStringLiteral("%1 (%2)").arg(f.name.section(u'(', 0, 0).trimmed(), f.globs.mid(0, 4).join(QStringLiteral("; "))));
     kinds->setCurrentIndex(c.filter);
-    kinds->setVisible(!c.filters.isEmpty());
+    kinds->setVisible(!c.filters.isEmpty() && c.kind != Choice::Folder);
     connect(kinds, &QComboBox::activated, this, &Explorer::narrow);
     auto *ok = new QPushButton(c.kind == Choice::Save ? tr("Save") : c.kind == Choice::Folder ? tr("Select Folder") : tr("Open")), *no = new QPushButton(tr("Cancel"));
     ok->setDefault(true);

@@ -257,6 +257,7 @@ private:
         m.exec(mapToGlobal((h == 2 ? ease() : power()).topLeft()) - QPoint(0, m.sizeHint().height()));
     }
     void keyPressEvent(QKeyEvent *e) override {
+        if (users.isEmpty()) return;
         const bool yes = e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter;
         if (state == Wrong && (yes || e->key() == Qt::Key_Escape)) return set(Enter);
         if (e->key() == Qt::Key_Escape && users.size() > 1) return set(Choose);

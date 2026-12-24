@@ -615,7 +615,15 @@ void rename(const QUrl &u, const QString &name, QWidget *w, Placed done) {
     KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Rename, {u}, to, job);
 }
 
-void shortcut(const QList<QUrl> &urls, const QUrl &into, QWidget *) {
+static bool elsewhere(QUrl &into, const QString &title, const QString &text, QWidget *w) {
+    if (!into.isLocalFile() || QFileInfo(into.toLocalFile()).isWritable()) return true;
+    into = QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
+    return QMessageBox::warning(w, title, text, QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes;
+}
+
+void shortcut(const QList<QUrl> &urls, const QUrl &at, QWidget *w) {
+    QUrl into = at;
+    if (!elsewhere(into, tr("Shortcut"), tr("Heptane can't create a shortcut here.\nDo you want the shortcut to be placed on the desktop instead?"), w)) return;
     for (const auto &u : urls) {
         const KFileItem i(u);
         const QString stem = label(u) + tr(" - Shortcut");
@@ -734,7 +742,9 @@ void extract(const QUrl &u, QWidget *w) {
 void compress(const QList<QUrl> &urls, QWidget *w) {
     if (urls.isEmpty()) return;
     const QFileInfo first(urls.first().toLocalFile());
-    const QString stem = first.path() + u'/' + (first.isDir() ? first.fileName() : first.completeBaseName());
+    QUrl into = QUrl::fromLocalFile(first.path());
+    if (!elsewhere(into, tr("Compressed (zipped) Folders"), tr("Heptane can't create the Compressed (zipped) Folder here.\nDo you want it to be placed on the desktop instead?"), w)) return;
+    const QString stem = into.toLocalFile() + u'/' + (first.isDir() ? first.fileName() : first.completeBaseName());
     QString out = stem + ".zip";
     for (int n = 2; QFile::exists(out); ++n) out = stem + QStringLiteral(" (%1).zip").arg(n);
     QStringList args{QStringLiteral("-a"), QStringLiteral("-cf"), out, QStringLiteral("--")};
@@ -766,6 +776,7 @@ void newMenu(QMenu *m, const QUrl &into, QWidget *w, Then made) {
         const auto mime = QMimeDatabase().mimeTypeForFile(t, QMimeDatabase::MatchExtension);
         m->addAction(look::icon(mime.iconName(), mime.genericIconName()), t.completeBaseName(), [=] {
             const QUrl u = fresh(tr("New %1").arg(t.completeBaseName()), u'.' + t.suffix());
+            if (locked(into)) return elevate(w, tr("Destination Folder Access Denied"), tr("You'll need to provide administrator permission to continue"), into, {QStringLiteral("file"), t.filePath(), u.toLocalFile()}, [=] { if (made) made(u); });
             QFile::copy(t.filePath(), u.toLocalFile());
             QFile::setPermissions(u.toLocalFile(), QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
             if (made) made(u);

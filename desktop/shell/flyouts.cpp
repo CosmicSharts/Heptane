@@ -288,7 +288,7 @@ protected:
         hot = at(e->position().toPoint());
         if (hot >= 0) {
             const auto &s = Network::self()->spots[hot];
-            setToolTip(Bar::tr("Name: %1\nSignal Strength: %2\nSecurity Type: %3").arg(s.ssid, s.strength > 80 ? Bar::tr("Excellent") : s.strength > 55 ? Bar::tr("Good") : s.strength > 30 ? Bar::tr("Fair") : Bar::tr("Poor"), s.secure ? QStringLiteral("WPA2-PSK") : Bar::tr("Unsecured")));
+            setToolTip(Bar::tr("Name: %1\nSignal Strength: %2\nSecurity Type: %3").arg(s.ssid, s.strength > 80 ? Bar::tr("Excellent") : s.strength > 55 ? Bar::tr("Good") : s.strength > 30 ? Bar::tr("Fair") : Bar::tr("Poor"), s.type));
         }
         update();
     }

@@ -129,10 +129,12 @@ void aboutDialog() {
     auto *ok = new QPushButton(tr("OK"));
     QObject::connect(ok, &QPushButton::clicked, d, &QDialog::accept);
     auto *row = new QHBoxLayout;
-    row->setContentsMargins(0, 0, 14, 0);
-    row->addStretch(), row->addWidget(ok);
+    row->setContentsMargins(50, 0, 14, 0);
+    auto *thank = new QLabel(QStringLiteral("<a href='https://buy.stripe.com/7sY9AU05e2sGfv57ge6g801'>%1</a>").arg(tr("Say thank you")));
+    QObject::connect(thank, &QLabel::linkActivated, d, [](const QString &u) { open(QUrl(u)); });
+    row->addWidget(thank), row->addStretch(), row->addWidget(ok);
     v->addLayout(row);
-    d->show();
+    d->show(), ok->setFocus();
 }
 
 void shutdownDialog() {

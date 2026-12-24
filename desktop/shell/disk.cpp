@@ -258,8 +258,7 @@ QDialog *cleanup() {
         w->show();
         QtConcurrent::run([own, stop] { for (const auto &j : own) weigh(j, stop.get(), true); }).then(w, [w] { QTimer::singleShot(700, w, &QWidget::close); });
     };
-    if (!measure(all.get(), nullptr)) QTimer::singleShot(0, d, &QDialog::reject);
-    fill();
+    if (measure(all.get(), nullptr)) fill(); else QTimer::singleShot(0, d, &QDialog::reject);
     return d;
 }
 
