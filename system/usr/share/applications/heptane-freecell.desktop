@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=FreeCell
+Exec=heptane-freecell
+Icon=heptane-freecell
+Categories=Game;CardGame;
+Keywords=cards;patience;

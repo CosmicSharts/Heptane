@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Solitaire
+Exec=heptane-solitaire
+Icon=heptane-solitaire
+Categories=Game;CardGame;
+Keywords=cards;patience;klondike;

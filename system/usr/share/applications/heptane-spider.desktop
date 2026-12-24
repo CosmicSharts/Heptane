@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Spider Solitaire
+Exec=heptane-spider
+Icon=heptane-spider
+Categories=Game;CardGame;
+Keywords=cards;patience;

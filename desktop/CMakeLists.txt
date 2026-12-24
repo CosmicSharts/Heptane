@@ -52,7 +52,7 @@ target_link_libraries(org.heptane.frame PRIVATE look Qt6::DBus KDecoration3::KDe
 
 add_subdirectory(glass)
 add_subdirectory(splash)
-foreach(part shell tags apps cmd saver gadgets logon setup tools)
+foreach(part shell tags apps games cmd saver gadgets logon setup tools)
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${part}/CMakeLists.txt)
     add_subdirectory(${part})
   endif()

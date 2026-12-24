@@ -856,7 +856,7 @@ def cards():
     return R, B, spade, heart, card
 
 
-@icon('apps/kpat', high=14, side=0, at=(.03, 0, .86), wide=2.56)
+@icon('apps/heptane-solitaire', 'apps/kpat', high=14, side=0, at=(.03, 0, .86), wide=2.56)
 def _():
     R, B, spade, heart, card = cards()
     card('K', B, spade, 20, -.40, .20, .92)
