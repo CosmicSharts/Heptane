@@ -39,9 +39,9 @@ public:
         d->setDocumentMargin(0), d->setIndentWidth(48);
         QTextOption o = d->defaultTextOption();
         o.setTabStopDistance(48), d->setDefaultTextOption(o);
-        auto *old = document();
+        const QPointer<QTextDocument> old = document();
         setDocument(d);
-        if (old->parent() == this) old->deleteLater();
+        if (old && old->parent() == this) old->deleteLater();
         lay();
     }
 

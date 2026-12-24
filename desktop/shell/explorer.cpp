@@ -2449,6 +2449,8 @@ void Explorer::preview() {
     connect(job, &KIO::PreviewJob::gotPreview, sidePicture, [this, i](const KFileItem &, const QPixmap &p) { if (const auto n = selected(); n.size() == 1 && n.first().url() == i.url()) sidePicture->setPixmap(p); });
 }
 
+Explorer::~Explorer() { lister->disconnect(this); }
+
 void Explorer::busy(bool on) {
     auto *a = strip->address;
     if (on) return a->progress = .02, spin.start();

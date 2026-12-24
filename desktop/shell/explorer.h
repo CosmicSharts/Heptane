@@ -142,6 +142,7 @@ class Explorer : public QWidget {
 public:
     enum Mode { Huge, Large, Medium, Small, List, Details, Tile, Content };
     explicit Explorer(const QUrl &start);
+    ~Explorer() override;
     void go(const QUrl &u, bool remember = true);
     void reload();
     void choose(const Choice &c);
