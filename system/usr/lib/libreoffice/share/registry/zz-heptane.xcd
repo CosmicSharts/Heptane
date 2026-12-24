@@ -28,4 +28,26 @@
     <node oor:name="Draw"><prop oor:name="Active"><value>notebookbar.ui</value></prop></node>
   </node>
 </oor:component-data>
+<oor:component-data oor:name="Views" oor:package="org.openoffice.Office">
+  <node oor:name="Windows">
+    <node oor:name="swriter/10336" oor:op="replace"><node oor:name="UserData"><prop oor:name="Data" oor:op="replace" oor:type="xs:string"><value>V2,H,0,AL:(5,16,0/0/37/450,37;710)</value></prop></node></node>
+    <node oor:name="scalc/10336" oor:op="replace"><node oor:name="UserData"><prop oor:name="Data" oor:op="replace" oor:type="xs:string"><value>V2,H,0,AL:(5,16,0/0/37/450,37;710)</value></prop></node></node>
+    <node oor:name="simpress/10336" oor:op="replace"><node oor:name="UserData"><prop oor:name="Data" oor:op="replace" oor:type="xs:string"><value>V2,H,0,AL:(5,16,0/0/37/450,37;710)</value></prop></node></node>
+    <node oor:name="sdraw/10336" oor:op="replace"><node oor:name="UserData"><prop oor:name="Data" oor:op="replace" oor:type="xs:string"><value>V2,H,0,AL:(5,16,0/0/37/450,37;710)</value></prop></node></node>
+  </node>
+</oor:component-data>
+<oor:component-data oor:name="VCL" oor:package="org.openoffice">
+  <node oor:name="DefaultFonts"><node oor:name="en" oor:op="fuse">
+    <prop oor:name="LATIN_TEXT" oor:op="fuse" oor:type="xs:string"><value>Calibri;Carlito;Liberation Sans</value></prop>
+    <prop oor:name="LATIN_HEADING" oor:op="fuse" oor:type="xs:string"><value>Cambria;Caladea;Liberation Serif</value></prop>
+    <prop oor:name="LATIN_SPREADSHEET" oor:op="fuse" oor:type="xs:string"><value>Calibri;Carlito;Liberation Sans</value></prop>
+    <prop oor:name="LATIN_PRESENTATION" oor:op="fuse" oor:type="xs:string"><value>Calibri;Carlito;Liberation Sans</value></prop>
+    <prop oor:name="LATIN_DISPLAY" oor:op="fuse" oor:type="xs:string"><value>Calibri;Carlito;Liberation Sans</value></prop>
+  </node></node>
+</oor:component-data>
+<oor:component-data oor:name="Writer" oor:package="org.openoffice.Office">
+  <node oor:name="DefaultFont">
+    <prop oor:name="StandardHeight"><value>388</value></prop>
+  </node>
+</oor:component-data>
 </oor:data>
