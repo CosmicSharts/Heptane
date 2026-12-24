@@ -1,3 +1,4 @@
+#include "../lib/paths.h"
 #include "../lib/look.h"
 #include <KConfigGroup>
 #include <KSharedConfig>
@@ -319,7 +320,7 @@ protected:
 private:
     enum { Idle, Marking, Scrolling };
 
-    static QString shown(QString p) { if (p.startsWith(QLatin1String("/home/"))) p = QStringLiteral("/Users") + p.mid(5); p = QStringLiteral("C:") + p.replace(u'/', u'\\'); return p.contains(u' ') ? u'"' + p + u'"' : p; }
+    static QString shown(QString p) { p = QStringLiteral("C:") + QString::fromStdString(paths::shown(p.toStdString())).replace(u'/', u'\\'); return p.contains(u' ') ? u'"' + p + u'"' : p; }
     void caption() { setWindowTitle((mode == Marking ? QCoreApplication::translate("Console", "Mark ") : mode == Scrolling ? QCoreApplication::translate("Console", "Scroll ") : QString()) + name); }
     void clear() { t->setSelectionStart(0, 0), t->setSelectionEnd(0, 0); QMouseEvent p(QEvent::MouseButtonPress, {-1, -1}, {-1, -1}, Qt::LeftButton, Qt::LeftButton, {}); if (view) QCoreApplication::sendEvent(view, &p); QMouseEvent r(QEvent::MouseButtonRelease, {-1, -1}, {-1, -1}, Qt::LeftButton, {}, {}); if (view) QCoreApplication::sendEvent(view, &r); }
     void select() { const bool ahead = at.y() > from.y() || (at.y() == from.y() && at.x() >= from.x()); const QPoint a = ahead ? from : at, b = ahead ? at : from; t->setSelectionStart(a.y(), a.x()), t->setSelectionEnd(b.y(), b.x()); }

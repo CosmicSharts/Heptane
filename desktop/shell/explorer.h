@@ -69,12 +69,14 @@ public:
     using KDirSortFilterProxyModel::KDirSortFilterProxyModel;
     Qt::ItemFlags flags(const QModelIndex &i) const override { return KDirSortFilterProxyModel::flags(i) | Qt::ItemIsEditable; }
     QVariant headerData(int s, Qt::Orientation o, int role) const override;
+    QVariant data(const QModelIndex &i, int role) const override;
     void setBin(bool on) { bin = on, invalidate(), Q_EMIT headerDataChanged(Qt::Horizontal, 0, columnCount() - 1); }
     static QString field(const KFileItem &f, int column, bool bin);
     bool bin = false;
 
 protected:
     bool subSortLessThan(const QModelIndex &a, const QModelIndex &b) const override;
+    bool filterAcceptsRow(int row, const QModelIndex &parent) const override;
 };
 
 struct Choice {
@@ -89,6 +91,7 @@ struct Choice {
 
 class Explorer : public QWidget {
     Q_OBJECT
+    Q_PROPERTY(QUrl url MEMBER url)
 public:
     enum Mode { Huge, Large, Medium, Small, List, Details, Tile, Content };
     explicit Explorer(const QUrl &start);
@@ -98,6 +101,8 @@ public:
     void choose(QList<QUrl> l);
     QUrl url;
     static constexpr int StripHeight = 33;
+    void options();
+    void everywhere(bool on);
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -130,12 +135,20 @@ private:
     void keepColumns();
     void columnMenu(QPoint global);
     void showTiles();
+    void menus();
+    void fold();
+    void columnChoice();
+    void send(Qt::DropAction how);
     bool files() const;
     void accept();
     void narrow(int filter);
     void closeEvent(QCloseEvent *) override;
 
     Strip *strip;
+    QMenuBar *menu;
+    QTimer hover;
+    QPersistentModelIndex under;
+    bool alone = false;
     CommandBar *bar;
     Nav *nav;
     QSplitter *split;

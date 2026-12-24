@@ -1,4 +1,5 @@
 #include "look.h"
+#include "paths.h"
 #include <KConfigGroup>
 #include <KSharedConfig>
 
@@ -424,6 +425,8 @@ QPushButton *glassy(const QString &text, QWidget *parent) {
     b->setCursor(Qt::PointingHandCursor);
     return b;
 }
+
+QString path(const QString &file) { return QStringLiteral("C:") + QString::fromStdString(paths::shown(file.toStdString())).replace(u'/', u'\\'); }
 
 Dialog::Dialog(const QString &title, int width, QWidget *parent) : QDialog(parent) {
     setWindowTitle(title + QChar(0x2061));

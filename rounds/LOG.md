@@ -12,3 +12,4 @@
 | 9 | Command Prompt with 7's commands, `C:\` paths, batch files, raster font, F7 history and Properties; blue Terminal; Run box suggestions | yes | Konsole looked and behaved like Linux ([picture](09.jpg)) |
 | 10 | Firefox on glass: tabs behind the frame, Explorer toolbar, round Back button, 7 menus and scroll bars, quiet new-tab page | yes | It was the one big window that still looked like Linux |
 | 11 | Copy, delete and same-name windows, administrator prompts for files, Recycle Bin columns and Properties, column menu, hidden extensions, Show desktop, white message boxes; glass no longer darkens after a menu | yes | Copying and deleting still showed Linux windows ([picture](11.jpg)) |
+| 12 | `C:\\` like 7 (Program Files, Users, system folders hidden and protected), full Folder Options, menu bar on Alt, tooltips, check boxes, single-click, thumbnail frames, faster `C:\\` search | yes | Reads and behaves like 7 where it showed Linux before ([picture](12.jpg)) |

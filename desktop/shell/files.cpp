@@ -1,4 +1,5 @@
 #include "files.h"
+#include "../lib/paths.h"
 #include <KApplicationTrader>
 #include <KDesktopFile>
 #include <KIO/CopyJob>
@@ -27,7 +28,7 @@ static QString tr(const char *s) { return QCoreApplication::translate("Files", s
 
 QString Drive::title() const {
     const QString name = !label.isEmpty() ? label : kind == Optical ? tr("DVD Drive") : kind == Removable ? tr("Removable Disk") : tr("Local Disk");
-    return QStringLiteral("%1 (%2:)").arg(name).arg(letter);
+    return files::option("Letters", true) ? QStringLiteral("%1 (%2:)").arg(name).arg(letter) : name;
 }
 
 QString Drive::icon() const {
@@ -35,6 +36,8 @@ QString Drive::icon() const {
 }
 
 namespace files {
+
+bool option(const char *key, bool normal) { return settings("Explorer").readEntry(key, normal); }
 
 static QList<Drive> scanned;
 static bool stale = true;
@@ -60,6 +63,12 @@ QList<Drive> drives() {
             const auto kind = up.is<Solid::OpticalDrive>() ? Drive::Optical : s && (s->isRemovable() || s->isHotpluggable()) ? Drive::Removable : Drive::Fixed;
             scanned << Drive{kind, QChar(next++), v->label(), at, d.udi(), qint64(v->size()), 0, a->isAccessible()};
         }
+        for (const auto &d : Solid::Device::listFromType(Solid::DeviceInterface::OpticalDrive)) {
+            if (std::ranges::any_of(scanned, [&](const Drive &x) { return x.kind == Drive::Optical && x.udi.startsWith(d.udi()); })) continue;
+            using O = Solid::OpticalDrive;
+            const auto m = d.as<O>()->supportedMedia();
+            scanned << Drive{Drive::Optical, QChar(next++), m & O::Bd ? tr("BD-ROM Drive") : m & (O::Dvdr | O::Dvdrw | O::Dvdplusr | O::Dvdplusrw) ? tr("DVD RW Drive") : m & O::Dvd ? tr("DVD Drive") : tr("CD Drive"), {}, d.udi()};
+        }
     }
     for (auto &d : scanned)
         if (d.mounted) {
@@ -73,7 +82,7 @@ void openDrive(const Drive &d, Then then) {
     if (d.mounted) return then(QUrl::fromLocalFile(d.path));
     const Solid::Device dev(d.udi);
     auto *a = const_cast<Solid::StorageAccess *>(dev.as<Solid::StorageAccess>());
-    if (!a) return;
+    if (!a) return void(look::ask(nullptr, tr("Insert disc"), tr("Please insert a disc into %1.").arg(d.title()), {{tr("Cancel"), QMessageBox::Cancel}}, {}));
     auto *once = new QObject(qApp);
     QObject::connect(a, &Solid::StorageAccess::setupDone, once, [=](Solid::ErrorType e, const QVariant &why) {
         once->deleteLater();
@@ -100,7 +109,7 @@ void eject(const Drive &d) {
 
 QString type(const KFileItem &i) {
     if (i.isDir()) return tr("File folder");
-    if (i.isDesktopFile()) return tr("Shortcut");
+    if (files::shortcut(i)) return tr("Shortcut");
     QString s = i.mimeComment();
     if (i.mimetype() == u"application/octet-stream" || s.isEmpty()) {
         const QString ext = QFileInfo(i.name()).suffix().toUpper();
@@ -120,6 +129,58 @@ QString type(const KFileItem &i) {
     return s;
 }
 
+static QString alias(const QString &p) {
+    if (p.size() < 4 || p.size() > 5 || p.lastIndexOf(u'/')) return {};
+    const QString s = QString::fromStdString(paths::shown(p.toStdString()));
+    return s == p ? QString() : tr(qPrintable(s.mid(1)));
+}
+
+bool guarded(const KFileItem &i) {
+    static const QSet<QString> l{"lost+found", "$RECYCLE.BIN", "System Volume Information", "pagefile.sys", "hiberfil.sys", "swapfile.sys", "desktop.ini", "Thumbs.db"};
+    if (!i.isLocalFile()) return false;
+    const QString p = i.localPath();
+    return l.contains(i.name()) || (!p.lastIndexOf(u'/') && paths::quiet(p.toStdString()));
+}
+
+QString tip(const KFileItem &i) {
+    if (i.isDir()) {
+        QString s = tr("Date created: %1").arg(brief(i.time(i.time(KFileItem::CreationTime).isValid() ? KFileItem::CreationTime : KFileItem::ModificationTime)));
+        if (!i.isLocalFile() || !option("TipSize", true)) return s;
+        QStringList dirs, names;
+        qint64 n = 0;
+        bool all = true;
+        QElapsedTimer clock;
+        clock.start();
+        for (const auto &f : QDir(i.localPath()).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase)) (f.isDir() ? dirs : names) << f.fileName();
+        for (QDirIterator it(i.localPath(), QDir::Files | QDir::Hidden | QDir::NoSymLinks, QDirIterator::Subdirectories); it.hasNext();) {
+            it.next(), n += it.fileInfo().size();
+            if (clock.elapsed() > 90) { all = false; break; }
+        }
+        const auto few = [](const QStringList &l) {
+            QString s;
+            for (const auto &x : l) { if (s.size() + x.size() > 60) return s + (s.isEmpty() ? x.left(60) : QString()) + QStringLiteral(", ..."); s += (s.isEmpty() ? QString() : QStringLiteral(", ")) + x; }
+            return s;
+        };
+        if (dirs.isEmpty() && names.isEmpty()) return s + u'\n' + tr("Folder is empty");
+        s += u'\n' + (all ? tr("Size: %1") : tr("Size: Larger than %1")).arg(bytes(n));
+        if (!dirs.isEmpty()) s += u'\n' + tr("Folders: %1").arg(few(dirs));
+        if (!names.isEmpty()) s += u'\n' + tr("Files: %1").arg(few(names));
+        return s;
+    }
+    if (files::shortcut(i) && i.isLocalFile()) {
+        const KDesktopFile f(i.localPath());
+        if (!f.readComment().isEmpty()) return f.readComment();
+        const QString to = f.readType() == u"Link" ? shown(QUrl(f.readUrl())) : shown(QUrl::fromLocalFile(QStandardPaths::findExecutable(f.desktopGroup().readEntry("Exec").section(u' ', 0, 0))));
+        return tr("Location: %1").arg(to);
+    }
+    QStringList l{tr("Item type: %1").arg(type(i))};
+    if (i.mimetype().startsWith(u"image/") && i.isLocalFile()) {
+        if (const QSize s = QImageReader(i.localPath()).size(); s.isValid()) l << tr("Dimensions: %1 x %2").arg(s.width()).arg(s.height());
+    } else l << tr("Date modified: %1").arg(brief(i.time(KFileItem::ModificationTime)));
+    if (option("TipSize", true)) l << tr("Size: %1").arg(bytes(qint64(i.size())));
+    return l.join(u'\n');
+}
+
 QString suffix(const QString &name) {
     if (name.endsWith(QLatin1String(".desktop"))) return name.size() > 8 ? QStringLiteral(".desktop") : QString();
     if (!settings("Explorer").readEntry("HideExtensions", true)) return {};
@@ -129,8 +190,11 @@ QString suffix(const QString &name) {
 }
 
 QString title(const KFileItem &i) {
-    if (i.isDir()) return i.text();
-    if (i.isDesktopFile() && i.isLocalFile()) {
+    if (i.isDir()) {
+        const QString a = i.isLocalFile() ? alias(i.localPath()) : QString();
+        return a.isEmpty() ? i.text() : a;
+    }
+    if (files::shortcut(i) && i.isLocalFile()) {
         static QHash<QString, QPair<QDateTime, QString>> known;
         auto &k = known[i.localPath()];
         const auto t = i.time(KFileItem::ModificationTime);
@@ -168,8 +232,7 @@ QString shown(const QUrl &u) {
     QString p = QDir::cleanPath(u.toLocalFile());
     for (const auto &d : drives())
         if (d.letter != u'C' && d.mounted && (p == d.path || p.startsWith(d.path + u'/'))) return QString(d.letter) + QStringLiteral(":\\") + p.mid(d.path.size() + 1).replace(u'/', u'\\');
-    if (p == u"/home" || p.startsWith(QLatin1String("/home/"))) p = QStringLiteral("/Users") + p.mid(5);
-    return QStringLiteral("C:") + p.replace(u'/', u'\\');
+    return QStringLiteral("C:") + QString::fromStdString(paths::shown(p.toStdString())).replace(u'/', u'\\');
 }
 
 static QString exact(const QString &path) {
@@ -193,17 +256,26 @@ QUrl parse(const QString &text, const QUrl &base) {
     QString s = text.trimmed();
     if (s.size() > 1 && s.startsWith(u'"') && s.endsWith(u'"')) s = s.mid(1, s.size() - 2);
     for (auto it = places().begin(); it != places().end(); ++it) if (s.compare(tr(it.value()), Qt::CaseInsensitive) == 0) return QUrl(it.key() + QStringLiteral(":/"));
-    static const QRegularExpression var(QStringLiteral("%([A-Za-z]+)%"));
+    if (s.startsWith(QLatin1String("shell:"), Qt::CaseInsensitive)) {
+        using P = QStandardPaths;
+        static const QHash<QString, P::StandardLocation> l{{"desktop", P::DesktopLocation}, {"personal", P::DocumentsLocation}, {"downloads", P::DownloadLocation}, {"my pictures", P::PicturesLocation}, {"my music", P::MusicLocation}, {"my video", P::MoviesLocation}, {"profile", P::HomeLocation}};
+        static const QHash<QString, const char *> v{{"mycomputerfolder", "computer:/"}, {"recyclebinfolder", "trash:/"}, {"controlpanelfolder", "control:/"}, {"networkplacesfolder", "network:/"}, {"libraries", "libraries:/"}, {"games", "games:/"}};
+        const QString k = s.mid(6).toLower();
+        if (k == u"startup") { const QString d = P::writableLocation(P::ConfigLocation) + "/autostart"; return QDir().mkpath(d), QUrl::fromLocalFile(d); }
+        if (v.contains(k)) return QUrl(QLatin1String(v[k]));
+        if (l.contains(k)) return QUrl::fromLocalFile(P::writableLocation(l[k]));
+    }
+    static const QRegularExpression var(QStringLiteral("%([A-Za-z]+(?:\\(x86\\))?)%"));
     for (auto m = var.match(s); m.hasMatch(); m = var.match(s)) {
         const QString v = m.captured(1).toUpper();
-        s.replace(m.capturedStart(), m.capturedLength(), v == u"USERPROFILE" ? QDir::homePath() : v == u"APPDATA" ? QDir::homePath() + "/.config" : v == u"TEMP" ? QDir::tempPath() : v == u"WINDIR" ? QStringLiteral("/usr") : QString());
+        s.replace(m.capturedStart(), m.capturedLength(), v == u"USERPROFILE" ? QDir::homePath() : v == u"APPDATA" ? QDir::homePath() + "/.config" : v == u"TEMP" ? QDir::tempPath() : v == u"WINDIR" || v == u"SYSTEMROOT" ? QStringLiteral("/usr") : v.startsWith(u"PROGRAMFILES") ? QStringLiteral("/opt") : v == u"PUBLIC" ? QStringLiteral("/home") : v == u"SYSTEMDRIVE" ? QStringLiteral("C:") : v == u"USERNAME" ? qEnvironmentVariable("USER") : QString());
     }
     if (s.startsWith(QLatin1String("\\\\"))) return QUrl(QStringLiteral("smb:") + s.replace(u'\\', u'/'));
     if (s.size() > 1 && s[1] == u':' && s[0].isLetter() && (s.size() == 2 || s[2] == u'\\' || s[2] == u'/')) {
         QString rest = s.mid(2).replace(u'\\', u'/');
         const QChar l = s[0].toUpper();
         if (l == u'C') {
-            if (rest.startsWith(QLatin1String("/users"), Qt::CaseInsensitive)) rest = QStringLiteral("/home") + rest.mid(6);
+            rest = QString::fromStdString(paths::real(rest.toStdString()));
             return QUrl::fromLocalFile(rest.isEmpty() ? QStringLiteral("/") : exact(rest));
         }
         for (const auto &d : drives()) if (d.letter == l && d.mounted) return QUrl::fromLocalFile(exact(d.path + rest));
@@ -224,7 +296,7 @@ QString label(const QUrl &u) {
     const QString p = QDir::cleanPath(u.toLocalFile());
     for (const auto &d : drives()) if (d.mounted && p == d.path) return d.title();
     if (p == QDir::homePath()) return userName();
-    if (p == u"/home") return tr("Users");
+    if (const QString a = alias(p); !a.isEmpty()) return a;
     if (QFile::exists(p + "/.directory"))
         if (const QString n = KDesktopFile(p + "/.directory").readName(); !n.isEmpty()) return n;
     const QFileInfo f(p);
@@ -338,6 +410,7 @@ void transfer(const QList<QUrl> &urls, const QUrl &into, Qt::DropAction how, QWi
         if (look::ask(w, tr("Interrupted Action"), tr("The destination folder is a subfolder of the source folder."), answers, {}) == QMessageBox::Ignore) transfer(rest, into, how, w, done);
         return;
     }
+    if (how == Qt::MoveAction && refuse(urls, w)) return;
     const bool from = how == Qt::MoveAction && locked(up(urls.first()));
     if (local(urls) && how != Qt::LinkAction && (from || locked(into))) {
         QList<QUrl> placed;
@@ -397,7 +470,7 @@ void dropMenu(const QList<QUrl> &urls, const QUrl &into, QWidget *w, QPoint at) 
 
 static void discard(const QList<QUrl> &urls, KIO::AskUserActionInterface::DeletionType how, QWidget *w) {
     using Q = KIO::AskUserActionInterface;
-    if (urls.isEmpty() && how != Q::EmptyTrash) return;
+    if ((urls.isEmpty() && how != Q::EmptyTrash) || refuse(urls, w)) return;
     if (!urls.isEmpty() && local(urls) && locked(up(urls.first()))) {
         const KFileItem i(urls.first());
         const bool one = urls.size() == 1;
@@ -427,7 +500,7 @@ void emptyTrash(QWidget *w) { discard({}, KIO::AskUserActionInterface::EmptyTras
 void restore(const QList<QUrl> &urls, QWidget *w) { watch(KIO::restoreFromTrash(urls), w); }
 
 void rename(const QUrl &u, const QString &name, QWidget *w, Placed done) {
-    if (name.isEmpty() || name == u.fileName()) return;
+    if (name.isEmpty() || name == u.fileName() || refuse({u}, w)) return;
     if (name.contains(u'/')) return void(QMessageBox::critical(w, tr("Rename"), tr("A file name can't contain any of the following characters: /")));
     QUrl to = u.adjusted(QUrl::RemoveFilename);
     to.setPath(to.path() + name);
@@ -453,7 +526,7 @@ void shortcut(const QList<QUrl> &urls, const QUrl &into, QWidget *) {
         while (QFile::exists(p));
         KDesktopFile d(p);
         auto g = d.desktopGroup();
-        if (i.isDesktopFile() && u.isLocalFile()) {
+        if (files::shortcut(i) && u.isLocalFile()) {
             QFile::copy(u.toLocalFile(), p);
             QFile::setPermissions(p, QFile::permissions(p) | QFile::ExeOwner | QFile::WriteOwner);
             continue;
@@ -556,11 +629,11 @@ void itemMenu(QMenu *m, const KFileItemList &items, QWidget *w, std::function<vo
         m->addAction(tr("Properties"), [=] { properties(urls, w); });
         return;
     }
-    m->setDefaultAction(m->addAction(one && i.isDesktopFile() ? look::icon(i.iconName()) : QIcon(), tr("Open"), open));
+    m->setDefaultAction(m->addAction(one && files::shortcut(i) ? look::icon(i.iconName()) : QIcon(), tr("Open"), open));
     if (dir && one) m->addAction(tr("Open in new window"), [=] { explore(urls.first()); });
     const bool more = QGuiApplication::keyboardModifiers() & Qt::ShiftModifier;
     if (more && dir && one && local) m->addAction(tr("Open command window here"), [=] { prompt(urls.first()); });
-    if (one && i.isDesktopFile()) {
+    if (one && files::shortcut(i)) {
         const auto s = KService::serviceByStorageId(i.name());
         if (s && s->isApplication()) {
             const bool on = Bar::self()->isPinned(s->storageId());
@@ -633,7 +706,7 @@ void properties(const QList<QUrl> &urls, QWidget *w) {
     } else
     for (const auto &u : urls) items << KFileItem(u);
     const KFileItem i = items.first();
-    const bool one = items.size() == 1, app = one && i.isDesktopFile() && i.isLocalFile();
+    const bool one = items.size() == 1, app = one && files::shortcut(i) && i.isLocalFile();
     auto *d = new QDialog;
     d->setAttribute(Qt::WA_DeleteOnClose);
     d->setWindowTitle(one ? tr("%1 Properties").arg(i.isDir() && !bin ? label(i.url()) : title(i)) : tr("%1, ... Properties").arg(title(i)));

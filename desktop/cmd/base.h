@@ -17,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include "../lib/paths.h"
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/ioctl.h>
@@ -67,6 +68,8 @@ S ask(const S &verb, const S &data = {});
 bool sure(const S &question, bool *all = nullptr);
 S line(const S &prompt);
 S readline(const S &prompt);
+bool rooted(const S &dir);
+S label(const S &name);
 S found(const S &program);
 int spawn(const V &argv, bool wait = true);
 int shell(const S &text);

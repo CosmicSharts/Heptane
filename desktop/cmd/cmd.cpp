@@ -41,9 +41,11 @@ S shown(const S &path) {
     S p = path;
     if (p.starts_with("/media/") || p.starts_with("/mnt/") || p.starts_with("/run/media/"))
         for (const auto &d : drives()) if (p == d.path || p.starts_with(d.path + "/")) return S(1, d.letter) + ":\\" + swap(p.size() > d.path.size() ? p.substr(d.path.size() + 1) : S(), '/', '\\');
-    if (p == "/home" || p.starts_with("/home/")) p = "/Users" + p.substr(5);
-    return "C:" + swap(p, '/', '\\');
+    return "C:" + swap(paths::shown(p), '/', '\\');
 }
+
+bool rooted(const S &dir) { struct stat a, b; return !stat(dir.empty() ? "." : dir.c_str(), &a) && !stat("/", &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino; }
+S label(const S &name) { return paths::shown("/" + name).substr(1); }
 
 static S here() { std::error_code e; const auto p = fs::current_path(e); return e ? S("/") : p.string(); }
 
@@ -81,7 +83,8 @@ S real(S p) {
         }
     }
     p = swap(p, '\\', '/');
-    if (same(p.substr(0, 6), "/users") && (p.size() == 6 || p[6] == '/')) p = "/home" + p.substr(6);
+    if (p[0] == '/') p = paths::real(p);
+    else if (const S r = paths::real("/" + p).substr(1); r != p && rooted(".")) p = r;
     while (p.size() > 1 && p.ends_with('/')) p.pop_back();
     return fit(p);
 }
@@ -124,7 +127,7 @@ S var(const S &name) {
     if (n == "USERNAME") return getpwuid(getuid())->pw_name;
     if (n == "COMPUTERNAME") { gethostname(host, sizeof host - 1); return upper(host); }
     if (n == "SYSTEMROOT" || n == "WINDIR") return shown("/usr");
-    if (n == "PROGRAMFILES") return shown("/opt");
+    if (n == "PROGRAMFILES" || n == "PROGRAMFILES(X86)" || n == "PROGRAMW6432") return shown("/opt");
     if (n == "COMSPEC") return shown("/usr/lib/heptane/cmd");
     if (n == "TEMP" || n == "TMP") return shown("/tmp");
     if (n == "APPDATA") return shown(home() + "/.config");
@@ -708,6 +711,19 @@ static S prompt() {
     return r;
 }
 
+static S guess(const S &to) {
+    if (to.find_first_of("*?") == S::npos) return real(to);
+    const fs::path p(swap(bare(to), '\\', '/'));
+    const S in = p.has_parent_path() ? real(p.parent_path().string()) : S(".");
+    const bool top = rooted(in);
+    std::error_code e;
+    V l;
+    for (const auto &f : fs::directory_iterator(in, e))
+        if (const S n = f.path().filename().string(); f.is_directory(e) && n[0] != '.' && like(p.filename().string(), top ? label(n) : n)) l.push_back(f.path().string());
+    std::ranges::sort(l);
+    return l.empty() ? real(to) : l[0];
+}
+
 static bool internal(const S &name, const S &tail, const S &text) {
     const S t = trim(tail);
     if (name == "rem" || name.empty()) return !name.empty();
@@ -717,7 +733,7 @@ static bool internal(const S &name, const S &tail, const S &text) {
         if (same(to.substr(0, 2), "/d")) to = trim(to.substr(2));
         if (to.empty()) say("{}\n", shown(here())), code = 0;
         else if (to == "-") go(std::getenv("OLDPWD") ? std::getenv("OLDPWD") : ".");
-        else go(real(to));
+        else go(guess(to));
     } else if (name == "echo") {
         const S s = tail.empty() ? S() : tail.substr(1);
         if (same(t, "on")) echoing = true;
@@ -936,8 +952,10 @@ static void loop(Node &n) {
             const S in = p.parent_path().string();
             V l;
             std::error_code e;
-            for (const auto &f : fs::directory_iterator(!d.empty() ? d : in.empty() ? fs::path(".") : fs::path(real(in)), e))
-                if (const S name = f.path().filename().string(); f.is_directory(e) == (n.loop == 'd') && name[0] != '.' && like(mask, name)) l.push_back(!d.empty() ? shown((d / name).string()) : in.empty() ? name : swap(in, '/', '\\') + "\\" + name);
+            const fs::path from = !d.empty() ? d : in.empty() ? fs::path(".") : fs::path(real(in));
+            const bool top = rooted(from.string());
+            for (const auto &f : fs::directory_iterator(from, e))
+                if (const S raw = f.path().filename().string(), name = top ? label(raw) : raw; f.is_directory(e) == (n.loop == 'd') && name[0] != '.' && !(top && paths::quiet("/" + raw)) && like(mask, name)) l.push_back(!d.empty() ? shown((d / name).string()) : in.empty() ? name : swap(in, '/', '\\') + "\\" + name);
             std::ranges::sort(l, [](const S &a, const S &c) { return lower(a) < lower(c); });
             for (const auto &x : l) { each({x}); if (stopped || !last.empty()) return; }
         }

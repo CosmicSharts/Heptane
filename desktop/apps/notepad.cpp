@@ -100,7 +100,7 @@ private:
             if (look::ask(this, tr("Notepad"), tr("Cannot find the %1 file. Do you want to create a new file?").arg(QFileInfo(p).fileName()), {{tr("Yes"), QMessageBox::Yes}, {tr("No"), QMessageBox::No}}) == QMessageBox::Yes) name = p;
             return mark();
         }
-        if (!f.open(QIODevice::ReadOnly)) return void(QMessageBox::critical(this, tr("Notepad"), f.errorString()));
+        if (!f.open(QIODevice::ReadOnly)) return mark(), void(QMessageBox::warning(this, tr("Notepad"), look::path(p) + u'\n' + (!QFileInfo(p).isReadable() ? tr("You don't have permission to open this file.\nContact the owner of the file or an administrator to obtain permission.") : f.errorString())));
         const auto b = f.readAll();
         QStringDecoder d(QStringConverter::encodingForData(b).value_or(QStringConverter::Utf8));
         QString t = d(b);
@@ -117,14 +117,20 @@ private:
         f.setDirectWriteFallback(true);
         QString t = edit->toPlainText();
         if (crlf) t.replace(u'\n', QStringLiteral("\r\n"));
-        if (!f.open(QIODevice::WriteOnly) || f.write(t.toUtf8()) < 0 || !f.commit()) return QMessageBox::critical(this, tr("Notepad"), f.errorString()), false;
+        if (!f.open(QIODevice::WriteOnly) || f.write(t.toUtf8()) < 0 || !f.commit()) {
+            if (QFileInfo(p).exists() ? QFileInfo(p).isWritable() : QFileInfo(QFileInfo(p).path()).isWritable()) return QMessageBox::critical(this, tr("Notepad"), f.errorString()), false;
+            const QString safe = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+            if (QMessageBox::warning(this, tr("Notepad"), look::path(p) + u'\n' + tr("You don't have permission to save in this location.\nContact the administrator to obtain permission.\n\nWould you like to save in the Documents folder instead?"), QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes) return false;
+            p = QFileDialog::getSaveFileName(this, tr("Save As"), safe + u'/' + QFileInfo(p).fileName(), tr("Text Documents (*.txt);;All Files (*)"));
+            return !p.isEmpty() && save(p);
+        }
         name = p;
         mark();
         return true;
     }
     bool settle() {
         if (!edit->document()->isModified() || (name.isEmpty() && edit->document()->isEmpty())) return true;
-        const auto r = look::ask(this, tr("Notepad"), tr("Do you want to save changes to %1?").arg(name.isEmpty() ? tr("Untitled") : name), {{tr("&Save"), QMessageBox::Save}, {tr("Do&n't Save"), QMessageBox::Discard}, {tr("Cancel"), QMessageBox::Cancel}});
+        const auto r = look::ask(this, tr("Notepad"), tr("Do you want to save changes to %1?").arg(name.isEmpty() ? tr("Untitled") : look::path(name)), {{tr("&Save"), QMessageBox::Save}, {tr("Do&n't Save"), QMessageBox::Discard}, {tr("Cancel"), QMessageBox::Cancel}});
         return r == QMessageBox::Discard || (r == QMessageBox::Save && save(name));
     }
     bool next() {

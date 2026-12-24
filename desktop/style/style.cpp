@@ -122,6 +122,25 @@ public:
     }
 };
 
+class Cues : public QObject {
+public:
+    using QObject::QObject;
+    static inline bool on = false;
+    bool eventFilter(QObject *o, QEvent *e) override {
+        const auto t = e->type();
+        if ((t != QEvent::KeyPress && t != QEvent::MouseButtonPress && t != QEvent::WindowDeactivate) || !o->isWindowType()) return false;
+        const bool was = on, menu = qobject_cast<QMenuBar *>(QApplication::focusWidget());
+        const int k = t == QEvent::KeyPress ? static_cast<QKeyEvent *>(e)->key() : 0;
+        if (!k) on = false;
+        else if (k == Qt::Key_Alt || k == Qt::Key_F10) on = !(on && menu);
+        else if (k == Qt::Key_Escape && menu && !QApplication::activePopupWidget()) on = false;
+        if (on != was)
+            for (auto *w : QApplication::allWidgets())
+                if (w->isVisible() && (qobject_cast<QMenuBar *>(w) || qobject_cast<QAbstractButton *>(w) || qobject_cast<QLabel *>(w) || qobject_cast<QGroupBox *>(w) || qobject_cast<QTabBar *>(w))) w->update();
+        return false;
+    }
+};
+
 class Shadows : public QObject {
 public:
     using QObject::QObject;
@@ -170,9 +189,11 @@ public:
         });
         clock.start();
     }
+    Cues cues;
 
     QPalette standardPalette() const override { return look::palette(); }
     void polish(QPalette &p) override { p = standardPalette(); }
+    void polish(QApplication *a) override { QProxyStyle::polish(a), a->installEventFilter(&cues); }
     using QProxyStyle::polish;
 
     void polish(QWidget *w) override {
@@ -263,7 +284,7 @@ public:
         case SH_ToolTip_WakeUpDelay: return 400;
         case SH_ToolButton_PopupDelay: return 300;
         case SH_MenuBar_AltKeyNavigation: case SH_Menu_MouseTracking: case SH_MenuBar_MouseTracking: case SH_Menu_SloppySubMenus: case SH_Menu_SupportsSections: return 1;
-        case SH_UnderlineShortcut: return o && o->state & State_KeyboardFocusChange;
+        case SH_UnderlineShortcut: return Cues::on || (o && o->state & State_KeyboardFocusChange);
         case SH_ScrollBar_LeftClickAbsolutePosition: return 0;
         case SH_Slider_AbsoluteSetButtons: return 0;
         case SH_GroupBox_TextLabelColor: return int(0xff000000);
@@ -567,7 +588,7 @@ public:
                 b.state = g->state;
                 drawPrimitive(PE_IndicatorCheckBox, &b, p, w);
             }
-            if (label) drawItemText(p, text, Qt::AlignVCenter | Qt::TextShowMnemonic | Qt::TextHideMnemonic, o->palette, o->state & State_Enabled, g->text, QPalette::WindowText);
+            if (label) drawItemText(p, text, Qt::AlignVCenter | Qt::TextShowMnemonic | (Cues::on ? 0 : int(Qt::TextHideMnemonic)), o->palette, o->state & State_Enabled, g->text, QPalette::WindowText);
             return;
         }
         case CC_ToolButton: {

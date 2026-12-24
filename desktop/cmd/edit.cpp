@@ -60,8 +60,10 @@ static V options(const S &word, bool first) {
     const S mask = part.find_first_of("*?") == S::npos ? part + "*" : part;
     std::error_code e;
     V l;
-    for (const auto &f : fs::directory_iterator(lead.empty() ? S(".") : real(lead.ends_with(':') ? lead : lead + "."), e))
-        if (const S n = f.path().filename().string(); (n[0] != '.' || part.starts_with('.')) && like(mask, n)) l.push_back(lead + n);
+    const S from = lead.empty() ? S(".") : real(lead.ends_with(':') ? lead : lead + ".");
+    const bool top = rooted(from);
+    for (const auto &f : fs::directory_iterator(from, e))
+        if (const S raw = f.path().filename().string(), n = top ? label(raw) : raw; (n[0] != '.' || part.starts_with('.')) && !(top && paths::quiet("/" + raw)) && like(mask, n)) l.push_back(lead + n);
     std::ranges::sort(l, [](const S &a, const S &b) { return lower(a) < lower(b); });
     if (first && lead.empty() && part.size() > 1)
         for (const auto &d : split(std::getenv("PATH") ? std::getenv("PATH") : "", ':')) for (const auto &f : fs::directory_iterator(d, e)) if (const S n = f.path().filename().string(); n.starts_with(part) && std::ranges::find(l, n) == l.end()) l.push_back(n);

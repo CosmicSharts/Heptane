@@ -4,12 +4,17 @@
 static QString tr(const char *s) { return QCoreApplication::translate("Dialogs", s); }
 
 bool runLine(const QString &s) {
-    static const QHash<QString, QString> pages{{"control", ""}, {"appwiz.cpl", "programs"}, {"desk.cpl", "display"}, {"firewall.cpl", "firewall"}, {"main.cpl", "mouse"}, {"mmsys.cpl", "sound"}, {"ncpa.cpl", "network"},
+    static const QHash<QString, QString> pages{{"control", ""}, {"appwiz.cpl", "programs"}, {"desk.cpl", "display"}, {"firewall.cpl", "firewall"}, {"main.cpl", "mouse"}, {"mmsys.cpl", "sound"}, {"ncpa.cpl", "adapters"},
                                                {"powercfg.cpl", "power"}, {"sysdm.cpl", "system"}, {"timedate.cpl", "date"}, {"intl.cpl", "region"}, {"devmgmt.msc", "hardware"}, {"wscui.cpl", "action"}, {"netplwiz", "users"}, {"msconfig", "startup"}, {"services.msc", "startup"}, {"mblctr", "mobility"}, {"lusrmgr.msc", "users"}, {"compmgmt.msc", "hardware"}, {"hdwwiz.cpl", "hardware"}, {"inetcpl.cpl", "network"}, {"access.cpl", "ease"}, {"utilman", "ease"}, {"fonts", "fonts"}, {"printers", "devices"}, {"scrnsave.cpl", "saver"}, {"wuapp", "update"}};
     static const QHash<QString, QString> apps{{"notepad", "heptane-notepad"}, {"calc", "heptane-calc"}, {"taskmgr", "heptane-taskmgr"}, {"snippingtool", "heptane-snip"}, {"stikynot", "heptane-notes"}, {"wmplayer", "heptane-player"}, {"mspaint", "heptane-paint"},
-                                              {"cmd", "heptane-cmd"}, {"command", "heptane-cmd"}, {"powershell", "heptane-terminal"}, {"winword", "ai.storyteller.wordcraft"}, {"excel", "ai.storyteller.gridcraft"}, {"powerpnt", "ai.storyteller.deckcraft"}, {"iexplore", "firefox"}, {"write", "libreoffice-writer"}, {"wordpad", "libreoffice-writer"}, {"charmap", "org.kde.kcharselect"}, {"magnify", "heptane-magnifier"}, {"diskmgmt.msc", "org.gnome.DiskUtility"}, {"sidebar", "heptane-gadgets"}, {"mstsc", "org.remmina.Remmina"}, {"msimn", "thunderbird"}, {"sol", "org.kde.kpat"}, {"winmine", "org.kde.kmines"}};
+                                              {"cmd", "heptane-cmd"}, {"command", "heptane-cmd"}, {"powershell", "heptane-terminal"}, {"winword", "ai.storyteller.wordcraft"}, {"excel", "ai.storyteller.gridcraft"}, {"powerpnt", "ai.storyteller.deckcraft"}, {"iexplore", "firefox"}, {"write", "libreoffice-writer"}, {"wordpad", "libreoffice-writer"}, {"resmon", "heptane-taskmgr"}, {"perfmon", "heptane-taskmgr"}, {"charmap", "org.kde.kcharselect"}, {"magnify", "heptane-magnifier"}, {"diskmgmt.msc", "org.gnome.DiskUtility"}, {"sidebar", "heptane-gadgets"}, {"mstsc", "org.remmina.Remmina"}, {"msimn", "thunderbird"}, {"sol", "org.kde.kpat"}, {"winmine", "org.kde.kmines"}};
     QString first = s.section(u' ', 0, 0).toLower();
     if (first.endsWith(QLatin1String(".exe"))) first.chop(4);
+    if (first == u"control" && s.contains(u' ')) {
+        static const QHash<QString, QString> parts{{"folders", "folders"}, {"printers", "devices"}, {"fonts", "fonts"}, {"mouse", "mouse"}, {"keyboard", "keyboard"}, {"desktop", "personalize"}, {"color", "color"}, {"userpasswords", "users"}, {"userpasswords2", "users"}, {"netconnections", "adapters"}, {"date/time", "date"}, {"international", "region"}, {"system", "system"}, {"update", "update"}};
+        const QString what = s.section(u' ', 1).trimmed().toLower();
+        return control(parts.value(what, pages.value(what.section(u',', 0, 0)))), true;
+    }
     if (first == u"winver") return aboutDialog(), true;
     if (first == u"explorer") return explore(s.contains(u' ') ? files::parse(s.section(u' ', 1)) : QUrl()), true;
     if (first == u"logoff") return endSession({}), true;
@@ -231,6 +236,9 @@ void endSession(const QString &then) {
         for (auto *w : std::as_const(Windows::self()->all)) if (!w->skipTaskbar() && !w->parentWindow()) l << w;
         return l;
     };
+    QStringList kept;
+    for (auto *w : QApplication::topLevelWidgets()) if (const QUrl u = w->isVisible() ? w->property("url").toUrl() : QUrl(); !u.isEmpty()) kept << u.toString();
+    settings("Explorer").writeEntry("Open", kept);
     for (auto *w : remaining()) w->requestClose();
     if (remaining().isEmpty()) return leave(then);
     auto *f = new FullScreen;

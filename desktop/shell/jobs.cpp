@@ -1,5 +1,6 @@
 #include "control.h"
 #include "files.h"
+#include "../lib/paths.h"
 #include <KApplicationTrader>
 #include <KDialogJobUiDelegate>
 #include <KIO/CopyJob>
@@ -403,6 +404,22 @@ void openWith(const QList<QUrl> &urls, QWidget *) {
     QObject::connect(p, &Picker::serviceSelected, p, [=](const KService::Ptr &s) { ::launch(s, urls); p->deleteLater(); });
     QObject::connect(p, &Picker::canceled, p, &QObject::deleteLater);
     p->promptUserForApplication(nullptr, urls, KFileItem(urls.first()).mimetype());
+}
+
+bool refuse(const QList<QUrl> &urls, QWidget *w) {
+    const auto it = std::ranges::find_if(urls, [](const QUrl &u) { return u.isLocalFile() && (paths::vital(QDir::cleanPath(u.toLocalFile()).toStdString()) || QDir::cleanPath(u.toLocalFile()) == QDir::homePath()); });
+    if (it == urls.end()) return false;
+    const KFileItem i(*it);
+    auto *d = new look::Dialog(i.isDir() ? tr("Folder Access Denied") : tr("File Access Denied"), 430, w ? w->window() : nullptr);
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    d->setModal(true);
+    d->head(tr("You need permission to perform this action"));
+    d->say(i.isDir() ? tr("You require permission from SYSTEM to make changes to this folder") : tr("You require permission from SYSTEM to make changes to this file"));
+    card(d, i);
+    d->foot->addStretch();
+    d->button(tr("Cancel"), [d] { d->close(); })->setDefault(true);
+    d->show();
+    return true;
 }
 
 void elevate(QWidget *w, const QString &title, const QString &text, const QUrl &about, const QStringList &args, std::function<void()> then) {

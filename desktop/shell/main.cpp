@@ -190,6 +190,10 @@ int main(int argc, char **argv) {
         if (settings("Sounds").readEntry("Startup", true) && !qEnvironmentVariableIsSet("HEPTANE_RESTARTED")) play(QStringLiteral("desktop-login"));
     });
     QTimer::singleShot(1200, &app, [] { Start::self(); });
+    if (auto g = settings("Explorer"); g.hasKey("Open")) {
+        if (g.readEntry("Restore", false)) QTimer::singleShot(400, &app, [l = g.readEntry("Open", QStringList())] { for (const auto &u : l) explore(QUrl(u)); });
+        g.deleteEntry("Open"), g.sync();
+    }
     QTimer::singleShot(15000, &app, [] { Start::self()->warm(); });
     return app.exec();
 }

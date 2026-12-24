@@ -34,6 +34,11 @@ QUrl parse(const QString &text, const QUrl &base = {});
 QString label(const QUrl &u);
 QString suffix(const QString &name);
 QString title(const KFileItem &i);
+bool guarded(const KFileItem &i);
+inline bool shortcut(const KFileItem &i) { return i.mimetype() == u"application/x-desktop"; }
+QString tip(const KFileItem &i);
+bool option(const char *key, bool normal = false);
+bool refuse(const QList<QUrl> &urls, QWidget *w);
 QString origin(const KFileItem &i);
 QDateTime buried(const KFileItem &i);
 void prompt(const QUrl &at);

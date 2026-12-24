@@ -83,19 +83,166 @@ static QDialog *taskbar() {
     return d;
 }
 
+struct Ticks : QTreeWidget {
+    enum { Kind = Qt::UserRole, On, Key, Normal, Flip };
+    struct Row : QStyledItemDelegate {
+        using QStyledItemDelegate::QStyledItemDelegate;
+        void paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &x) const override {
+            const int kind = x.data(Kind).toInt();
+            const bool chosen = o.state & QStyle::State_Selected, on = o.widget->isEnabled();
+            if (kind) {
+                QStyleOptionButton b;
+                b.rect = {o.rect.left() + 1, o.rect.center().y() - 6, 13, 13};
+                b.state = (on ? QStyle::State_Enabled : QStyle::State_None) | (x.data(On).toBool() ? QStyle::State_On : QStyle::State_Off) | (o.state & QStyle::State_MouseOver ? QStyle::State_MouseOver : QStyle::State_None);
+                o.widget->style()->drawPrimitive(kind == 2 ? QStyle::PE_IndicatorRadioButton : QStyle::PE_IndicatorCheckBox, &b, p);
+            } else p->drawPixmap(o.rect.left(), o.rect.center().y() - 7, look::pixmap(look::icon(QStringLiteral("folder")), 16, o.widget));
+            const QString t = x.data().toString();
+            const QRect r(o.rect.left() + 19, o.rect.top(), p->fontMetrics().horizontalAdvance(t) + 6, o.rect.height());
+            if (chosen) p->fillRect(r, QColor(0x3399ff));
+            p->setPen(chosen ? Qt::white : on ? Qt::black : QColor(0x838383));
+            p->drawText(r.adjusted(3, 0, 0, 0), Qt::AlignVCenter, t);
+        }
+        QSize sizeHint(const QStyleOptionViewItem &o, const QModelIndex &x) const override { return {o.fontMetrics.horizontalAdvance(x.data().toString()) + 28, 18}; }
+    };
+    Ticks() {
+        setHeaderHidden(true), setRootIsDecorated(false), setIndentation(19), setItemDelegate(new Row(this));
+        connect(this, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem *i) { flip(i); });
+    }
+    QTreeWidgetItem *group(const QString &t, QTreeWidgetItem *in = nullptr) {
+        auto *i = in ? new QTreeWidgetItem(in, {t}) : new QTreeWidgetItem(this, {t});
+        i->setExpanded(true);
+        return i;
+    }
+    void add(QTreeWidgetItem *in, const QString &t, const char *key, bool normal, bool flip = false, int kind = 1) {
+        auto *i = new QTreeWidgetItem(in, {t});
+        i->setData(0, Kind, kind), i->setData(0, Key, key), i->setData(0, Normal, normal), i->setData(0, Flip, flip);
+        i->setData(0, On, files::option(key, normal) != flip);
+    }
+    void pair(QTreeWidgetItem *in, const QString &off, const QString &on, const char *key) { add(in, off, key, false, true, 2), add(in, on, key, false, false, 2); }
+    void drawBranches(QPainter *, const QRect &, const QModelIndex &) const override {}
+    void flip(QTreeWidgetItem *i) {
+        const int kind = i->data(0, Kind).toInt();
+        if (i->data(0, Key).toString() == u"Protected" && i->data(0, On).toBool()
+            && QMessageBox::warning(this, tr("Warning"), tr("You have chosen to display protected operating system files (files labeled System and Hidden) in Explorer.\n\nThese files are required to start and run Heptane. Deleting or editing them can make your computer inoperable.\n\nAre you sure you want to display these files?"), QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+        if (kind == 1) i->setData(0, On, !i->data(0, On).toBool());
+        if (kind == 2) for (int k = 0; k < i->parent()->childCount(); ++k) i->parent()->child(k)->setData(0, On, i->parent()->child(k) == i);
+    }
+    void keyPressEvent(QKeyEvent *e) override {
+        if (e->key() == Qt::Key_Space && currentItem()) flip(currentItem());
+        else QTreeWidget::keyPressEvent(e);
+    }
+    void each(std::function<void(QTreeWidgetItem *)> f) { for (QTreeWidgetItemIterator it(this); *it; ++it) if ((*it)->data(0, Kind).toInt()) f(*it); }
+    void normal() { each([](QTreeWidgetItem *i) { i->setData(0, On, i->data(0, Normal).toBool() != i->data(0, Flip).toBool()); }); }
+    void save(KConfigGroup g) { each([&](QTreeWidgetItem *i) { if (!i->data(0, Flip).toBool()) g.writeEntry(i->data(0, Key).toString(), i->data(0, On).toBool()); }); }
+};
+
+static QRadioButton *radio(QVBoxLayout *in, const QString &t, bool on, int left = 0) {
+    auto *r = new QRadioButton(t);
+    r->setChecked(on);
+    auto *h = new QHBoxLayout;
+    h->setContentsMargins(left, 0, 0, 0), h->addWidget(r), in->addLayout(h);
+    return r;
+}
+
+static QVBoxLayout *pictured(QVBoxLayout *in, const QString &t, const QString &icon) {
+    auto *b = box(in, t);
+    auto *h = new QHBoxLayout;
+    auto *p = new QLabel;
+    p->setPixmap(look::pixmap(look::icon(icon), 32, p)), p->setFixedWidth(44), p->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+    auto *v = new QVBoxLayout;
+    v->setSpacing(6);
+    h->addWidget(p), h->addLayout(v, 1), b->addLayout(h);
+    return v;
+}
+
+static void restore(QVBoxLayout *in, std::function<void()> f) {
+    auto *b = new QPushButton(tr("Restore &Defaults"));
+    QObject::connect(b, &QPushButton::clicked, b, f);
+    in->addWidget(b, 0, Qt::AlignRight);
+}
+
 static QDialog *folders() {
-    auto *d = new Property(tr("Folder Options"), {380, 440});
+    auto *d = new Property(tr("Folder Options"), {412, 470});
     auto g = settings("Explorer");
-    auto *t = d->tab(tr("View"));
-    t->addWidget(new QLabel(tr("Advanced settings:")));
-    auto *hidden = check(t, tr("Show hidden files, folders, and drives"), g.readEntry("Hidden", false));
-    auto *ext = check(t, tr("Hide extensions for known file types"), g.readEntry("HideExtensions", true));
-    auto *foot = check(t, tr("Show the details pane"), g.readEntry("DetailsPane", true));
+    Explorer *from = nullptr;
+    for (auto *w : QApplication::topLevelWidgets()) if (auto *e = qobject_cast<Explorer *>(w); e && e->isVisible() && e->url.scheme() != u"control" && (!from || e->isActiveWindow())) from = e;
+
+    auto *t = d->tab(tr("General"));
+    auto *browse = pictured(t, tr("Browse folders"), QStringLiteral("folder"));
+    auto *same = radio(browse, tr("Open each folder in the sa&me window"), !files::option("OwnWindow"));
+    auto *own = radio(browse, tr("Open each folder in its own &window"), files::option("OwnWindow"));
+    auto *click = pictured(t, tr("Click items as follows"), QStringLiteral("input-mouse"));
+    const bool single = files::option("SingleClick");
+    auto *one = new QRadioButton(tr("&Single-click to open an item (point to select)")), *two = new QRadioButton(tr("&Double-click to open an item (single-click to select)"));
+    auto *lines = new QWidget;
+    auto *lv = new QVBoxLayout(lines);
+    lv->setContentsMargins(19, 0, 0, 0), lv->setSpacing(6);
+    auto *always = radio(lv, tr("Underline icon titles consistent with my &browser"), !files::option("UnderlineHover"));
+    auto *hover = radio(lv, tr("Underline icon titles only when I &point at them"), files::option("UnderlineHover"));
+    click->addWidget(one), click->addWidget(lines), click->addWidget(two);
+    auto *either = new QButtonGroup(d);
+    either->addButton(one), either->addButton(two);
+    QObject::connect(one, &QRadioButton::toggled, lines, &QWidget::setEnabled);
+    one->setChecked(single), two->setChecked(!single), lines->setEnabled(single);
+    auto *nav = box(t, tr("Navigation pane"));
+    auto *all = check(nav, tr("Show all &folders"), files::option("NavAll")), *follow = check(nav, tr("Automatically e&xpand to current folder"), files::option("NavFollow"));
+    restore(t, [=] { same->setChecked(true), two->setChecked(true), always->setChecked(true), all->setChecked(false), follow->setChecked(false); });
     t->addStretch();
+
+    auto *v = d->tab(tr("View"));
+    auto *kinds = pictured(v, tr("Folder views"), QStringLiteral("view-list-icons"));
+    auto *say = new QLabel(tr("You can apply the view (such as Details or Icons) that you are using for this folder to all folders of this type."));
+    say->setWordWrap(true);
+    auto *row = new QHBoxLayout;
+    auto *put = new QPushButton(tr("App&ly to Folders")), *reset = new QPushButton(tr("&Reset Folders"));
+    put->setEnabled(from), row->addWidget(put), row->addWidget(reset), row->addStretch();
+    kinds->addWidget(say), kinds->addLayout(row);
+    auto views = [=](bool on) {
+        const QString q = on ? tr("Do you want all folders of this type to match this folder's view settings?") : tr("Do you want to reset the view of all folders to the default settings?");
+        if (QMessageBox::question(d, tr("Folder Views"), q) != QMessageBox::Yes) return;
+        if (from) from->everywhere(on);
+        else Explorer({}).everywhere(false);
+        for (auto *w : QApplication::topLevelWidgets()) if (auto *e = qobject_cast<Explorer *>(w); e && e->isVisible()) e->reload();
+    };
+    QObject::connect(put, &QPushButton::clicked, d, [=] { views(true); });
+    QObject::connect(reset, &QPushButton::clicked, d, [=] { views(false); });
+    v->addWidget(new QLabel(tr("Advanced settings:")));
+    auto *list = new Ticks;
+    v->addWidget(list, 1);
+    auto *top = list->group(tr("Files and Folders"));
+    list->add(top, tr("Always show icons, never thumbnails"), "NoThumbs", false);
+    list->add(top, tr("Always show menus"), "Menus", false);
+    list->add(top, tr("Display file icon on thumbnails"), "TypeIcon", true);
+    list->add(top, tr("Display file size information in folder tips"), "TipSize", true);
+    list->pair(list->group(tr("Hidden files and folders"), top), tr("Don't show hidden files, folders, or drives"), tr("Show hidden files, folders, and drives"), "Hidden");
+    list->add(top, tr("Hide extensions for known file types"), "HideExtensions", true);
+    list->add(top, tr("Hide protected operating system files (Recommended)"), "Protected", true);
+    list->add(top, tr("Restore previous folder windows at logon"), "Restore", false);
+    list->add(top, tr("Show drive letters"), "Letters", true);
+    list->add(top, tr("Show pop-up description for folder and desktop items"), "Tips", true);
+    list->add(top, tr("Use check boxes to select items"), "Checks", false);
+    list->pair(list->group(tr("When typing into list view"), top), tr("Select the typed item in the view"), tr("Automatically type into the Search Box"), "TypeSearch");
+    restore(v, [=] { list->normal(); });
+
+    auto *s = d->tab(tr("Search"));
+    auto *what = box(s, tr("What to search"));
+    auto *names = radio(what, tr("Search file names only"), !files::option("Contents"));
+    auto *inside = radio(what, tr("Always search file names and contents\n(this might take several minutes)"), files::option("Contents"));
+    auto *how = box(s, tr("How to search"));
+    auto *deep = check(how, tr("Include subfolders in search results when searching in\nfile folders"), files::option("Subfolders", true));
+    auto *part = check(how, tr("Find partial matches"), files::option("Partial", true));
+    auto *where = box(s, tr("When searching the whole computer"));
+    auto *system = check(where, tr("Include system directories"), files::option("SystemDirs"));
+    restore(s, [=] { names->setChecked(true), deep->setChecked(true), part->setChecked(true), system->setChecked(false); });
+    s->addStretch();
+
     d->apply = [=]() mutable {
-        g.writeEntry("Hidden", hidden->isChecked()), g.writeEntry("HideExtensions", ext->isChecked()), g.writeEntry("DetailsPane", foot->isChecked());
+        const QPair<const char *, bool> l[]{{"OwnWindow", own->isChecked()}, {"SingleClick", one->isChecked()}, {"UnderlineHover", hover->isChecked()}, {"NavAll", all->isChecked()}, {"NavFollow", follow->isChecked()},
+                                            {"Contents", inside->isChecked()}, {"Subfolders", deep->isChecked()}, {"Partial", part->isChecked()}, {"SystemDirs", system->isChecked()}};
+        for (const auto &[k, on] : l) g.writeEntry(k, on);
+        list->save(g);
         g.sync();
-        for (auto *w : QApplication::topLevelWidgets()) if (auto *e = dynamic_cast<Explorer *>(w); e && e->isVisible()) e->reload();
+        for (auto *w : QApplication::topLevelWidgets()) if (auto *e = qobject_cast<Explorer *>(w)) e->options();
         Desktop::reload();
     };
     return d;

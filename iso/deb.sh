@@ -36,7 +36,7 @@ C
 cat > $r/DEBIAN/preinst <<'C'
 #!/bin/sh
 set -e
-for f in /usr/lib/x86_64-linux-gnu/libexec/kscreenlocker_greet /usr/lib/os-release; do
+for f in /usr/lib/x86_64-linux-gnu/libexec/kscreenlocker_greet /usr/lib/os-release /etc/xdg/user-dirs.defaults; do
   dpkg-divert --quiet --package heptane-desktop --divert $f.ubuntu --rename $f
 done
 C
@@ -56,7 +56,7 @@ cat > $r/DEBIAN/postrm <<'C'
 #!/bin/sh
 set -e
 [ "$1" = remove ] || exit 0
-for f in /usr/lib/x86_64-linux-gnu/libexec/kscreenlocker_greet /usr/lib/os-release; do
+for f in /usr/lib/x86_64-linux-gnu/libexec/kscreenlocker_greet /usr/lib/os-release /etc/xdg/user-dirs.defaults; do
   dpkg-divert --quiet --package heptane-desktop --remove --divert $f.ubuntu --rename $f
 done
 C

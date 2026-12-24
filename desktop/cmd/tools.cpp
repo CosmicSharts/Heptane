@@ -25,11 +25,14 @@ static std::vector<Item> scan(const S &d, const S &mask, const S &kinds = {}, bo
     std::vector<Item> l;
     DIR *h = opendir(d.empty() ? "." : d.c_str());
     if (!h) return l;
+    const bool top = rooted(d);
     while (const auto *e = readdir(h)) {
-        Item i{e->d_name};
-        const bool dot = i.name == "." || i.name == "..", hidden = !dot && i.name[0] == '.';
+        const S raw = e->d_name;
+        const bool dot = raw == "." || raw == "..", hidden = !dot && (raw[0] == '.' || (top && paths::quiet("/" + raw)));
+        if (top && dot) continue;
+        Item i{top ? label(raw) : raw};
         if (!like(mask, i.name)) continue;
-        const S p = (d.empty() ? S(".") : d) + "/" + i.name;
+        const S p = (d.empty() ? S(".") : d) + "/" + raw;
         if (lstat(p.c_str(), &i.st)) continue;
         if (S_ISLNK(i.st.st_mode)) { i.link = true; char b[4096]; const auto n = readlink(p.c_str(), b, sizeof b); i.to.assign(b, n > 0 ? std::size_t(n) : 0); struct stat t; if (!stat(p.c_str(), &t)) i.st = t; }
         i.dir = S_ISDIR(i.st.st_mode);
@@ -60,7 +63,7 @@ static V sweep(const S &arg, bool dirs = false) {
     const auto [d, m] = aim(arg);
     if (m.empty()) return file(d) || !access(d.c_str(), F_OK) || fs::is_symlink(d) ? V{d} : V{};
     V l;
-    for (const auto &i : scan(d, m)) if (i.name != "." && i.name != ".." && i.dir == dirs) l.push_back(d == "." ? i.name : (d == "/" ? S() : d) + "/" + i.name);
+    for (const auto &i : scan(d, m)) if (i.name != "." && i.name != ".." && i.dir == dirs) l.push_back(real(d == "." ? i.name : (d == "/" ? S() : d) + "/" + i.name));
     return l;
 }
 
@@ -129,7 +132,7 @@ static int dir(const S &tail) {
                 if (!deep) say("{:>16} Dir(s)  {:>14} bytes free\n", k, commas(std::uintmax_t(v.f_bavail) * v.f_frsize));
                 files += f, dirs += k, bytes += b, n += 2;
             }
-            if (deep) for (const auto &i : scan(at, "*", "d", all)) if (i.name != "." && i.name != ".." && !i.link && !walk((at == "/" ? S() : at) + "/" + i.name)) return false;
+            if (deep) for (const auto &i : scan(at, "*", "d", all)) if (i.name != "." && i.name != ".." && !i.link && !walk(real((at == "/" ? S() : at) + "/" + i.name))) return false;
             return true;
         };
         if (!walk(top)) return code;
@@ -288,7 +291,7 @@ static int rd(const S &tail) {
         const S p = real(w);
         std::error_code e;
         if (!folder(p)) { file(p) ? fail("The directory name is invalid.") : lost(); continue; }
-        if (whole(p) == "/" || whole(p) == home() || whole(p) == "/home") { fail("Access is denied."); continue; }
+        if (whole(p) == home() || paths::vital(whole(p))) { fail("Access is denied."); continue; }
         if (!a.has("s")) { if (rmdir(p.c_str())) fail(errno == ENOTEMPTY || errno == EEXIST ? "The directory is not empty." : "Access is denied."); continue; }
         if (!a.has("q") && !sure(std::format("{}, Are you sure (Y/N)? ", bare(w)))) continue;
         fs::remove_all(p, e);

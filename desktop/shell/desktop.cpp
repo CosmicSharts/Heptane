@@ -100,8 +100,9 @@ void Desktop::scan() {
         for (const auto &i : QDir(Folder).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot)) {
             Icon x{.key = i.fileName(), .url = QUrl::fromLocalFile(i.filePath())};
             const KFileItem item(x.url);
+            if (files::guarded(item) && files::option("Protected", true)) continue;
             x.name = files::title(item);
-            if (item.isDesktopFile()) {
+            if (files::shortcut(item)) {
                 const KDesktopFile f(i.filePath());
                 x.name = f.readName(), x.link = true;
                 x.icon = look::icon(f.readIcon(), QStringLiteral("application-x-executable"));
@@ -126,7 +127,8 @@ void Desktop::scan() {
     for (auto &i : icons) {
         const auto o = old.value(i.key);
         i.selected = fresh.isEmpty() ? o.selected : fresh.contains(i.url), i.thumb = o.thumb;
-        if (i.thumb.isNull() && !i.link && i.url.isLocalFile() && !i.key.startsWith(u':')) want << KFileItem(i.url);
+        if (files::option("NoThumbs")) i.thumb = {};
+        else if (i.thumb.isNull() && !i.link && i.url.isLocalFile() && !i.key.startsWith(u':')) want << KFileItem(i.url);
     }
     fresh.clear();
     arrange();
@@ -270,6 +272,7 @@ void Desktop::mouseMoveEvent(QMouseEvent *e) {
         return;
     }
     const int now = at(q);
+    setCursor(now >= 0 && files::option("SingleClick") ? Qt::PointingHandCursor : Qt::ArrowCursor);
     if (now != hot) {
         const int was = hot;
         hot = now;
@@ -280,12 +283,13 @@ void Desktop::mouseMoveEvent(QMouseEvent *e) {
 void Desktop::mouseReleaseEvent(QMouseEvent *e) {
     const QPoint q = e->position().toPoint();
     if (band) band = false, update();
-    if (e->button() == Qt::RightButton) menu(q, at(q));
+    if (e->button() == Qt::RightButton) return menu(q, at(q));
+    if (const int i = at(q); e->button() == Qt::LeftButton && i >= 0 && i == focus && !e->modifiers() && files::option("SingleClick")) launch(icons[i]);
 }
 
 void Desktop::mouseDoubleClickEvent(QMouseEvent *e) {
     const int i = at(e->position().toPoint());
-    if (i >= 0 && e->button() == Qt::LeftButton) launch(icons[i]);
+    if (i >= 0 && e->button() == Qt::LeftButton && !files::option("SingleClick")) launch(icons[i]);
 }
 
 void Desktop::launch(const Icon &i) { open(i.url); }
@@ -496,10 +500,9 @@ void Desktop::dropEvent(QDropEvent *e) {
 bool Desktop::event(QEvent *e) {
     if (e->type() == QEvent::ToolTip) {
         const int i = at(static_cast<QHelpEvent *>(e)->pos());
-        if (i >= 0 && !icons[i].key.startsWith(u':')) {
-            const KFileItem f(icons[i].url);
-            QToolTip::showText(static_cast<QHelpEvent *>(e)->globalPos(), f.isDir() ? tr("Date created: %1").arg(brief(f.time(KFileItem::ModificationTime))) : tr("Item type: %1\nDate modified: %2\nSize: %3").arg(files::type(f), brief(f.time(KFileItem::ModificationTime)), files::bytes(qint64(f.size()))), this);
-        } else QToolTip::hideText();
+        static const QHash<QString, const char *> fixed{{"::trash", "Contains the files and folders that you have deleted."}, {"::computer", "Displays the disk drives and hardware connected to this computer."}, {"::network", "Provides access to the computers and devices that are on your network."}, {"::control", "Change settings and customize the functionality of your computer."}};
+        if (i < 0 || !files::option("Tips", true)) QToolTip::hideText();
+        else QToolTip::showText(static_cast<QHelpEvent *>(e)->globalPos(), fixed.contains(icons[i].key) ? tr(fixed[icons[i].key]) : files::tip(KFileItem(icons[i].url)), this);
         return true;
     }
     return QWidget::event(e);
