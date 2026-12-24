@@ -1,7 +1,6 @@
 #pragma once
-#include "files.h"
+#include "seek.h"
 #include <KDirSortFilterProxyModel>
-#include <QStandardItemModel>
 
 class KDirModel;
 class KDirLister;
@@ -70,13 +69,51 @@ public:
     Qt::ItemFlags flags(const QModelIndex &i) const override { return KDirSortFilterProxyModel::flags(i) | Qt::ItemIsEditable; }
     QVariant headerData(int s, Qt::Orientation o, int role) const override;
     QVariant data(const QModelIndex &i, int role) const override;
-    void setBin(bool on) { bin = on, invalidate(), Q_EMIT headerDataChanged(Qt::Horizontal, 0, columnCount() - 1); }
-    static QString field(const KFileItem &f, int column, bool bin);
-    bool bin = false;
+    enum Kind { Plain, Bin, Found };
+    void setKind(int k) { kind = k, invalidate(), Q_EMIT headerDataChanged(Qt::Horizontal, 0, columnCount() - 1); }
+    static QString field(const KFileItem &f, int column, int kind);
+    static QString heading(int column, int kind);
+    static int compare(const KFileItem &a, const KFileItem &b, int column, int kind);
+    int kind = Plain;
 
 protected:
     bool subSortLessThan(const QModelIndex &a, const QModelIndex &b) const override;
     bool filterAcceptsRow(int row, const QModelIndex &parent) const override;
+};
+
+class Hits : public QAbstractTableModel {
+    Q_OBJECT
+public:
+    explicit Hits(QObject *parent);
+    enum { Where = Qt::UserRole + 40, Line, Tail };
+    struct Row { KFileItem item; QString where, line; };
+    struct Again { QRect r; QString text, icon; int id; };
+    QList<Row> rows;
+    QUrl in;
+    bool deep = false;
+    int hot = 0;
+
+    void clear();
+    void add(const QList<seek::Hit> &l);
+    void end(int gap, int links);
+    void picture(const QUrl &u, const QPixmap &p);
+    KFileItemList blank(int size);
+    QList<Again> again(const QRect &row, int part, const QFontMetrics &fm) const;
+
+    int rowCount(const QModelIndex &p = {}) const override { return p.isValid() ? 0 : int(rows.size()) + gap + links; }
+    int columnCount(const QModelIndex & = {}) const override;
+    Qt::ItemFlags flags(const QModelIndex &i) const override;
+    QVariant data(const QModelIndex &i, int role) const override;
+    QVariant headerData(int s, Qt::Orientation o, int role) const override;
+    QMimeData *mimeData(const QModelIndexList &l) const override;
+    QStringList mimeTypes() const override { return {QStringLiteral("text/uri-list")}; }
+    Qt::DropActions supportedDragActions() const override { return Qt::CopyAction | Qt::MoveAction | Qt::LinkAction; }
+    void sort(int column, Qt::SortOrder order) override;
+
+private:
+    mutable QHash<QUrl, QIcon> icons;
+    QSet<QUrl> asked;
+    int gap = 0, links = 0, size = 0;
 };
 
 struct Choice {
@@ -114,7 +151,7 @@ protected:
 
 private:
     friend class Strip;
-    void place(const QUrl &u);
+    void place(const QUrl &u, bool focus = true);
     void build();
     void setMode(Mode m, bool remember = true);
     QAbstractItemView *view() const;
@@ -125,7 +162,14 @@ private:
     void commands();
     void details();
     void preview();
-    void search(const QString &text);
+    void search(const QString &text, bool deep = false);
+    void saveSearch();
+    void again(int id);
+    void portraits();
+    void busy(bool on);
+    void finish();
+    void level();
+    QModelIndex find(const QUrl &u) const;
     void rename();
     void made(const QUrl &u);
     void organize(QMenu *m);
@@ -165,7 +209,9 @@ private:
     KDirModel *model;
     KDirLister *lister;
     Sorted *sorted;
-    QStandardItemModel *results;
+    Hits *results;
+    QUrl hunting;
+    QTimer spin;
     KFilePreviewGenerator *thumbs;
     QItemSelectionModel *picks = nullptr;
     Mode mode = Details;

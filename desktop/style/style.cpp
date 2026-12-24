@@ -235,7 +235,7 @@ public:
             m->installEventFilter(&boxes);
             if (!m->isVisible() && m->icon() != QMessageBox::NoIcon) look::sound(m->icon() == QMessageBox::Information ? "dialog-information" : m->icon() == QMessageBox::Warning ? "dialog-warning" : m->icon() == QMessageBox::Critical ? "dialog-error" : "dialog-question");
         }
-        if (qobject_cast<QMenu *>(w) || isTipLabel(w) || isComboPopup(w)) {
+        if (qobject_cast<QMenu *>(w) || isTipLabel(w) || isComboPopup(w) || w->property("shadow").toBool()) {
             if (isTipLabel(w)) w->setAttribute(Qt::WA_TranslucentBackground);
             w->installEventFilter(&shadows);
         }

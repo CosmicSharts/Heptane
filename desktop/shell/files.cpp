@@ -1,4 +1,4 @@
-#include "files.h"
+#include "seek.h"
 #include "../lib/paths.h"
 #include <KApplicationTrader>
 #include <KDesktopFile>
@@ -12,6 +12,7 @@
 #include <KIO/RestoreJob>
 #include <KIO/SimpleJob>
 #include <KIO/StatJob>
+#include <KShell>
 #include <KUrlMimeData>
 #include <Solid/Block>
 #include <Solid/Device>
@@ -219,12 +220,13 @@ QString bytes(qint64 n) {
 QString kilobytes(qint64 n) { return tr("%1 KB").arg(QLocale().toString((n + 1023) / 1024)); }
 
 static const QHash<QString, const char *> &places() {
-    static const QHash<QString, const char *> h{{"computer", "Computer"}, {"libraries", "Libraries"}, {"games", "Games"}, {"trash", "Recycle Bin"}, {"network", "Network"}, {"smb", "Network"}, {"control", "Control Panel"}};
+    static const QHash<QString, const char *> h{{"computer", "Computer"}, {"libraries", "Libraries"}, {"games", "Games"}, {"trash", "Recycle Bin"}, {"network", "Network"}, {"smb", "Network"}, {"control", "Control Panel"}, {"search", "Search Results"}};
     return h;
 }
 
 QString shown(const QUrl &u) {
     if (!u.isLocalFile()) {
+        if (u.scheme() == u"search") return label(u);
         if (const auto *n = places().value(u.scheme()); n && u.path().size() < 2) return tr(n);
         if (u.scheme() == u"smb") return QStringLiteral("\\\\") + u.host() + u.path().replace(u'/', u'\\');
         return u.toDisplayString(QUrl::PreferLocalFile);
@@ -289,6 +291,7 @@ QUrl parse(const QString &text, const QUrl &base) {
 
 QString label(const QUrl &u) {
     if (!u.isLocalFile()) {
+        if (u.scheme() == u"search") if (const QUrl in = seek::where(u); in.isValid()) return tr("Search Results in %1").arg(label(in));
         if (const auto *n = places().value(u.scheme()); n && u.path().size() < 2 && u.host().isEmpty()) return tr(n);
         if (u.scheme() == u"control") return controlTitle(u.fileName());
         return u.fileName().isEmpty() ? u.host() : u.fileName();
@@ -305,12 +308,13 @@ QString label(const QUrl &u) {
 
 QIcon iconFor(const QUrl &u) {
     if (!u.isLocalFile()) {
-        static const QHash<QString, QString> h{{"computer", "computer"}, {"libraries", "library"}, {"games", "applications-games"}, {"trash", "user-trash"}, {"network", "network-workgroup"}, {"smb", "network-server"}, {"control", "preferences-system"}};
+        static const QHash<QString, QString> h{{"computer", "computer"}, {"libraries", "library"}, {"games", "applications-games"}, {"trash", "user-trash"}, {"network", "network-workgroup"}, {"smb", "network-server"}, {"control", "preferences-system"}, {"search", "edit-find"}};
         return look::icon(u.scheme() == u"trash" && u.path().size() > 1 ? QStringLiteral("folder") : h.value(u.scheme(), QStringLiteral("folder")));
     }
     const QString p = QDir::cleanPath(u.toLocalFile());
     for (const auto &d : drives()) if (d.mounted && p == d.path) return look::icon(d.icon());
     if (p == QDir::homePath()) return look::icon(QStringLiteral("user-home"));
+    if (p == QDir::homePath() + "/Searches" || p.endsWith(QLatin1String(".search-ms"))) return look::icon(QStringLiteral("folder-saved-search"), QStringLiteral("edit-find"));
     static const QHash<QStandardPaths::StandardLocation, QString> s{{QStandardPaths::DesktopLocation, "user-desktop"}, {QStandardPaths::DocumentsLocation, "folder-documents"}, {QStandardPaths::MusicLocation, "folder-music"},
                                                                     {QStandardPaths::PicturesLocation, "folder-pictures"}, {QStandardPaths::MoviesLocation, "folder-videos"}, {QStandardPaths::DownloadLocation, "folder-downloads"}};
     for (auto it = s.begin(); it != s.end(); ++it) if (QStandardPaths::writableLocation(it.key()) == p) return look::icon(it.value());
@@ -319,6 +323,7 @@ QIcon iconFor(const QUrl &u) {
 
 QList<QUrl> crumbs(const QUrl &u) {
     QList<QUrl> l;
+    if (u.scheme() == u"search") return {u};
     if (!u.isLocalFile()) {
         l << QUrl(u.scheme() + QStringLiteral(":/"));
         if (u.scheme() == u"control") {
@@ -615,6 +620,13 @@ void newMenu(QMenu *m, const QUrl &into, QWidget *w, Then made) {
 
 void prompt(const QUrl &at) { QProcess::startDetached(QStringLiteral("heptane-cmd"), {QStringLiteral("--workdir"), at.toLocalFile()}); }
 
+static QString target(const KFileItem &i) {
+    if (!i.isLocalFile()) return {};
+    const KDesktopFile f(i.localPath());
+    const QString to = f.readType() == u"Link" ? QUrl(f.readUrl()).toLocalFile() : QStandardPaths::findExecutable(KShell::splitArgs(f.desktopGroup().readEntry("Exec")).value(0));
+    return QFileInfo::exists(to) ? to : QString();
+}
+
 void itemMenu(QMenu *m, const KFileItemList &items, QWidget *w, std::function<void()> open, std::function<void()> rename) {
     if (items.isEmpty()) return;
     const QList<QUrl> urls = items.urlList();
@@ -640,6 +652,7 @@ void itemMenu(QMenu *m, const KFileItemList &items, QWidget *w, std::function<vo
             const bool on = Bar::self()->isPinned(s->storageId());
             m->addAction(on ? tr("Unpin from Taskbar") : tr("Pin to Taskbar"), [=] { Bar::self()->pin(s->storageId(), !on); });
         }
+        if (const QString to = target(i); !to.isEmpty()) m->addAction(tr("Open file location"), [=] { const QUrl u = QUrl::fromLocalFile(to); explore(u.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash), {u}); });
     }
     if (i.mimetype().startsWith(u"image/")) {
         if (one) m->addAction(tr("Set as desktop background"), [=] {

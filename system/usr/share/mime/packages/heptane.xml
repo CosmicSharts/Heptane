@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
   <mime-type type="application/x-bat"><glob pattern="*.cmd"/></mime-type>
+  <mime-type type="application/x-saved-search"><comment>Saved Search</comment><icon name="folder-saved-search"/><glob pattern="*.search-ms"/></mime-type>
 </mime-info>

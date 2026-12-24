@@ -1,4 +1,5 @@
 #include "control.h"
+#include "seek.h"
 #include <KGlobalAccel>
 #include <KIdleTime>
 #include <KWindowSystem>
@@ -137,7 +138,7 @@ static void shortcuts() {
     bind("window", QStringLiteral("Window menu"), {QKeySequence(Qt::ALT | Qt::Key_Space)}, [] { if (auto *w = Windows::self()->active()) frameMenu(w, {}, false, true); });
     bind("gadgets", QStringLiteral("Gadgets"), {win(Qt::Key_G)}, [] { QProcess::startDetached(QStringLiteral("heptane-gadgets"), {}); });
     bind("lock", QStringLiteral("Lock"), {win(Qt::Key_L)}, [] { Power::lock(); });
-    bind("find", QStringLiteral("Search"), {win(Qt::Key_F)}, [] { explore(QUrl::fromLocalFile(QDir::homePath())); });
+    bind("find", QStringLiteral("Search"), {win(Qt::Key_F)}, [] { explore(seek::url({}, {})); });
     bind("system", QStringLiteral("System"), {win(Qt::Key_Pause)}, [] { control(QStringLiteral("system")); });
     bind("ease", QStringLiteral("Ease of Access"), {win(Qt::Key_U)}, [] { control(QStringLiteral("ease")); });
     bind("project", QStringLiteral("Project"), {win(Qt::Key_P)}, [] { projector(); });

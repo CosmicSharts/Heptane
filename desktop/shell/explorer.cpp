@@ -3,6 +3,7 @@
 #include <KApplicationTrader>
 #include <KDesktopFile>
 #include <KDirLister>
+#include <KDirNotify>
 #include <KDirModel>
 #include <KFilePreviewGenerator>
 #include <KIO/PreviewJob>
@@ -385,17 +386,15 @@ public:
         address = new Address(this);
         address->go = [e](const QUrl &u) { e->go(u); };
         address->refresh = [e] { e->reload(); };
-        search = new QLineEdit(this);
-        search->setFont(look::font());
-        search->addAction(look::icon(QStringLiteral("edit-find")), QLineEdit::TrailingPosition);
+        search = new SearchBox(this);
     }
     Address *address;
-    QLineEdit *search;
+    SearchBox *search;
 
 protected:
     QRect orb(int i) const { return {5 + i * 28, 3, 27, 27}; }
     void resizeEvent(QResizeEvent *) override {
-        const int s = std::clamp(width() / 4, 120, 240);
+        const int wish = settings("Explorer").readEntry("SearchWidth", 0), s = std::clamp(wish ? wish : std::min(width() / 4, 240), 120, std::max(120, width() - 330));
         search->setGeometry(width() - s - 6, 5, s, 23);
         address->setGeometry(80, 5, width() - s - 80 - 14, 23);
     }
@@ -433,14 +432,20 @@ protected:
     }
     void mouseMoveEvent(QMouseEvent *e) override {
         const QPoint q = e->position().toPoint();
-        const int now = orb(0).contains(q) ? 0 : orb(1).contains(q) ? 1 : QRect(62, 4, 15, 25).contains(q) ? 2 : -1;
-        if (now != hot) hot = now, update();
+        if (down == 3) {
+            auto g = settings("Explorer");
+            g.writeEntry("SearchWidth", std::max(120, width() - 6 - q.x() - 4));
+            return resizeEvent(nullptr);
+        }
+        const int now = orb(0).contains(q) ? 0 : orb(1).contains(q) ? 1 : QRect(62, 4, 15, 25).contains(q) ? 2 : q.x() > address->geometry().right() && q.x() < search->x() ? 3 : -1;
+        if (now != hot) hot = now, setCursor(hot == 3 ? Qt::SplitHCursor : Qt::ArrowCursor), update();
     }
     void leaveEvent(QEvent *) override { hot = -1, update(); }
     void mousePressEvent(QMouseEvent *e) override {
         mouseMoveEvent(e);
         down = hot;
         if (hot < 0) return QWidget::mousePressEvent(e);
+        if (hot == 3) return;
         if (hot == 2 || e->button() == Qt::RightButton) {
             auto *m = new QMenu(this);
             for (int i = int(owner->back.size()) - 1; i >= 0; --i) {
@@ -677,8 +682,7 @@ public:
     }
     QSize sizeHint(const QStyleOptionViewItem &o, const QModelIndex &x) const override {
         if (mode == Explorer::Details) {
-            const auto *s = qobject_cast<const Sorted *>(x.model());
-            return {QFontMetrics(look::font()).horizontalAdvance(Sorted::field(x.data(KDirModel::FileItemRole).value<KFileItem>(), x.column(), s && s->bin)) + (x.column() ? 14 : 32), 22};
+            return {QFontMetrics(look::font()).horizontalAdvance(Sorted::field(x.data(KDirModel::FileItemRole).value<KFileItem>(), x.column(), kind(x))) + (x.column() ? 14 : 32), 22};
         }
         const auto *v = qobject_cast<const QListView *>(o.widget);
         return cell(v ? v->viewport()->width() - 4 : 400);
@@ -686,7 +690,9 @@ public:
 
     void paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &x) const override {
         const auto *v = qobject_cast<const QAbstractItemView *>(o.widget);
+        if (const int t = x.data(Hits::Tail).toInt()) return tail(p, o.rect, x, t, v);
         const auto f = x.data(KDirModel::FileItemRole).value<KFileItem>();
+        const auto find = v ? v->property("find").toStringList() : QStringList();
         const bool selected = o.state & QStyle::State_Selected, hot = o.state & QStyle::State_MouseOver, lively = v && v->window()->isActiveWindow();
         p->save();
         p->setFont(look::font());
@@ -700,11 +706,12 @@ public:
                 }
                 draw(p, x, f, QRect(r.left() - 2, r.center().y() - 7, 16, 16), 16, v);
                 underline(p, hot);
-                p->drawText(r.adjusted(18, 0, 0, 0), Qt::AlignVCenter, p->fontMetrics().elidedText(name(x), Qt::ElideRight, r.width() - 18));
+                const QString n = p->fontMetrics().elidedText(name(x), Qt::ElideRight, r.width() - 18);
+                mark(p, find, n, r.left() + 18, r.center().y() - 7);
+                p->drawText(r.adjusted(18, 0, 0, 0), Qt::AlignVCenter, n);
             } else {
                 const bool size = x.column() == KDirModel::Size;
-                const auto *s = qobject_cast<const Sorted *>(x.model());
-                const QString t = Sorted::field(f, x.column(), s && s->bin);
+                const QString t = Sorted::field(f, x.column(), kind(x));
                 p->drawText(r, Qt::AlignVCenter | (size ? Qt::AlignRight : Qt::AlignLeft), p->fontMetrics().elidedText(t, Qt::ElideRight, r.width()));
             }
             p->restore();
@@ -742,23 +749,48 @@ public:
             const QRect t(r.left() + s + 13, r.top(), r.width() - s - 18, r.height());
             const bool wide = mode == Explorer::Content;
             const int half = wide ? t.width() * 6 / 10 : t.width();
-            const bool three = !wide && !f.isDir();
+            const QString where = x.data(Hits::Where).toString(), text = wide ? x.data(Hits::Line).toString() : QString();
+            const bool three = (!wide && !f.isDir()) || !text.isEmpty();
             int y = r.center().y() - (three ? 22 : 14);
             auto line = [&](const QString &str, const QColor &c, int left = 0, int width = 0) {
                 p->setPen(c);
                 p->drawText(QRect(t.left() + left, y, width ? width : half, 15), Qt::AlignVCenter, p->fontMetrics().elidedText(str, Qt::ElideRight, width ? width : half));
             };
-            if (const QString find = v ? v->property("find").toString() : QString(); !find.isEmpty()) {
-                const QString n = p->fontMetrics().elidedText(name(x), Qt::ElideRight, half);
-                for (qsizetype i = n.indexOf(find, 0, Qt::CaseInsensitive); i >= 0; i = n.indexOf(find, i + find.size(), Qt::CaseInsensitive)) p->fillRect(t.left() + p->fontMetrics().horizontalAdvance(n.left(i)), y, p->fontMetrics().horizontalAdvance(n.mid(i, find.size())), 15, QColor(0xffee80));
-            }
+            mark(p, find, p->fontMetrics().elidedText(name(x), Qt::ElideRight, half), t.left(), y);
             line(name(x), Qt::black);
             if (wide) line(tr("Date modified: %1").arg(brief(f.time(KFileItem::ModificationTime))), Quiet, half + 10, t.width() - half - 10);
             y += 15;
-            line(x.data(Qt::UserRole + 40).toString().isEmpty() ? files::type(f) : x.data(Qt::UserRole + 40).toString(), Quiet);
+            line(where.isEmpty() ? files::type(f) : where, Quiet);
             if (wide && !f.isDir()) line(tr("Size: %1").arg(files::bytes(qint64(f.size()))), Quiet, half + 10, t.width() - half - 10);
             y += 15;
-            if (three) line(files::bytes(qint64(f.size())), Quiet);
+            if (!text.isEmpty()) mark(p, find, p->fontMetrics().elidedText(text, Qt::ElideRight, half), t.left(), y), line(text, QColor(0x3c3c3c));
+            else if (three) line(files::bytes(qint64(f.size())), Quiet);
+        }
+        p->restore();
+    }
+
+    static int kind(const QModelIndex &x) {
+        if (const auto *s = qobject_cast<const Sorted *>(x.model())) return s->kind;
+        return qobject_cast<const Hits *>(x.model()) ? Sorted::Found : Sorted::Plain;
+    }
+    static void mark(QPainter *p, const QStringList &find, const QString &s, int x, int y) {
+        const auto fm = p->fontMetrics();
+        for (const auto &w : find)
+            for (qsizetype i = s.indexOf(w, 0, Qt::CaseInsensitive); i >= 0; i = s.indexOf(w, i + w.size(), Qt::CaseInsensitive)) p->fillRect(x + fm.horizontalAdvance(s, i), y, fm.horizontalAdvance(s, i + w.size()) - fm.horizontalAdvance(s, i), 15, QColor(0xffee80));
+    }
+    static void tail(QPainter *p, const QRect &r, const QModelIndex &x, int part, const QWidget *w) {
+        if (x.column()) return;
+        const auto *m = qobject_cast<const Hits *>(x.model());
+        const QRect row(0, r.top(), qobject_cast<const QAbstractScrollArea *>(w)->viewport()->width(), r.height());
+        p->save();
+        p->setClipping(false);
+        QFont f = look::font();
+        for (const auto &a : m->again(row, part, QFontMetrics(f))) {
+            f.setUnderline(a.id && a.id == m->hot), p->setFont(f);
+            p->setPen(QColor(!a.id ? 0x6d6d6d : a.id == m->hot ? 0x3399ff : 0x0066cc));
+            const int s = a.id ? r.height() > 30 ? 24 : 16 : 0;
+            if (s) p->drawPixmap(a.r.left(), a.r.center().y() - s / 2 + 1, look::pixmap(look::icon(a.icon), s, w));
+            p->drawText(a.r.adjusted(s ? s + 5 : 0, 0, 0, 0), Qt::AlignVCenter, a.text);
         }
         p->restore();
     }
@@ -847,8 +879,9 @@ public:
 
 protected:
     void drawRow(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &x) const override {
+        if (x.data(Hits::Tail).toInt()) return itemDelegate()->paint(p, o, x.siblingAtColumn(0));
         const int c = header()->sortIndicatorSection();
-        p->fillRect(header()->sectionViewportPosition(c), o.rect.top(), header()->sectionSize(c), o.rect.height(), QColor(0xf7f8fa));
+        if (c >= 0) p->fillRect(header()->sectionViewportPosition(c), o.rect.top(), header()->sectionSize(c), o.rect.height(), QColor(0xf7f8fa));
         const bool over = underMouse() && o.rect.contains(viewport()->mapFromGlobal(QCursor::pos()));
         look::item(p, QRect(1, o.rect.top(), std::min(viewport()->width(), header()->length()) - 2, o.rect.height()), selectionModel()->isSelected(x.siblingAtColumn(0)), over, isActiveWindow());
         QTreeView::drawRow(p, o, x);
@@ -861,23 +894,29 @@ protected:
 };
 
 QVariant Sorted::headerData(int s, Qt::Orientation o, int role) const {
-    if (role != Qt::DisplayRole) return KDirSortFilterProxyModel::headerData(s, o, role);
-    switch (s) {
+    return role == Qt::DisplayRole ? heading(s, kind) : KDirSortFilterProxyModel::headerData(s, o, role);
+}
+
+QString Sorted::heading(int column, int kind) {
+    const bool bin = kind == Bin;
+    switch (column) {
+    case KDirModel::Size: return Explorer::tr("Size");
     case KDirModel::ModifiedTime: return Explorer::tr("Date modified");
     case KDirModel::Type: return bin ? Explorer::tr("Item type") : Explorer::tr("Type");
-    case KDirModel::Permissions: return bin ? Explorer::tr("Original Location") : Explorer::tr("Date accessed");
+    case KDirModel::Permissions: return bin ? Explorer::tr("Original Location") : kind == Found ? Explorer::tr("Folder path") : Explorer::tr("Date accessed");
     case KDirModel::Owner: return bin ? Explorer::tr("Date Deleted") : Explorer::tr("Owner");
     case KDirModel::Group: return Explorer::tr("Date created");
-    default: return KDirSortFilterProxyModel::headerData(s, o, role);
+    default: return Explorer::tr("Name");
     }
 }
 
-QString Sorted::field(const KFileItem &f, int column, bool bin) {
+QString Sorted::field(const KFileItem &f, int column, int kind) {
+    const bool bin = kind == Bin;
     switch (column) {
     case KDirModel::Size: return f.isDir() ? QString() : files::kilobytes(qint64(f.size()));
     case KDirModel::ModifiedTime: return brief(f.time(KFileItem::ModificationTime));
     case KDirModel::Type: return files::type(f);
-    case KDirModel::Permissions: return bin ? files::origin(f) : brief(f.time(KFileItem::AccessTime));
+    case KDirModel::Permissions: return bin ? files::origin(f) : kind == Found ? files::shown(f.url().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash)) : brief(f.time(KFileItem::AccessTime));
     case KDirModel::Owner: return bin ? brief(files::buried(f)) : f.user();
     case KDirModel::Group: return brief(f.time(KFileItem::CreationTime));
     default: return files::title(f);
@@ -896,19 +935,147 @@ bool Sorted::filterAcceptsRow(int row, const QModelIndex &parent) const {
     return KDirSortFilterProxyModel::filterAcceptsRow(row, parent);
 }
 
-bool Sorted::subSortLessThan(const QModelIndex &a, const QModelIndex &b) const {
+int Sorted::compare(const KFileItem &x, const KFileItem &y, int c, int kind) {
     static const QCollator by = [] { QCollator c; c.setNumericMode(true), c.setCaseSensitivity(Qt::CaseInsensitive); return c; }();
-    const int c = a.column();
-    if (c != KDirModel::Name && c != KDirModel::Permissions && c != KDirModel::Owner && c != KDirModel::Group && c != KDirModel::Type) return KDirSortFilterProxyModel::subSortLessThan(a, b);
+    const auto called = [](const KFileItem &f) { return f.isDir() || files::shortcut(f) ? files::title(f) : f.text(); };
+    const auto order = [](const auto &a, const auto &b) { return a < b ? -1 : b < a ? 1 : 0; };
+    using F = KFileItem;
+    int d = 0;
+    if (c == KDirModel::Size) d = x.isDir() ? 0 : order(x.size(), y.size());
+    else if (c == KDirModel::ModifiedTime) d = order(x.time(F::ModificationTime), y.time(F::ModificationTime));
+    else if (c == KDirModel::Group) d = order(x.time(F::CreationTime), y.time(F::CreationTime));
+    else if (c == KDirModel::Permissions && kind == Plain) d = order(x.time(F::AccessTime), y.time(F::AccessTime));
+    else if (c == KDirModel::Owner && kind == Bin) d = order(files::buried(x), files::buried(y));
+    else if (c != KDirModel::Name) d = field(x, c, kind).localeAwareCompare(field(y, c, kind));
+    return d ? d : by.compare(called(x), called(y));
+}
+
+bool Sorted::subSortLessThan(const QModelIndex &a, const QModelIndex &b) const {
     const auto x = a.data(KDirModel::FileItemRole).value<KFileItem>(), y = b.data(KDirModel::FileItemRole).value<KFileItem>();
     if (x.isDir() != y.isDir()) return x.isDir() == (sortOrder() == Qt::AscendingOrder);
-    const auto called = [](const KFileItem &f) { return f.isDir() || files::shortcut(f) ? files::title(f) : f.text(); };
-    if (c == KDirModel::Name) return by.compare(called(x), called(y)) < 0;
-    if (c == KDirModel::Group) return x.time(KFileItem::CreationTime) < y.time(KFileItem::CreationTime);
-    if (c == KDirModel::Permissions && !bin) return x.time(KFileItem::AccessTime) < y.time(KFileItem::AccessTime);
-    if (c == KDirModel::Owner && bin) return files::buried(x) < files::buried(y);
-    const int d = field(x, c, bin).localeAwareCompare(field(y, c, bin));
-    return d ? d < 0 : by.compare(called(x), called(y)) < 0;
+    return compare(x, y, a.column(), kind) < 0;
+}
+
+Hits::Hits(QObject *parent) : QAbstractTableModel(parent) {
+    auto *n = new org::kde::KDirNotify(QString(), QString(), QDBusConnection::sessionBus(), this);
+    connect(n, &org::kde::KDirNotify::FilesRemoved, this, [this](const QStringList &l) {
+        const QSet<QString> gone(l.begin(), l.end());
+        for (int i = int(rows.size()) - 1; i >= 0; --i)
+            if (gone.contains(rows[i].item.url().toString()) || gone.contains(rows[i].item.localPath())) beginRemoveRows({}, i, i), rows.removeAt(i), endRemoveRows();
+    });
+    connect(n, &org::kde::KDirNotify::FileRenamed, this, [this](const QString &from, const QString &to) {
+        for (int i = 0; i < rows.size(); ++i)
+            if (rows[i].item.url() == QUrl(from)) rows[i].item = KFileItem(QUrl(to)), Q_EMIT dataChanged(index(i, 0), index(i, columnCount() - 1));
+    });
+}
+
+int Hits::columnCount(const QModelIndex &) const { return KDirModel::ColumnCount; }
+
+void Hits::clear() { beginResetModel(), rows.clear(), icons.clear(), asked.clear(), gap = links = hot = 0, endResetModel(); }
+
+void Hits::add(const QList<seek::Hit> &l) {
+    static QHash<QString, QString> places;
+    if (places.size() > 5000) places.clear();
+    beginInsertRows({}, int(rows.size()), int(rows.size() + l.size()) - 1);
+    for (const auto &h : l) {
+        const QUrl u = QUrl::fromLocalFile(h.path);
+        const QString dir = h.path.left(std::max<qsizetype>(1, h.path.lastIndexOf(u'/')));
+        auto it = places.constFind(dir);
+        if (it == places.constEnd()) it = places.insert(dir, files::shown(QUrl::fromLocalFile(dir)));
+        rows << Row{h.folder || h.path.lastIndexOf(u'.') <= dir.size() ? KFileItem(u) : KFileItem(u, KFileItem::SkipMimeTypeFromContent), *it, h.line};
+    }
+    endInsertRows();
+}
+
+void Hits::end(int g, int n) {
+    if (gap + links) beginRemoveRows({}, int(rows.size()), rowCount() - 1), gap = links = 0, endRemoveRows();
+    if (g + n) beginInsertRows({}, int(rows.size()), int(rows.size()) + g + n - 1), gap = g, links = n, endInsertRows();
+}
+
+Qt::ItemFlags Hits::flags(const QModelIndex &i) const { return i.isValid() && i.row() < rows.size() ? Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsEditable | Qt::ItemIsDragEnabled | Qt::ItemIsDropEnabled : Qt::NoItemFlags; }
+
+QVariant Hits::data(const QModelIndex &i, int role) const {
+    if (!i.isValid()) return {};
+    if (i.row() >= rows.size()) return role == Tail ? QVariant(i.row() - int(rows.size()) < gap ? -1 : i.row() - int(rows.size()) - gap + 1) : QVariant();
+    const Row &r = rows[i.row()];
+    switch (role) {
+    case KDirModel::FileItemRole: return QVariant::fromValue(r.item);
+    case Qt::DisplayRole: return Sorted::field(r.item, i.column(), Sorted::Found);
+    case Qt::DecorationRole: {
+        if (i.column()) return {};
+        auto &k = icons[r.item.url()];
+        if (k.isNull()) k = r.item.isDir() ? files::iconFor(r.item.url()) : look::icon(r.item.iconName(), QStringLiteral("text-x-generic"));
+        return k;
+    }
+    case Where: return r.where;
+    case Line: return r.line;
+    default: return {};
+    }
+}
+
+QVariant Hits::headerData(int s, Qt::Orientation o, int role) const { return o == Qt::Horizontal && role == Qt::DisplayRole ? QVariant(Sorted::heading(s, Sorted::Found)) : QVariant(); }
+
+QMimeData *Hits::mimeData(const QModelIndexList &l) const {
+    QList<QUrl> u;
+    for (const auto &i : l) if (!i.column() && i.row() < rows.size()) u << rows[i.row()].item.url();
+    auto *m = new QMimeData;
+    m->setUrls(u);
+    return m;
+}
+
+void Hits::sort(int c, Qt::SortOrder o) {
+    if (c < 0 || rows.size() < 2) return;
+    Q_EMIT layoutAboutToBeChanged({}, VerticalSortHint);
+    QList<int> to(rows.size());
+    std::iota(to.begin(), to.end(), 0);
+    std::ranges::stable_sort(to, [&](int a, int b) {
+        const auto &x = rows[a].item, &y = rows[b].item;
+        if (x.isDir() != y.isDir()) return x.isDir();
+        const int d = Sorted::compare(x, y, c, Sorted::Found);
+        return o == Qt::AscendingOrder ? d < 0 : d > 0;
+    });
+    QList<Row> next;
+    QList<int> now(rows.size());
+    for (int i = 0; i < to.size(); ++i) next << rows[to[i]], now[to[i]] = i;
+    rows = std::move(next);
+    for (const auto &i : persistentIndexList()) if (i.row() < rows.size()) changePersistentIndex(i, index(now[i.row()], i.column()));
+    Q_EMIT layoutChanged({}, VerticalSortHint);
+}
+
+KFileItemList Hits::blank(int s) {
+    if (s > size) size = s, asked.clear();
+    KFileItemList l;
+    for (const auto &r : std::as_const(rows)) {
+        if (l.size() == 300) break;
+        if (r.item.isDir() || asked.contains(r.item.url())) continue;
+        const QString m = r.item.mimetype();
+        if (m.startsWith(u"image/") || m.startsWith(u"video/") || m == u"application/pdf") l << r.item, asked << r.item.url();
+    }
+    return l;
+}
+
+void Hits::picture(const QUrl &u, const QPixmap &p) {
+    icons[u] = QIcon(p);
+    Q_EMIT dataChanged(index(0, 0), index(std::max(0, int(rows.size()) - 1), 0), {Qt::DecorationRole});
+}
+
+QList<Hits::Again> Hits::again(const QRect &row, int part, const QFontMetrics &fm) const {
+    QList<Again> l;
+    const bool tall = row.height() > 30;
+    if (part < 1) return l;
+    if (part == 1) l << Again{{12, row.top() + (tall ? 3 : 4), 200, 16}, Explorer::tr("Search again in:"), {}, 0};
+    if (part == 1 && !tall) return l;
+    int x = 12;
+    auto add = [&](int id, const QString &t, const char *icon) {
+        const int w = fm.horizontalAdvance(t) + (tall ? 29 : 21);
+        l << Again{{x, tall ? row.top() + 22 : row.top(), w, tall ? 26 : 20}, t, QLatin1String(icon), id}, x += w + 18;
+    };
+    if (in.scheme() != u"libraries") add(1, Explorer::tr("Libraries"), "library");
+    if (in.scheme() != u"computer") add(2, Explorer::tr("Computer"), "computer");
+    add(3, Explorer::tr("Custom..."), "folder-open");
+    add(4, Explorer::tr("Internet"), "applications-internet");
+    if (!deep) add(5, Explorer::tr("File Contents"), "text-x-generic");
+    return l;
 }
 
 class Foot : public QWidget {
@@ -1017,7 +1184,7 @@ Explorer::Explorer(const QUrl &start) {
     sorted->setSourceModel(model);
     sorted->setSortFoldersFirst(true);
     sorted->setDynamicSortFilter(true);
-    results = new QStandardItemModel(this);
+    results = new Hits(this);
     list = new QListView;
     tree = new Rows;
     for (QAbstractItemView *w : std::initializer_list<QAbstractItemView *>{list, tree}) {
@@ -1084,18 +1251,20 @@ Explorer::Explorer(const QUrl &start) {
     footer.setSingleShot(true), footer.setInterval(30);
     connect(&footer, &QTimer::timeout, this, [this] { details(); preview(); });
     auto arrived = [this] {
-        empty->setVisible(!searching && sorted->rowCount() == 0);
+        if (!searching) empty->setVisible(sorted->rowCount() == 0);
         footer.start();
         if (!pending.isEmpty()) made(pending);
         if (!fresh.isEmpty()) choose(fresh);
     };
-    static const auto creep = [](Strip *s) { return s->address; };
-    auto *spin = new QTimer(this);
-    spin->setInterval(60);
-    connect(spin, &QTimer::timeout, this, [this] { creep(strip)->progress += (1 - creep(strip)->progress) * .04; creep(strip)->update(); });
-    connect(lister, &KCoreDirLister::started, this, [=, this] { strip->address->progress = 0, QTimer::singleShot(350, spin, [=, this] { if (!lister->isFinished()) spin->start(); }); });
-    connect(lister, &KCoreDirLister::completed, this, [=, this] { spin->stop(), strip->address->progress = -1, strip->address->update(), arrived(); });
-    connect(lister, &KCoreDirLister::canceled, this, [=, this] { spin->stop(), strip->address->progress = -1, strip->address->update(); });
+    spin.setInterval(40);
+    connect(&spin, &QTimer::timeout, this, [this] {
+        auto &p = strip->address->progress;
+        p += (1 - p) * .025;
+        strip->address->update();
+    });
+    connect(lister, &KCoreDirLister::started, this, [this] { QTimer::singleShot(350, this, [this] { if (!lister->isFinished() && !searching) busy(true); }); });
+    connect(lister, &KCoreDirLister::completed, this, [=, this] { if (!searching) busy(false); arrived(); });
+    connect(lister, &KCoreDirLister::canceled, this, [this] { if (!searching) busy(false); });
     connect(lister, &KCoreDirLister::itemsAdded, this, arrived);
     connect(lister, &KCoreDirLister::itemsDeleted, this, arrived);
     connect(lister, &KCoreDirLister::redirection, this, [this](const QUrl &, const QUrl &to) { url = to; strip->address->set(to); });
@@ -1107,6 +1276,16 @@ Explorer::Explorer(const QUrl &start) {
     typing.setSingleShot(true), typing.setInterval(160);
     connect(strip->search, &QLineEdit::textChanged, &typing, qOverload<>(&QTimer::start));
     connect(&typing, &QTimer::timeout, this, [this] { search(strip->search->text().trimmed()); });
+    strip->search->types = [this] {
+        QSet<QString> s;
+        QElapsedTimer t;
+        t.start();
+        for (QDirIterator it(url.isLocalFile() ? url.toLocalFile() : QDir::homePath(), QDir::Files, QDirIterator::Subdirectories); it.hasNext() && t.elapsed() < 80;)
+            if (const QString e = QFileInfo(it.next()).suffix().toLower(); !e.isEmpty() && e.size() < 9) s << u'.' + e;
+        QStringList l(s.begin(), s.end());
+        l.sort();
+        return l;
+    };
 
     auto key = [this](const char *s, auto fn) { connect(new QShortcut(QKeySequence(QLatin1String(s)), this), &QShortcut::activated, this, fn); };
     const auto pick = [this] { return selected().urlList(); };
@@ -1117,10 +1296,8 @@ Explorer::Explorer(const QUrl &start) {
     key("F5", [this] { reload(); });
     key("Alt+D", [this] { strip->address->type(); });
     key("F4", [this] { strip->address->type(); });
-    key("Ctrl+E", [this] { strip->search->setFocus(); });
-    key("Ctrl+F", [this] { strip->search->setFocus(); });
-    key("F3", [this] { strip->search->setFocus(); });
-    key("Ctrl+N", [this] { explore(url); });
+    for (const char *k : {"Ctrl+E", "Ctrl+F", "F3"}) key(k, [this] { strip->search->begin(); });
+    key("Ctrl+N", [this] { explore(searching ? hunting : url); });
     key("Ctrl+W", [this] { close(); });
     key("F2", [this] { rename(); });
     key("F11", [this] { setWindowState(windowState() ^ Qt::WindowFullScreen); });
@@ -1380,7 +1557,9 @@ KFileItemList Explorer::selected() const {
 void Explorer::go(const QUrl &to, bool remember) {
     QUrl u = to.adjusted(QUrl::StripTrailingSlash | QUrl::NormalizePathSegments);
     if (u.scheme() == u"control" && u.path().size() > 1 && controlDialog(u.path().mid(1))) return;
+    if (u.isLocalFile() && u.path().endsWith(QLatin1String(".search-ms"))) return go(seek::saved(u.toLocalFile()));
     if (u.isLocalFile() && !QFileInfo(u.toLocalFile()).isDir()) return open(u);
+    if (searching && u == hunting) return place(u);
     fresh.clear();
     if (u != url && isVisible() && !choice) sound(QStringLiteral("button-pressed"));
     if (remember && u != url) {
@@ -1393,23 +1572,36 @@ void Explorer::go(const QUrl &to, bool remember) {
 
 void Explorer::reload() {
     if (files() && !searching) lister->openUrl(url, KDirLister::Reload);
-    else place(url);
+    else place(searching ? hunting : url);
     nav->refreshDrives();
 }
 
-void Explorer::place(const QUrl &u) {
+void Explorer::place(const QUrl &u, bool focus) {
+    if (u.scheme() == u"search") {
+        const QUrl in = seek::where(u);
+        const bool here = strip->search->hasFocus();
+        place(in.isValid() ? in : QUrl(QStringLiteral("libraries:/")), !here);
+        hunting = u, searching = true;
+        strip->search->put(seek::what(u));
+        if (!in.isValid()) strip->search->setPlaceholderText(tr("Search"));
+        search(seek::what(u), seek::deep(u));
+        if (!here && !seek::what(u).isEmpty()) view()->setFocus();
+        return commands();
+    }
     url = u;
     if (hunt) *hunt = true;
-    searching = false;
+    if (std::exchange(searching, false)) busy(false), seek::forget();
     typing.stop();
-    {
-        QSignalBlocker b(strip->search);
-        strip->search->clear();
-    }
+    sorted->setFilterFixedString({});
+    list->setProperty("find", {}), tree->setProperty("find", {});
+    strip->search->put({});
     strip->search->setPlaceholderText(tr("Search %1").arg(files::label(u)));
+    const QString home = QDir::homePath(), here = u.toLocalFile();
+    const bool shelf = std::ranges::any_of(std::initializer_list<QStandardPaths::StandardLocation>{QStandardPaths::DocumentsLocation, QStandardPaths::MusicLocation, QStandardPaths::PicturesLocation, QStandardPaths::MoviesLocation}, [&](auto l) { return here == QStandardPaths::writableLocation(l); });
+    strip->search->filters = u.scheme() == u"libraries" || here == home ? QStringList{"kind", "datemodified", "type", "name"} : shelf ? QStringList{"type", "datemodified", "size"} : u.isLocalFile() || u.scheme() == u"computer" ? QStringList{"datemodified", "size"} : QStringList();
     strip->address->set(u);
     strip->update();
-    if (choice) setWindowTitle((choice->title.isEmpty() ? tr("Open") : choice->title) + QChar(0x200c));
+    if (choice) setWindowTitle((choice->title.isEmpty() ? tr("Open") : choice->title) + QChar(0x2061) + QChar(0x200c));
     else setWindowTitle((u.scheme() == u"control" && u.path().size() > 1 ? [&] {
         for (const auto &c : controlPages()) if (u.path().mid(1) == QLatin1String(c.id)) return tr(c.name);
         return tr("Control Panel");
@@ -1431,7 +1623,7 @@ void Explorer::place(const QUrl &u) {
     if (u.scheme() == u"computer" || u.scheme() == u"libraries" || u.scheme() == u"games") {
         showTiles();
         stack->setCurrentWidget(tiles);
-        tiles->setFocus();
+        if (focus) tiles->setFocus();
         commands(), details(), preview();
         return;
     }
@@ -1451,7 +1643,7 @@ void Explorer::place(const QUrl &u) {
     if (!rootWatch.directories().isEmpty()) rootWatch.removePath(QStringLiteral("/"));
     if (top) rootWatch.addPath(p);
     model->openUrl(u);
-    columns(u.scheme() == u"trash");
+    columns(u.scheme() == u"trash" ? Sorted::Bin : Sorted::Plain);
     const auto order = settings("Explorer").readEntry("Sort:" + u.toString(), settings("Explorer").readEntry("DefaultSort", QList<int>{KDirModel::Name, Qt::AscendingOrder}));
     if (order.size() == 2) {
         const int was = std::exchange(headed, -1);
@@ -1460,8 +1652,8 @@ void Explorer::place(const QUrl &u) {
     }
     const bool pictures = p.startsWith(QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)) || p.startsWith(QStandardPaths::writableLocation(QStandardPaths::MoviesLocation));
     setMode(Mode(settings("Explorer").readEntry("View:" + u.toString(), pictures ? int(Large) : settings("Explorer").readEntry("DefaultView", int(Details)))), false);
-    commands();
-    view()->setFocus();
+    commands(), level();
+    if (focus) view()->setFocus();
 }
 
 void Explorer::showTiles() {
@@ -1518,6 +1710,7 @@ void Explorer::setMode(Mode m, bool remember) {
         list->setViewMode(m == List || m == Content ? QListView::ListMode : QListView::IconMode);
         list->setFlow(m == List || m == Content ? QListView::TopToBottom : QListView::LeftToRight);
         list->setWrapping(m != Content);
+        list->setHorizontalScrollBarPolicy(m == Content ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded);
         list->setMovement(QListView::Static);
         list->setDragEnabled(true);
         list->setGridSize({});
@@ -1528,12 +1721,29 @@ void Explorer::setMode(Mode m, bool remember) {
         thumbs->updateIcons();
     }
     QAbstractItemModel *want = searching ? static_cast<QAbstractItemModel *>(results) : sorted;
+    if (searching) results->end(0, 0);
     if (view()->model() != want) view()->setModel(want);
+    if (searching && spin.property("over").toBool()) finish(), portraits();
     disconnect(picks, nullptr, this, nullptr);
     picks = view()->selectionModel();
+    if (!keep.isEmpty()) {
+        QItemSelection s;
+        for (const auto &i : keep)
+            if (const auto x = find(i.url()); x.isValid()) s.select(x, x.siblingAtColumn(want->columnCount() - 1));
+        if (!s.isEmpty()) {
+            picks->setCurrentIndex(s.first().topLeft(), QItemSelectionModel::NoUpdate), picks->select(s, QItemSelectionModel::ClearAndSelect);
+            QTimer::singleShot(0, this, [this] { view()->scrollTo(view()->currentIndex()); });
+        }
+    }
     connect(picks, &QItemSelectionModel::selectionChanged, this, [this] { commands(); footer.start(); });
     if (remember) commands();
     empty->raise();
+}
+
+QModelIndex Explorer::find(const QUrl &u) const {
+    if (!searching) return sorted->mapFromSource(model->indexForUrl(u));
+    for (int i = 0; i < results->rows.size(); ++i) if (results->rows[i].item.url() == u) return results->index(i, 0);
+    return {};
 }
 
 void Explorer::openItems(const KFileItemList &l, bool fresh) {
@@ -1542,6 +1752,8 @@ void Explorer::openItems(const KFileItemList &l, bool fresh) {
         if (i.isNull()) return;
         if (i.isDir()) return (fresh || files::option("OwnWindow")) && !choice ? explore(i.url()) : go(i.url());
         if (choice) return accept();
+        if (searching) strip->search->keep();
+        if (i.url().path().endsWith(QLatin1String(".search-ms"))) return go(i.url());
         if (url.scheme() == u"trash") return files::properties({i.url()}, this);
         if (files::archive(i) && settings("Explorer").readEntry("Extract", true)) return files::extract(i.url(), this);
         if (files::shortcut(i) && i.isLocalFile()) {
@@ -1558,7 +1770,9 @@ void Explorer::commands() {
     bar->clear();
     bar->addMenu(tr("Organize"), [this](QMenu *m) { organize(m); });
     const auto l = selected();
-    if (url.scheme() == u"computer") {
+    if (searching && l.isEmpty()) {
+        if (!choice && !strip->search->text().isEmpty()) bar->add(tr("Save search"), [this] { saveSearch(); }, look::icon(QStringLiteral("document-save")));
+    } else if (url.scheme() == u"computer" && !searching) {
         bar->add(tr("System properties"), [] { ::control(QStringLiteral("system")); });
         bar->add(tr("Uninstall or change a program"), [] { ::control(QStringLiteral("programs")); });
         bar->add(tr("Open Control Panel"), [] { ::control(); });
@@ -1578,7 +1792,7 @@ void Explorer::commands() {
             bar->add(files::archive(l.first()) ? tr("Extract all files") : tr("Open"), [this] { files::archive(selected().value(0)) ? files::extract(selected().first().url(), this) : openItems(selected()); });
             if (!l.first().isDir()) bar->add(tr("E-mail"), [this] { command(QStringLiteral("xdg-email --attach \"%1\"").arg(selected().value(0).localPath())); });
         }
-        if (url.isLocalFile()) bar->add(tr("New folder"), [this] {
+        if (url.isLocalFile() && !searching) bar->add(tr("New folder"), [this] {
             QMenu m;
             files::newMenu(&m, url, this, [this](const QUrl &u) { made(u); });
             m.actions().first()->trigger();
@@ -1686,7 +1900,7 @@ void Explorer::sortMenu(QMenu *m) {
     for (int v = 0; v < h->count(); ++v) {
         const int c = h->logicalIndex(v);
         if (h->isSectionHidden(c)) continue;
-        auto *a = m->addAction(sorted->headerData(c, Qt::Horizontal, Qt::DisplayRole).toString(), this, [=, this] { tree->sortByColumn(c, h->sortIndicatorOrder()); });
+        auto *a = m->addAction(Sorted::heading(c, headed), this, [=, this] { tree->sortByColumn(c, h->sortIndicatorOrder()); });
         a->setCheckable(true), a->setChecked(h->sortIndicatorSection() == c), keys->addAction(a);
     }
     m->addSeparator();
@@ -1696,21 +1910,28 @@ void Explorer::sortMenu(QMenu *m) {
     }
 }
 
+static const char *const headers[] = {"Columns", "BinColumns", "SearchColumns"};
+
 void Explorer::columns(int kind) {
     if (headed == kind) return;
     keepColumns();
     headed = -1;
-    sorted->setBin(kind);
+    if (kind != Sorted::Found) sorted->setKind(kind);
     auto *h = tree->header();
-    const QByteArray s = QByteArray::fromBase64(settings("Explorer").readEntry(kind ? "BinColumns" : "Columns", QByteArray()));
+    const QByteArray s = QByteArray::fromBase64(settings("Explorer").readEntry(headers[kind], QByteArray()));
     if (s.isEmpty() || !h->restoreState(s)) {
         using K = KDirModel;
         static const QList<QPair<int, int>> sets[] = {{{K::Name, 260}, {K::ModifiedTime, 140}, {K::Type, 130}, {K::Size, 90}},
-                                                      {{K::Name, 200}, {K::Permissions, 220}, {K::Owner, 140}, {K::Size, 80}, {K::Type, 140}, {K::ModifiedTime, 140}}};
+                                                      {{K::Name, 200}, {K::Permissions, 220}, {K::Owner, 140}, {K::Size, 80}, {K::Type, 140}, {K::ModifiedTime, 140}},
+                                                      {{K::Name, 220}, {K::ModifiedTime, 140}, {K::Type, 130}, {K::Size, 80}, {K::Permissions, 240}}};
         for (int c = 0; c < h->count(); ++c) h->hideSection(c);
         for (int v = 0; const auto &[c, w] : sets[kind]) h->showSection(c), h->resizeSection(c, w), h->moveSection(h->visualIndex(c), v++);
+    }
+    if (kind != Sorted::Bin) {
+        using K = KDirModel;
         QTimer::singleShot(0, this, [=, this] {
-            if (const int over = h->length() - tree->viewport()->width(); over > 0 && !kind) h->resizeSection(K::Name, std::max(150, h->sectionSize(K::Name) - over));
+            const int part = kind == Sorted::Found ? K::Permissions : K::Name;
+            if (const int over = h->length() - tree->viewport()->width(); over > 0) h->resizeSection(part, std::max(150, h->sectionSize(part) - over));
         });
     }
     headed = kind;
@@ -1719,7 +1940,7 @@ void Explorer::columns(int kind) {
 void Explorer::keepColumns() {
     if (headed < 0) return;
     auto g = settings("Explorer");
-    g.writeEntry(headed ? "BinColumns" : "Columns", tree->header()->saveState().toBase64());
+    g.writeEntry(headers[headed], tree->header()->saveState().toBase64());
 }
 
 void Explorer::columnMenu(QPoint at) {
@@ -1730,8 +1951,8 @@ void Explorer::columnMenu(QPoint at) {
     m->addAction(tr("Size All Columns to Fit"), this, [=, this] { for (int c = 0; c < h->count(); ++c) if (!h->isSectionHidden(c)) tree->resizeColumnToContents(c); });
     m->addSeparator();
     using K = KDirModel;
-    for (int c : headed ? QList<int>{K::Name, K::Permissions, K::Owner, K::Size, K::Type, K::ModifiedTime, K::Group} : QList<int>{K::Name, K::ModifiedTime, K::Type, K::Size, K::Group, K::Permissions, K::Owner}) {
-        auto *a = m->addAction(sorted->headerData(c, Qt::Horizontal, Qt::DisplayRole).toString());
+    for (int c : headed == Sorted::Bin ? QList<int>{K::Name, K::Permissions, K::Owner, K::Size, K::Type, K::ModifiedTime, K::Group} : QList<int>{K::Name, K::ModifiedTime, K::Type, K::Size, K::Group, K::Permissions, K::Owner}) {
+        auto *a = m->addAction(Sorted::heading(c, headed));
         a->setCheckable(true), a->setChecked(!h->isSectionHidden(c)), a->setEnabled(c != K::Name);
         connect(a, &QAction::toggled, this, [=, this](bool on) {
             h->setSectionHidden(c, !on);
@@ -1745,8 +1966,14 @@ void Explorer::columnMenu(QPoint at) {
 void Explorer::contextMenu(QPoint at) {
     auto *m = new QMenu(this);
     const auto l = selected();
-    if (!l.isEmpty()) files::itemMenu(m, l, this, [=, this] { openItems(l); }, [this] { rename(); });
-    else {
+    if (!l.isEmpty()) {
+        files::itemMenu(m, l, this, [=, this] { openItems(l); }, [this] { rename(); });
+        if (searching && l.size() == 1 && !files::shortcut(l.first())) {
+            auto *a = new QAction(tr("Open file location"), m);
+            connect(a, &QAction::triggered, this, [u = l.first().url()] { explore(u.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash), {u}); });
+            m->insertAction(m->actions().value(l.first().isDir() ? 2 : 1), a);
+        }
+    } else {
         auto *v = m->addMenu(tr("View"));
         static const char *names[] = {"Extra large icons", "Large icons", "Medium icons", "Small icons", "List", "Details", "Tiles", "Content"};
         auto *g = new QActionGroup(v);
@@ -1756,7 +1983,7 @@ void Explorer::contextMenu(QPoint at) {
         }
         sortMenu(m->addMenu(tr("Sort by")));
         m->addAction(tr("Refresh"), this, &Explorer::reload);
-        if (url.isLocalFile()) {
+        if (url.isLocalFile() && !searching) {
             m->addSeparator();
             m->addAction(tr("Paste"), this, [this] { files::paste(url, this, false, [this](const auto &l) { choose(l); }); })->setEnabled(files::canPaste());
             m->addAction(tr("Paste shortcut"), this, [this] { files::paste(url, this, true); })->setEnabled(files::canPaste());
@@ -1789,7 +2016,7 @@ void Explorer::made(const QUrl &u) {
 
 void Explorer::choose(QList<QUrl> l) {
     fresh.clear();
-    if (l.first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash) != url) return;
+    if (searching || l.first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash) != url) return;
     QItemSelection s;
     for (const auto &u : l) {
         const auto i = sorted->mapFromSource(model->indexForUrl(u));
@@ -1836,7 +2063,7 @@ void Explorer::details() {
     const auto l = selected();
     if (l.isEmpty()) {
         f->picture = look::pixmap(files::iconFor(url), 48, this);
-        const int n = searching ? results->rowCount() : sorted->rowCount();
+        const int n = searching ? int(results->rows.size()) : sorted->rowCount();
         f->title = n == 1 ? tr("1 item") : tr("%1 items").arg(QLocale().toString(n));
         f->kind.clear();
     } else if (l.size() == 1) {
@@ -1893,7 +2120,23 @@ void Explorer::preview() {
     connect(job, &KIO::PreviewJob::gotPreview, sidePicture, [this, i](const KFileItem &, const QPixmap &p) { if (const auto n = selected(); n.size() == 1 && n.first().url() == i.url()) sidePicture->setPixmap(p); });
 }
 
-void Explorer::search(const QString &text) {
+void Explorer::busy(bool on) {
+    auto *a = strip->address;
+    if (on) return a->progress = .02, spin.start();
+    if (!spin.isActive()) return void(a->progress = -1);
+    spin.stop();
+    a->progress = 1, a->update();
+    QTimer::singleShot(260, this, [=, this] { if (!spin.isActive()) a->progress = -1, a->update(); });
+}
+
+void Explorer::level() { empty->setGeometry(0, searching ? 18 : library->isVisibleTo(listPage) ? 130 : 60, listPage->width(), 40); }
+
+void Explorer::finish() {
+    const bool rows = mode == Details;
+    if (mode == Details || mode == Content) results->end(results->rows.isEmpty() ? rows ? 3 : 1 : 0, rows ? 2 : 1);
+}
+
+void Explorer::search(const QString &text, bool deep) {
     if (hunt) *hunt = true;
     if (url.scheme() == u"control") {
         if (text.isEmpty()) return place(url);
@@ -1909,66 +2152,92 @@ void Explorer::search(const QString &text) {
         control = t;
         return;
     }
-    if (text.isEmpty()) {
-        if (!searching) return;
-        searching = false;
-        return place(url);
+    if (!url.isLocalFile() && url.scheme() != u"computer" && url.scheme() != u"libraries") return sorted->setFilterFixedString(text), empty->setText(text.isEmpty() ? tr("This folder is empty.") : tr("No items match your search.")), empty->setVisible(!sorted->rowCount()), footer.start();
+    if (text.isEmpty() && !searching) return;
+    if (text.isEmpty() && at > 0 && back[at].scheme() == u"search") {
+        back.resize(at--);
+        return place(back[at], !strip->search->hasFocus());
     }
-    const QString root = url.isLocalFile() ? url.toLocalFile() : QDir::homePath();
-    const bool inside = files::option("Contents"), deep = files::option("Subfolders", true), part = files::option("Partial", true), every = files::option("SystemDirs") || paths::quiet(root.toStdString());
-    searching = true;
-    list->setProperty("find", text);
-    results->clear();
+    const auto query = seek::read(text);
+    if (!text.isEmpty() && !query.ready) return;
+    const QUrl in = searching ? seek::where(hunting) : url;
+    hunting = seek::url(in, text, deep);
+    if (at >= 0 && back[at].scheme() == u"search") back[at] = hunting;
+    else back.resize(at + 1), back << hunting, ++at;
+    const bool was = std::exchange(searching, true);
+    hunt = std::make_shared<std::atomic_bool>(false);
+    spin.setProperty("over", false);
+    results->clear(), results->in = in, results->deep = deep || files::option("Contents");
+    list->setProperty("find", query.words), tree->setProperty("find", query.words);
+    strip->address->set(hunting), strip->update();
+    if (!choice) setWindowTitle((text.isEmpty() ? QString() : text + QStringLiteral(" - ")) + files::label(hunting) + QChar(0x200b)), setWindowIcon(files::iconFor(hunting));
     stack->setCurrentWidget(listPage);
     library->hide(), empty->hide();
-    setMode(Content, false);
-    hunt = std::make_shared<std::atomic_bool>(false);
-    strip->address->progress = .1;
-    auto *w = new QFutureWatcher<QStringList>(this);
+    if (!was || view()->model() != results) columns(Sorted::Found), tree->header()->setSortIndicator(-1, Qt::AscendingOrder), setMode(Content, false), commands();
+    level();
+    if (text.isEmpty()) return busy(false), empty->setText(tr("To begin, type in the search box.")), empty->show(), strip->search->setFocus(), footer.start();
+    busy(true);
+    auto *w = new QFutureWatcher<QList<seek::Hit>>(this);
     auto stop = hunt;
-    connect(w, &QFutureWatcher<QStringList>::resultReadyAt, this, [=, this](int n) {
+    connect(w, &QFutureWatcher<QList<seek::Hit>>::resultReadyAt, this, [=, this](int n) {
         if (*stop) return;
-        for (const auto &p : w->resultAt(n)) {
-            const KFileItem i(QUrl::fromLocalFile(p));
-            auto *s = new QStandardItem(i.isDir() ? files::iconFor(i.url()) : look::icon(i.iconName(), QStringLiteral("text-x-generic")), i.text());
-            s->setData(QVariant::fromValue(i), KDirModel::FileItemRole);
-            s->setData(files::shown(i.url().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash)), Qt::UserRole + 40);
-            results->appendRow(s);
-        }
-        footer.start();
+        results->add(w->resultAt(n));
+        if (mode == Details) results->sort(tree->header()->sortIndicatorSection(), tree->header()->sortIndicatorOrder());
+        portraits(), footer.start();
     });
-    connect(w, &QFutureWatcher<QStringList>::finished, this, [=, this] {
+    connect(w, &QFutureWatcher<QList<seek::Hit>>::finished, this, [=, this] {
         w->deleteLater();
         if (*stop) return;
-        strip->address->progress = -1, strip->address->update();
+        busy(false);
         empty->setText(tr("No items match your search."));
-        empty->setVisible(!results->rowCount());
+        empty->setVisible(results->rows.isEmpty());
+        spin.setProperty("over", true);
+        finish(), footer.start();
     });
-    w->setFuture(QtConcurrent::run([=](QPromise<QStringList> &out) {
-        QStringList batch;
-        QElapsedTimer clock;
-        clock.start();
-        int total = 0;
-        const bool wild = text.contains(u'*') || text.contains(u'?');
-        const QRegularExpression rx(wild ? QRegularExpression::wildcardToRegularExpression(text) : (part ? QString() : QStringLiteral("\\b")) + QRegularExpression::escape(text) + (part ? QString() : QStringLiteral("\\b")), QRegularExpression::CaseInsensitiveOption);
-        QStringList todo{root};
-        while (!todo.isEmpty() && !*stop && total < 5000) {
-            const QString at = todo.takeFirst();
-            for (QDirIterator it(at, QDir::AllEntries | QDir::NoDotAndDotDot); it.hasNext() && !*stop && total < 5000;) {
-                it.next();
-                const QFileInfo f = it.fileInfo();
-                const bool dir = f.isDir();
-                if (dir && !f.isSymLink() && deep && (every || !paths::quiet(f.filePath().toStdString()))) todo << f.filePath();
-                if (!every && paths::quiet(f.filePath().toStdString())) continue;
-                bool hit = rx.match(f.fileName()).hasMatch();
-                if (!hit && inside && !dir && f.isFile() && f.size() < (16 << 20))
-                    if (QFile in(f.filePath()); in.open(QIODevice::ReadOnly)) hit = rx.match(QString::fromUtf8(in.readAll())).hasMatch();
-                if (hit) batch << f.filePath(), ++total;
-                if (!batch.isEmpty() && (batch.size() > 60 || clock.elapsed() > 120)) out.addResult(batch), batch.clear(), clock.restart();
-            }
-        }
-        if (!batch.isEmpty()) out.addResult(batch);
-    }));
+    w->setFuture(seek::run(hunting, stop));
+}
+
+void Explorer::portraits() {
+    const int s = Cell::iconSize(mode);
+    if (!searching || s < 32 || files::option("NoThumbs")) return;
+    const auto l = results->blank(s);
+    if (l.isEmpty()) return;
+    auto *job = KIO::filePreview(l, QSize(s, s));
+    job->setDevicePixelRatio(devicePixelRatioF());
+    connect(job, &KIO::PreviewJob::gotPreview, results, [this](const KFileItem &i, const QPixmap &p) { results->picture(i.url(), p); });
+}
+
+void Explorer::again(int id) {
+    const QString text = strip->search->text().trimmed();
+    results->hot = 0;
+    view()->viewport()->unsetCursor();
+    if (id == 1) go(seek::url(QUrl(QStringLiteral("libraries:/")), text));
+    if (id == 2) go(seek::url(QUrl(QStringLiteral("computer:/")), text));
+    if (id == 3) {
+        auto *e = new Explorer({});
+        e->choose(Choice{.kind = Choice::Folder, .title = tr("Choose Search Location"), .done = [=, this](const QList<QUrl> &l, int) { if (!l.isEmpty()) go(seek::url(l.first(), text)); }});
+        e->go(QUrl(QStringLiteral("computer:/")));
+        present(e, "heptane-explorer");
+    }
+    if (id == 4) QProcess::startDetached(QStringLiteral("firefox"), {QStringLiteral("--search"), text});
+    if (id == 5) search(text, true);
+}
+
+void Explorer::saveSearch() {
+    const QString dir = QDir::homePath() + QStringLiteral("/Searches"), text = strip->search->text().trimmed();
+    QDir().mkpath(dir);
+    auto *e = new Explorer({});
+    e->choose(Choice{.kind = Choice::Save, .title = tr("Save As"), .name = QString(text).remove(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|]"))).trimmed(), .filters = {{tr("Saved Search"), {QStringLiteral("*.search-ms")}, {}}}, .done = [u = hunting](const QList<QUrl> &l, int) {
+        if (l.isEmpty()) return;
+        seek::save(l.first().toLocalFile(), u);
+        auto g = settings("Explorer");
+        auto f = g.readEntry("Favorites", QStringList());
+        if (!f.contains(l.first().toString())) f << l.first().toString();
+        g.writeEntry("Favorites", f), g.sync();
+        for (auto *w : QApplication::topLevelWidgets()) if (auto *x = qobject_cast<Explorer *>(w)) x->nav->fill();
+    }});
+    e->go(QUrl::fromLocalFile(dir));
+    present(e, "heptane-explorer");
 }
 
 void Explorer::paintEvent(QPaintEvent *) {
@@ -1992,7 +2261,7 @@ void Explorer::showEvent(QShowEvent *e) {
 
 void Explorer::resizeEvent(QResizeEvent *) {
     if (isVisible()) frost(this, QRect(0, 0, width(), StripHeight));
-    empty->setGeometry(0, library->isVisible() ? 130 : 60, listPage->width(), 40);
+    level();
 }
 
 bool Explorer::event(QEvent *e) {
@@ -2013,8 +2282,8 @@ bool Explorer::eventFilter(QObject *o, QEvent *e) {
         return false;
     }
     if (o == windowHandle()) {
-        const auto *k = e->type() == QEvent::KeyPress || e->type() == QEvent::KeyRelease ? static_cast<QKeyEvent *>(e) : nullptr;
-        if (e->type() == QEvent::MouseButtonPress || (k && e->type() == QEvent::KeyPress)) alone = k && k->key() == Qt::Key_Alt && !choice;
+        const auto *k = e->type() == QEvent::KeyPress || e->type() == QEvent::KeyRelease || e->type() == QEvent::ShortcutOverride ? static_cast<QKeyEvent *>(e) : nullptr;
+        if (e->type() == QEvent::MouseButtonPress || (k && e->type() != QEvent::KeyRelease)) alone = k && k->key() == Qt::Key_Alt && !choice;
         if (k && !choice && menu->isHidden()) {
             if (e->type() == QEvent::KeyRelease && k->key() == Qt::Key_Alt && std::exchange(alone, false)) {
                 menu->show();
@@ -2038,6 +2307,9 @@ bool Explorer::eventFilter(QObject *o, QEvent *e) {
     }
     if (o != v->viewport()) return false;
     switch (e->type()) {
+    case QEvent::Resize:
+        if (mode == Content && static_cast<QResizeEvent *>(e)->size().width() != static_cast<QResizeEvent *>(e)->oldSize().width()) QMetaObject::invokeMethod(list, &QListView::doItemsLayout, Qt::QueuedConnection);
+        return false;
     case QEvent::Wheel: {
         auto *w = static_cast<QWheelEvent *>(e);
         if (!(w->modifiers() & Qt::ControlModifier)) return false;
@@ -2050,7 +2322,18 @@ bool Explorer::eventFilter(QObject *o, QEvent *e) {
         else QToolTip::showText(static_cast<QHelpEvent *>(e)->globalPos(), files::tip(i), v->viewport());
         return true;
     }
+    case QEvent::MouseButtonRelease:
+        if (searching && results->hot) return again(results->hot), true;
+        return false;
     case QEvent::MouseMove:
+        if (searching) {
+            const QPoint q = static_cast<QMouseEvent *>(e)->position().toPoint();
+            const auto x = v->indexAt(q);
+            int on = 0;
+            if (const int t = x.data(Hits::Tail).toInt(); t > 0) for (const auto &a : results->again({0, v->visualRect(x).top(), v->viewport()->width(), v->visualRect(x).height()}, t, QFontMetrics(look::font()))) if (a.id && a.r.contains(q)) on = a.id;
+            if (on != results->hot) results->hot = on, v->viewport()->setCursor(on ? Qt::PointingHandCursor : Qt::ArrowCursor), v->viewport()->update();
+            if (on) return true;
+        }
         if (const bool hand = Cell::link && v->indexAt(static_cast<QMouseEvent *>(e)->position().toPoint()).isValid(); hand != (v->viewport()->cursor().shape() == Qt::PointingHandCursor)) v->viewport()->setCursor(hand ? Qt::PointingHandCursor : Qt::ArrowCursor);
         return false;
     case QEvent::MouseButtonPress:
@@ -2088,12 +2371,13 @@ bool Explorer::eventFilter(QObject *o, QEvent *e) {
 
 static QPointer<Explorer> spare;
 
-void explore(const QUrl &u) {
+void explore(const QUrl &u, const QList<QUrl> &pick) {
     static const auto warm = [] { QTimer::singleShot(1500, qApp, [] { if (!spare) spare = new Explorer({}); }); };
     Explorer *e = spare ? spare.data() : new Explorer({});
     spare = nullptr;
     look::remember(e, QStringLiteral("explorer"), {880, 560}, true);
     e->go(u.isEmpty() ? QUrl(QStringLiteral("libraries:/")) : u);
+    if (!pick.isEmpty()) e->choose(pick);
     present(e, u.scheme() == u"control" ? "heptane-control" : "heptane-explorer");
     warm();
 }

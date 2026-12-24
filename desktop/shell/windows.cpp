@@ -82,8 +82,8 @@ void command(const QString &line, const QString &folder) {
 }
 
 void open(const QUrl &url) {
-    static const auto own = QStringLiteral("computer control games libraries network trash").split(u' ');
-    if (own.contains(url.scheme()) || (url.isLocalFile() && QFileInfo(url.toLocalFile()).isDir())) return explore(url);
+    static const auto own = QStringLiteral("computer control games libraries network search trash").split(u' ');
+    if (own.contains(url.scheme()) || (url.isLocalFile() && (QFileInfo(url.toLocalFile()).isDir() || url.path().endsWith(QLatin1String(".search-ms"))))) return explore(url);
     auto *job = new KIO::OpenUrlJob(url);
     job->setRunExecutables(true);
     job->start();

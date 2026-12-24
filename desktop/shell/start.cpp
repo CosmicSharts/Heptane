@@ -1,4 +1,4 @@
-#include "files.h"
+#include "seek.h"
 #include <KServiceGroup>
 #include <KSycoca>
 #include <QtConcurrent>
@@ -163,7 +163,7 @@ void Start::find(const QString &raw) {
     if (view != Search) view = Search, glass();
     bar->hide();
     rows.clear();
-    const int room = list().height() / 22;
+    const int room = list().height() / 22 - 1;
     auto section = [&](const QString &name, QList<Row> found, int most) {
         if (found.isEmpty() || rows.size() + 2 > room) return;
         rows << Row{.text = QStringLiteral("%1 (%2)").arg(name).arg(found.size()), .header = true};
@@ -209,7 +209,7 @@ void Start::find(const QString &raw) {
         const auto mime = db.mimeTypeForFile(info, QMimeDatabase::MatchExtension);
         const QString m = mime.name();
         const QString kind = info.isDir() || m == u"application/octet-stream" ? tr("Files") : m.startsWith(u"image/") ? tr("Pictures") : m.startsWith(u"audio/") ? tr("Music") : m.startsWith(u"video/") ? tr("Videos") : tr("Documents");
-        kinds[kind] << Row{.text = name, .icon = look::icon(info.isDir() ? QStringLiteral("folder") : mime.iconName(), QStringLiteral("text-x-generic")), .url = QUrl::fromLocalFile(path)};
+        kinds[kind] << Row{.text = files::title(KFileItem(QUrl::fromLocalFile(path), KFileItem::SkipMimeTypeFromContent)), .icon = look::icon(info.isDir() ? QStringLiteral("folder") : mime.iconName(), QStringLiteral("text-x-generic")), .url = QUrl::fromLocalFile(path)};
         if (++hits == 60) break;
     }
     for (const auto &k : {tr("Documents"), tr("Pictures"), tr("Music"), tr("Videos"), tr("Files")}) section(k, kinds.value(k), 5);
@@ -217,6 +217,8 @@ void Start::find(const QString &raw) {
     if (rows.isEmpty() && (text.contains(u'/') || text.contains(u':') || !QStandardPaths::findExecutable(words.first()).isEmpty()))
         rows << Row{.text = tr("Programs (1)"), .header = true} << Row{.text = text, .icon = look::icon(QStringLiteral("application-x-executable")), .page = QStringLiteral("!")};
     hotRow = rows.isEmpty() ? -1 : 1;
+    rows << Row{.text = tr("See more results"), .icon = look::icon(QStringLiteral("edit-find")), .page = QStringLiteral("?")};
+    if (hotRow < 0) hotRow = 0;
     update();
 }
 
@@ -227,6 +229,7 @@ QRect Start::list() const {
 
 QRect Start::rowRect(int i) const {
     const QRect l = list();
+    if (view == Search && i == rows.size() - 1) return {l.left(), l.bottom() - 23, l.width(), 22};
     return {l.left(), l.top() + i * rowHeight() - (view == All ? bar->value() : 0), l.width(), rowHeight()};
 }
 
@@ -266,6 +269,7 @@ void Start::paintEvent(QPaintEvent *) {
             p.fillRect(x, r.center().y() + 1, r.right() - x - 6, 1, QColor(0xdce9f7));
             continue;
         }
+        if (view == Search && i == rows.size() - 1) p.fillRect(r.left() + 8, r.top() - 3, r.width() - 16, 1, QColor(0xdce9f7));
         if (view == Home && w.open) p.fillRect(r.left() + 10, r.top(), r.width() - 20, 1, QColor(0xd6e5f5));
         if (i == hotRow) look::item(&p, r, view == Search, true);
         const int s = view == Home ? 32 : 16, x = view == Home ? 14 : view == All ? r.left() + 5 + w.depth * 18 : r.left() + 12;
@@ -275,7 +279,7 @@ void Start::paintEvent(QPaintEvent *) {
         p.drawText(QRect(t, r.top(), r.right() - t - 4, r.height()), Qt::AlignVCenter, p.fontMetrics().elidedText(w.text, Qt::ElideRight, r.right() - t - 4));
     }
     p.restore();
-    if (view == Search && rows.isEmpty()) {
+    if (view == Search && rows.size() < 2) {
         p.setPen(QColor(0x6d6d6d));
         p.drawText(list().adjusted(8, 6, 0, 0), Qt::AlignTop, tr("No items match your search."));
     }
@@ -332,6 +336,13 @@ void Start::paintEvent(QPaintEvent *) {
     look::arrow(&p, QRectF(m).center(), 8, Qt::RightArrow, view == Search ? Qt::black : Qt::white);
 }
 
+int Start::under(QPoint q) const {
+    if (!list().contains(q)) return -1;
+    int i = (q.y() - list().top() + (view == All ? bar->value() : 0)) / rowHeight();
+    if (view == Search && i >= rows.size() - 1) i = rowRect(rows.size() - 1).contains(q) ? rows.size() - 1 : -1;
+    return i >= 0 && i < rows.size() && !rows[i].header ? i : -1;
+}
+
 void Start::mouseMoveEvent(QMouseEvent *e) {
     const QPoint q = e->position().toPoint();
     if (e->buttons() & Qt::LeftButton && hotRow >= 0 && hotRow < rows.size() && rows[hotRow].app && (q - pressAt).manhattanLength() > 12) {
@@ -345,11 +356,7 @@ void Start::mouseMoveEvent(QMouseEvent *e) {
     }
     const int oldRow = hotRow, oldPlace = hotPlace, oldButton = hotButton;
     hotPlace = -1, hotButton = 0;
-    if (list().contains(q)) {
-        const int i = (q.y() - list().top() + (view == All ? bar->value() : 0)) / rowHeight();
-        if (i < rows.size() && !rows[i].header) hotRow = i;
-        else if (view != Search) hotRow = -1;
-    } else if (view != Search) hotRow = -1;
+    if (const int i = under(q); i >= 0 || view != Search) hotRow = i;
     if (view != Search) {
         for (int i = 0; i < places.size(); ++i) if (placeRect(i).contains(q)) hotPlace = i;
         if (allRect().contains(q)) hotButton = 1;
@@ -373,7 +380,7 @@ void Start::mousePressEvent(QMouseEvent *e) { pressAt = e->position().toPoint();
 void Start::mouseReleaseEvent(QMouseEvent *e) {
     const QPoint q = e->position().toPoint();
     if (e->button() == Qt::RightButton) {
-        if (list().contains(q) && hotRow >= 0) rowMenu(hotRow, q);
+        if (const int i = under(q); i >= 0 && rows[i].page != QLatin1String("?")) rowMenu(i, q);
         return;
     }
     if (hotButton == 1) return setView(view == All ? Home : All);
@@ -384,7 +391,7 @@ void Start::mouseReleaseEvent(QMouseEvent *e) {
         dismiss();
         return go();
     }
-    if (list().contains(q) && hotRow >= 0) return run(hotRow);
+    if (list().contains(q)) return run(under(q));
     if (q.y() < Over && !QRect(W - 107, 6, 64, 64).contains(q)) dismiss();
     if (QRect(W - 107, 6, 64, 64).contains(q)) dismiss(), control(QStringLiteral("users"));
 }
@@ -403,6 +410,7 @@ void Start::run(int i) {
     dismiss();
     if (r.app) return launch(r.app);
     if (r.page == QLatin1String("!")) return void(runLine(typed));
+    if (r.page == QLatin1String("?")) return explore(seek::url({}, typed));
     if (!r.page.isEmpty()) return control(r.page);
     open(r.url);
 }

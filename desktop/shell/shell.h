@@ -20,7 +20,7 @@ void launch(const KService::Ptr &app, const QList<QUrl> &urls = {}, const QStrin
 void launch(const QString &desktopId);
 void command(const QString &line, const QString &folder = {});
 void open(const QUrl &url);
-void explore(const QUrl &url = {});
+void explore(const QUrl &url = {}, const QList<QUrl> &pick = {});
 void control(const QString &page = {});
 void present(QWidget *w, const char *id);
 void copy(const QImage &image);
@@ -373,6 +373,7 @@ private:
     int rowHeight() const { return view == Home ? 38 : view == All ? 20 : 22; }
     QRect list() const;
     QRect rowRect(int i) const;
+    int under(QPoint q) const;
     QRect placeRect(int i) const;
     QRect allRect() const;
     QRect powerRect() const;
