@@ -55,10 +55,17 @@ BlurEffect::BlurEffect()
 }
 
 bool BlurEffect::eventFilter('''),
-     ('colorTransformMatrix(BlurConfig::saturation() / 100.0, 1.0)', 'aero(BlurConfig::color(), BlurConfig::intensity())'))
+     ('colorTransformMatrix(BlurConfig::saturation() / 100.0, 1.0)', 'aero(BlurConfig::color(), BlurConfig::intensity())'),
+     ('const QMatrix4x4 &colorMatrix = blurInfo.colorMatrix ? *blurInfo.colorMatrix : m_colorMatrix;', 'QMatrix4x4 colorMatrix = blurInfo.colorMatrix ? *blurInfo.colorMatrix : m_colorMatrix;\n    colorMatrix(0, 3) = w && w->isDock();'))
 edit('blur.h', ('public Q_SLOTS:\n', 'public Q_SLOTS:\n    void sheetMoved();\n'))
 for f in ('shaders/onscreen_core.frag', 'shaders/onscreen_rounded_core.frag'):
     edit(f, ('out vec4 fragColor;\n', '''out vec4 fragColor;
+
+vec3 calm(vec3 c)
+{
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    return c * (1.0 - colorMatrix[3][0] * 0.66 * max(l - 0.44, 0.0) / max(l, 0.001));
+}
 
 float streak(float d, float at, float width)
 {
@@ -71,7 +78,7 @@ float glare()
     d = mod(d, 1900.0);
     return 0.10 * streak(d, 330.0, 150.0) + 0.06 * streak(d, 560.0, 60.0) + 0.09 * streak(d, 1080.0, 210.0) + 0.05 * streak(d, 1500.0, 90.0);
 }
-'''), ('(sum / 12.0) * colorMatrix', '((sum / 12.0) * colorMatrix + vec4(vec3(glare()), 0.0))'))
+'''), ('(sum / 12.0) * colorMatrix', 'vec4(calm(((sum / 12.0) * colorMatrix).rgb) + glare(), 1.0)'))
 json.dump({"KPlugin": {"Name": "Glass", "Category": "Appearance", "EnabledByDefault": True, "License": "GPL"},
            "org.kde.kwin.effect": {"enabledByDefaultMethod": True}}, open('metadata.json.stripped', 'w'))
 PY

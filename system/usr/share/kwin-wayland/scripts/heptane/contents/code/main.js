@@ -15,7 +15,9 @@ function move(w, x, y) {
 
 function place(w) {
     if (!w.managed || !w.moveable || w.transient || w.fullScreen || w.maximizeMode || (!w.normalWindow && !w.dialog)) return;
-    const a = area(w), g = w.frameGeometry, key = String(w.resourceClass);
+    const a = area(w), key = String(w.resourceClass);
+    if (w.resizeable && w.maximizable && (w.frameGeometry.width > a.width || w.frameGeometry.height > a.height)) w.frameGeometry = {x: a.x, y: a.y, width: Math.min(w.frameGeometry.width, a.width), height: Math.min(w.frameGeometry.height, a.height)};
+    const g = w.frameGeometry;
     if (key === "heptane-run") return move(w, a.x + 8, a.y + a.height - g.height - 8);
     if (!w.maximizable) return;
     let {x, y} = places[key] || {x: a.x + (a.width - g.width) / 2, y: a.y + (a.height - g.height) / 2};

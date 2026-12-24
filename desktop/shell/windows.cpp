@@ -28,7 +28,7 @@ Layer *dock(QWidget *w, Layer::Layer layer, Layer::Anchors anchors, int zone, La
     l->setExclusiveZone(zone);
     l->setKeyboardInteractivity(keys);
     l->setActivateOnShow(keys != Layer::KeyboardInteractivityNone);
-    l->setScope(QStringLiteral("heptane"));
+    l->setScope(zone > 0 ? QStringLiteral("dock") : QStringLiteral("heptane"));
     return l;
 }
 
