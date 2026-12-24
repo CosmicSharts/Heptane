@@ -3,7 +3,7 @@
 set -euo pipefail
 . /src/iso/lib.sh
 b=/build/image r=$b/root m=/build/iso k=$(ls /build/root/usr/lib/modules)
-label=HEPTANE out=${1:-/build/heptane-1.0-amd64.iso} build=${BUILD:-/build/desktop}
+label=HEPTANE out=${1:-/build/heptane-1.0.1-amd64.iso} build=${BUILD:-/build/desktop}
 rm -rf $b/upper $b/work; mkdir -p $b/{upper,work} $r
 mount -t overlay image -o lowerdir=/build/root,upperdir=$b/upper,workdir=$b/work $r
 
