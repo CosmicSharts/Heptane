@@ -10,3 +10,4 @@ QWidget *paint();
 QWidget *wordpad();
 QWidget *recorder();
 QWidget *narrator();
+QWidget *charMap();

@@ -40,7 +40,7 @@ g=/build/root/usr/lib
 cp $g/shim/shimx64.efi.signed.latest $m/EFI/BOOT/BOOTX64.EFI 2> /dev/null || cp $g/shim/shimx64.efi.signed $m/EFI/BOOT/BOOTX64.EFI
 cp $g/grub/x86_64-efi-signed/gcdx64.efi.signed $m/EFI/BOOT/grubx64.efi; cp $g/shim/mmx64.efi $m/EFI/BOOT/mmx64.efi
 cp -r $g/grub/i386-pc/*.mod $g/grub/i386-pc/*.lst $m/boot/grub/i386-pc/
-cp /src/iso/grub.cfg $m/boot/grub/grub.cfg; cp /usr/share/grub/unicode.pf2 $m/boot/grub/ 2> /dev/null || cp /build/root/usr/share/grub/unicode.pf2 $m/boot/grub/
+cp /src/iso/{grub,setup}.cfg $m/boot/grub/; cp /usr/share/grub/unicode.pf2 $m/boot/grub/ 2> /dev/null || cp /build/root/usr/share/grub/unicode.pf2 $m/boot/grub/
 efi=/build/efi.img; rm -f $efi; truncate -s 12M $efi; mkfs.vfat -n EFI $efi > /dev/null
 mcopy -s -i $efi $m/EFI ::/
 grub-mkimage -d $g/grub/i386-pc -O i386-pc-eltorito -p /boot/grub -o $m/boot/grub/i386-pc/eltorito.img biosdisk iso9660 search normal

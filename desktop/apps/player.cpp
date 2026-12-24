@@ -1,4 +1,5 @@
-#include "../lib/look.h"
+#include "songs.h"
+#include "visual.h"
 #include <QOpenGLContext>
 #include <QOpenGLWidget>
 #include <QtConcurrent>
@@ -7,10 +8,6 @@
 #include <mpv/render_gl.h>
 #include <taglib/fileref.h>
 #include <taglib/tag.h>
-
-struct Track { QString file, title, artist, album, genre; int seconds = 0, number = 0, year = 0; bool video = false; };
-
-static QString clock(int s) { return s >= 3600 ? QStringLiteral("%1:%2:%3").arg(s / 3600).arg(s / 60 % 60, 2, 10, QChar('0')).arg(s % 60, 2, 10, QChar('0')) : QStringLiteral("%1:%2").arg(s / 60).arg(s % 60, 2, 10, QChar('0')); }
 
 static Track inspect(const QString &f) {
     static const QSet<QString> films{"mp4", "mkv", "webm", "mov", "avi", "wmv", "mpg", "mpeg", "ogv", "flv", "3gp", "ts", "m4v"};
@@ -235,27 +232,24 @@ private:
     int hot = None, down = None;
 };
 
-class Entry : public QTreeWidgetItem {
-public:
-    int track;
-    Entry(QTreeWidget *t, const QStringList &s, int i) : QTreeWidgetItem(t, s), track(i) {}
-    bool operator<(const QTreeWidgetItem &o) const override {
-        const int c = treeWidget()->sortColumn();
-        const QVariant a = data(c, Qt::UserRole), b = o.data(c, Qt::UserRole);
-        return a.isValid() ? a.toInt() < b.toInt() : QString::localeAwareCompare(text(c), o.text(c)) < 0;
-    }
-};
-
 class Player : public QMainWindow {
     Q_OBJECT
     Mpv mpv;
     Transport *bar = new Transport;
-    QTreeWidget *nav = new QTreeWidget, *list = new QTreeWidget, *queue = new QTreeWidget;
+    QTreeWidget *nav = new QTreeWidget, *queue = new QTreeWidget;
+    Songs *list = new Songs;
+    Crumbs *top = new Crumbs;
+    Card *card = new Card;
+    QWidget *side = new QWidget;
+    QLabel *total = new QLabel;
+    QStringList past, future;
+    QString place = QStringLiteral("music");
     QLineEdit *search = new QLineEdit;
     QStackedWidget *stage = new QStackedWidget;
     QWidget *library, *head, *dark;
     QLabel *art = new QLabel, *caption = new QLabel;
     Video *video = nullptr;
+    Visual *visual = new Visual;
     QString waiting;
     QList<Track> all;
     QList<Track> order;
@@ -297,33 +291,50 @@ public:
                 if (f.isEmpty() || !o.open(QIODevice::WriteOnly)) return;
                 for (const auto &t : std::as_const(order)) o.write(t.file.toUtf8() + '\n');
             });
-            m->addAction(tr("Clear list"), this, [this] { stop(), order.clear(), now = -1, refill(); });
+            m->addAction(tr("Clear list"), this, [this] { empty(); });
         });
         h->addStretch();
         search->setPlaceholderText(tr("Search")), search->setFixedWidth(200), search->setClearButtonEnabled(true);
         h->addWidget(search);
         connect(search, &QLineEdit::textChanged, this, [this] { filter(); });
-        v->addWidget(head);
+        v->addWidget(top), v->addWidget(head);
         auto *s = new QSplitter;
         s->setHandleWidth(3), s->setChildrenCollapsible(false);
         nav->setHeaderHidden(true), nav->setFrameShape(QFrame::NoFrame), nav->setIndentation(14), nav->setMinimumWidth(150);
-        list->setHeaderLabels({tr("Title"), tr("Length"), tr("Contributing artist"), tr("Album"), tr("Genre")});
-        for (auto *t : {list, queue}) t->setRootIsDecorated(false), t->setFrameShape(QFrame::NoFrame), t->setUniformRowHeights(true), t->setSelectionMode(QAbstractItemView::ExtendedSelection), t->setAllColumnsShowFocus(true);
-        list->setSortingEnabled(true), list->sortByColumn(0, Qt::AscendingOrder);
-        for (int i = 0; int w : {210, 56, 130, 130, 80}) list->setColumnWidth(i++, w);
-        queue->setHeaderLabels({tr("Play list"), {}}), queue->setMinimumWidth(160), queue->header()->setStretchLastSection(false), queue->header()->setSectionResizeMode(0, QHeaderView::Stretch), queue->setColumnWidth(1, 48);
-        s->addWidget(nav), s->addWidget(list), s->addWidget(queue), s->setSizes({160, 510, 190}), s->setStretchFactor(1, 1);
+        nav->setStyleSheet(QStringLiteral("QTreeWidget{background:#fbfdff}"));
+        queue->setHeaderHidden(true), queue->setColumnCount(2), queue->setRootIsDecorated(false), queue->setFrameShape(QFrame::NoFrame), queue->setUniformRowHeights(true), queue->setAllColumnsShowFocus(true), queue->setSelectionMode(QAbstractItemView::ExtendedSelection);
+        queue->header()->setStretchLastSection(false), queue->header()->setSectionResizeMode(0, QHeaderView::Stretch), queue->setColumnWidth(1, 48);
+        auto *q = new QVBoxLayout(side);
+        q->setContentsMargins(0, 0, 0, 0), q->setSpacing(0), side->setMinimumWidth(180);
+        auto *row = new QHBoxLayout;
+        row->setContentsMargins(10, 5, 10, 5);
+        auto *name = new QLabel(tr("Unsaved list"));
+        QFont bold = name->font();
+        bold.setBold(true), name->setFont(bold), name->setStyleSheet(QStringLiteral("color:#1e395b"));
+        auto *clear = new QLabel(QStringLiteral("<a href='c' style='color:#0066cc;text-decoration:none'>%1</a>").arg(tr("Clear list")));
+        row->addWidget(name), row->addStretch(), row->addWidget(clear);
+        total->setAlignment(Qt::AlignCenter), total->setFixedHeight(22), total->setStyleSheet(QStringLiteral("color:#53677f"));
+        q->addWidget(card), q->addLayout(row), q->addWidget(queue, 1), q->addWidget(total);
+        side->setAutoFillBackground(true), side->setBackgroundRole(QPalette::Base);
+        connect(clear, &QLabel::linkActivated, this, [this] { empty(); });
+        s->addWidget(nav), s->addWidget(list), s->addWidget(side), s->setSizes({160, 500, 200}), s->setStretchFactor(1, 1);
+        side->setVisible(conf.value("pane", true).toBool()), top->pane = !side->isHidden();
+        top->toggle = [this] { side->setVisible(side->isHidden()), conf.setValue("pane", !side->isHidden()), top->pane = !side->isHidden(), top->update(); };
+        top->open = [this](const QString &k) { reach(k); };
+        top->go = [this](int d) { auto &from = d < 0 ? past : future, &to = d < 0 ? future : past; if (!from.isEmpty()) to << place, place = from.takeLast(), reach(place, false); };
+        Covers::self()->ready = [this] { list->viewport()->update(), card->update(), cover(); };
         v->addWidget(s, 1);
 
         dark = new QWidget;
-        dark->setAutoFillBackground(true);
+        dark->setAutoFillBackground(true), dark->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(dark, &QWidget::customContextMenuRequested, this, [this](QPoint q) { scenes(dark->mapToGlobal(q)); });
         QPalette p = dark->palette();
         p.setColor(QPalette::Window, Qt::black), p.setColor(QPalette::WindowText, Qt::white);
         dark->setPalette(p);
         auto *d = new QVBoxLayout(dark);
         d->setContentsMargins(0, 0, 0, 0), d->setSpacing(10);
         art->setPixmap(look::pixmap(look::icon(QStringLiteral("heptane-player")), 128, this)), art->setAlignment(Qt::AlignCenter), caption->setAlignment(Qt::AlignCenter), caption->setFont(look::font(12));
-        d->addStretch(), d->addWidget(art), d->addWidget(caption), d->addStretch();
+        d->addStretch(), d->addWidget(art), d->addWidget(caption), d->addStretch(), d->addWidget(visual), d->setStretchFactor(visual, 1000), visual->hide();
         stage->addWidget(library), stage->addWidget(dark);
 
         auto *w = new QWidget;
@@ -332,26 +343,24 @@ public:
         o->addWidget(stage, 1), o->addWidget(bar);
         setCentralWidget(w);
 
-        connect(nav, &QTreeWidget::currentItemChanged, this, [this] { filter(); });
-        connect(list, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem *i) {
-            QList<Track> l;
-            int at = 0;
-            for (int n = 0; n < list->topLevelItemCount(); ++n) { if (list->topLevelItem(n) == i) at = n; l << all[static_cast<Entry *>(list->topLevelItem(n))->track]; }
-            start(l, at);
+        connect(nav, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem *i) {
+            if (const QString k = i ? i->data(0, Qt::UserRole).toString() : QString(); !k.isEmpty() && k != place) past << place, future.clear(), place = k;
+            filter();
         });
-        connect(list, &QTreeWidget::itemDoubleClicked, list, &QTreeWidget::itemActivated);
+        list->play = [this](const QList<int> &l, int at) {
+            QList<Track> t;
+            for (int i : l) t << all[i];
+            start(t, at);
+        };
         connect(queue, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *i) { play(queue->indexOfTopLevelItem(i)); });
-        list->setContextMenuPolicy(Qt::CustomContextMenu);
-        connect(list, &QTreeWidget::customContextMenuRequested, this, [this](QPoint q) {
-            const auto l = list->selectedItems();
-            if (l.isEmpty()) return;
+        list->menu = [this](QPoint at, const QList<int> &l) {
             QMenu m(this);
-            m.addAction(tr("Play"), this, [this, l] { QList<Track> t; for (auto *i : l) t << all[static_cast<Entry *>(i)->track]; start(t, 0); });
-            m.addAction(tr("Add to play list"), this, [this, l] { for (auto *i : l) order << all[static_cast<Entry *>(i)->track]; refill(); });
+            m.setDefaultAction(m.addAction(tr("Play"), this, [this, l] { list->play(l, 0); }));
+            m.addAction(tr("Add to play list"), this, [this, l] { for (int i : l) order << all[i]; refill(); });
             m.addSeparator();
-            m.addAction(tr("Open file location"), this, [this, l] { QDBusConnection::sessionBus().send(QDBusMessage::createMethodCall("org.heptane.Shell", "/Shell", "org.heptane.Shell", "Explore") << QFileInfo(all[static_cast<Entry *>(l[0])->track].file).path()); });
-            m.exec(list->viewport()->mapToGlobal(q));
-        });
+            m.addAction(tr("Open file location"), this, [this, l] { QDBusConnection::sessionBus().send(QDBusMessage::createMethodCall("org.heptane.Shell", "/Shell", "org.heptane.Shell", "Explore") << QFileInfo(all[l.first()].file).absolutePath()); });
+            m.exec(at);
+        };
         connect(&mpv, &Mpv::moved, this, [this] { bar->at = mpv.position, bar->length = mpv.duration, bar->update(); });
         connect(&mpv, &Mpv::changed, this, &Player::sync);
         connect(&mpv, &Mpv::ended, this, [this] { step(1, true); });
@@ -364,10 +373,13 @@ public:
         connect(&hide_, &QTimer::timeout, this, [this] { if (isFullScreen()) bar->hide(), setCursor(Qt::BlankCursor); });
         for (auto [k, a] : std::initializer_list<std::pair<QKeySequence, int>>{{QKeySequence(Qt::CTRL | Qt::Key_P), Transport::Play}, {QKeySequence(Qt::CTRL | Qt::Key_S), Transport::Stop}, {QKeySequence(Qt::CTRL | Qt::Key_F), Transport::Next}, {QKeySequence(Qt::CTRL | Qt::Key_B), Transport::Prev}, {QKeySequence(Qt::Key_F7), Transport::Mute}, {QKeySequence(Qt::CTRL | Qt::Key_T), Transport::Repeat}, {QKeySequence(Qt::CTRL | Qt::Key_H), Transport::Shuffle}})
             connect(new QShortcut(k, this), &QShortcut::activated, this, [this, a] { act(a); });
+        connect(new QShortcut(Qt::CTRL | Qt::Key_1, this), &QShortcut::activated, this, [this] { if (isFullScreen()) full(); view(false); });
+        connect(new QShortcut(Qt::CTRL | Qt::Key_3, this), &QShortcut::activated, this, [this] { view(true); });
         connect(new QShortcut(QKeySequence(Qt::ALT | Qt::Key_Return), this), &QShortcut::activated, this, [this] { full(); });
         qApp->installEventFilter(this);
         tree();
         scan();
+        list->setFocus();
     }
 
     void openFiles(const QStringList &l) {
@@ -378,7 +390,7 @@ public:
     void act(int a) {
         switch (a) {
         case Transport::Play:
-            if (mpv.idle) order.isEmpty() ? (list->topLevelItemCount() ? Q_EMIT list->itemActivated(list->currentItem() ? list->currentItem() : list->topLevelItem(0), 0) : open()) : play(std::max(0, now));
+            if (mpv.idle) order.isEmpty() ? (list->items().isEmpty() ? open() : list->play(list->items(), std::max(0, list->current()))) : play(std::max(0, now));
             else mpv.run({"cycle", "pause"});
             break;
         case Transport::Stop: stop(); break;
@@ -402,7 +414,7 @@ protected:
     void dropEvent(QDropEvent *e) override { QStringList l; for (const auto &u : e->mimeData()->urls()) l << u.toString(); openFiles(l); }
     bool eventFilter(QObject *o, QEvent *e) override {
         if (e->type() == QEvent::MouseMove && isFullScreen()) bar->show(), unsetCursor(), hide_.start();
-        if (e->type() == QEvent::MouseButtonDblClick && (o == video || o == dark)) return full(), true;
+        if (e->type() == QEvent::MouseButtonDblClick && (o == video || o == dark || o == visual)) return full(), true;
         if (e->type() == QEvent::KeyPress && o == focusWidget() && !qobject_cast<QLineEdit *>(o)) {
             const int k = static_cast<QKeyEvent *>(e)->key();
             if (k == Qt::Key_Escape && isFullScreen()) return full(), true;
@@ -427,6 +439,30 @@ private:
         queue->clear();
         for (const auto &t : std::as_const(order)) new QTreeWidgetItem(queue, {t.title, t.seconds ? clock(t.seconds) : QString()});
         if (auto *i = queue->topLevelItem(now)) queue->setCurrentItem(i);
+        int s = 0;
+        for (const auto &t : std::as_const(order)) s += t.seconds;
+        total->setText(order.isEmpty() ? QString() : (order.size() == 1 ? tr("1 item") : tr("%1 items").arg(order.size())) + QStringLiteral(", ") + (s < 60 ? tr("%1 seconds").arg(s) : s < 120 ? tr("1 minute") : tr("%1 minutes").arg(s / 60)));
+        card->any = !order.isEmpty(), card->track = order.value(std::max(0, now)), card->update();
+    }
+    void empty() { stop(), order.clear(), now = -1, refill(); }
+    void cover() {
+        const QPixmap m = Covers::self()->get(track());
+        const qreal d = devicePixelRatioF();
+        QPixmap b(QSize(276, 276) * d);
+        b.setDevicePixelRatio(d), b.fill(Qt::transparent);
+        QPainter p(&b);
+        if (track().file.isEmpty()) p.drawPixmap(74, 74, look::pixmap(look::icon(QStringLiteral("heptane-player")), 128, this));
+        else Covers::self()->draw(&p, QRectF(8, 8, 256, 256), track());
+        p.end(), art->setPixmap(b);
+    }
+    void reach(const QString &k, bool note = true) {
+        for (QTreeWidgetItemIterator i(nav); *i; ++i) {
+            if ((*i)->data(0, Qt::UserRole).toString() != k) continue;
+            const QSignalBlocker b(nav);
+            if (note && k != place) past << place, future.clear();
+            place = k, nav->setCurrentItem(*i), filter();
+            return;
+        }
     }
     void play(int i) {
         if (i < 0 || i >= order.size()) return;
@@ -438,6 +474,20 @@ private:
         if (order[i].video && !(video && video->live())) waiting = order[i].file, screen();
         else mpv.run({"loadfile", order[i].file});
         sync();
+    }
+    void scenes(QPoint at) {
+        QMenu m(this);
+        auto *g = m.addMenu(tr("Visualizations"));
+        for (auto [t, k] : {std::pair{tr("No visualization"), "none"}, {tr("Album art"), ""}, {tr("Alchemy"), "alchemy"}, {tr("Bars"), "bars"}, {tr("Waves"), "waves"}}) {
+            auto *a = g->addAction(t, this, [this, k] {
+                conf.setValue("visual", QString::fromLatin1(k)), sync();
+            });
+            a->setCheckable(true), a->setChecked(conf.value("visual").toString() == QLatin1String(k));
+        }
+        m.addSeparator();
+        m.addAction(isFullScreen() ? tr("Exit full screen") : tr("Full screen"), this, [this] { full(); });
+        m.addAction(tr("Go to Library"), this, [this] { if (isFullScreen()) full(); view(false); });
+        m.exec(at);
     }
     void stop() { mpv.run({"stop"}); if (isFullScreen()) full(); view(false); }
     void step(int d, bool own = false) {
@@ -459,10 +509,14 @@ private:
         const bool on = !mpv.idle;
         bar->playing = on && !mpv.paused, bar->active = on;
         bar->title = on ? t.title : QString(), bar->note = on ? (t.artist.isEmpty() ? t.album : t.album.isEmpty() ? t.artist : t.artist + QStringLiteral(" - ") + t.album) : QString();
-        caption->setText(bar->title);
+        caption->setText(bar->title), cover();
+        list->playing = on ? t.file : QString(), list->viewport()->update();
+        if (on) card->track = t, card->any = true, card->update();
         const bool film = !waiting.isEmpty() || (on && mpv.film);
         if (video) video->setVisible(film);
-        art->setVisible(!film), caption->setVisible(!film);
+        const QString k = conf.value("visual").toString();
+        const bool drawn = !film && on && !k.isEmpty();
+        visual->set(k, drawn && bar->playing), visual->setVisible(drawn), art->setVisible(!film && !drawn), caption->setVisible(!film && !drawn);
         setWindowTitle(on && !t.title.isEmpty() ? tr("%1 - Media Player").arg(t.title) : tr("Media Player"));
         bar->update();
         Q_EMIT status();
@@ -502,16 +556,23 @@ private:
     }
     void filter() {
         const QString key = nav->currentItem() ? nav->currentItem()->data(0, Qt::UserRole).toString() : QStringLiteral("music"), kind = key.section(u':', 0, 0), what = key.section(u':', 1), s = search->text();
-        list->setSortingEnabled(false);
-        list->clear();
+        QList<int> l;
         for (int i = 0; i < all.size(); ++i) {
             const auto &t = all[i];
             if (t.video != (kind == u"video") || (kind == u"artist" && t.artist != what) || (kind == u"album" && t.album != what) || (kind == u"genre" && t.genre != what)) continue;
             if (!s.isEmpty() && !t.title.contains(s, Qt::CaseInsensitive) && !t.artist.contains(s, Qt::CaseInsensitive) && !t.album.contains(s, Qt::CaseInsensitive)) continue;
-            auto *e = new Entry(list, {t.title, t.seconds ? clock(t.seconds) : QString(), t.artist, t.album, t.genre}, i);
-            e->setData(1, Qt::UserRole, t.seconds);
+            l << i;
         }
-        list->setSortingEnabled(true);
+        list->set(all, l);
+        top->trail = {{tr("Library"), QStringLiteral("music")}};
+        if (kind == u"video") top->trail << QPair{tr("Videos"), kind} << QPair{tr("All videos"), kind};
+        else {
+            top->trail << QPair{tr("Music"), QStringLiteral("music")};
+            const QString by = kind == u"music" ? what : kind;
+            if (!by.isEmpty()) top->trail << QPair{by == u"artist" ? tr("Artist") : by == u"album" ? tr("Album") : tr("Genre"), QStringLiteral("music:") + by};
+            top->trail << (kind == u"music" ? QPair{tr("All music"), key} : QPair{what, key});
+        }
+        top->back = !past.isEmpty(), top->on = !future.isEmpty(), top->update();
     }
 };
 

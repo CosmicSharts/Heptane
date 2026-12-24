@@ -59,6 +59,15 @@ QPalette palette() {
     return p;
 }
 
+QStringList fonts() {
+    QStringList l;
+    for (const auto &f : QFontDatabase::families()) {
+        const QString n = f.section(QStringLiteral(" ["), 0, 0);
+        if (!QFontDatabase::isPrivateFamily(f) && !l.contains(n)) l << n;
+    }
+    return l;
+}
+
 QFont font(qreal pt, QFont::Weight weight) {
     QFont f(QStringLiteral("Segoe UI"));
     f.setPointSizeF(pt);

@@ -27,3 +27,4 @@
 | 24 | Narrator window over Orca, Getting Started page, full Ease of Access Center with six working settings pages | yes | Missing in Heptane, all present in 7; settings act at once ([picture](24.jpg)) |
 | 25 | Notepad, text and unknown files drawn pixel by pixel at small sizes, firmer edges on other documents | yes | Readable at title-bar size, where the shrunk renders washed out ([picture](25.jpg)) |
 | 26 | Two-layer folder render with real thumbnails between, empty folders shown empty, desktop too; our icons for 200 more file types; dead art code removed | yes | The most recognisable Explorer look still missing; no more borrowed icons ([picture](26.jpg)) |
+| 27 | Media Player: albums with covers, crumbs, back/forward, play list pane, Alchemy/Bars/Waves. Own Character Map. Press any key to boot from CD or DVD | yes | The player looked like a file list; install with the disc left in now restarts into the installed system on UEFI and BIOS ([picture](27.jpg)) |

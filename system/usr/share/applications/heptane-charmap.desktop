@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Character Map
+Exec=heptane-charmap
+Icon=accessories-character-map
+Categories=Heptane-System;
+Keywords=symbols;unicode;characters;

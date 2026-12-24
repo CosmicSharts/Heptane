@@ -1363,8 +1363,7 @@ static QWidget *fontsPage(Explorer *w) {
     auto *t = new Tiles(nullptr, {112, 126}, 80);
     t->captions = true;
     QList<Tiles::Tile> l;
-    for (const auto &f : QFontDatabase::families()) {
-        if (QFontDatabase::isPrivateFamily(f)) continue;
+    for (const auto &f : look::fonts()) {
         QPixmap p(160, 160);
         p.fill(Qt::transparent);
         QPainter q(&p);

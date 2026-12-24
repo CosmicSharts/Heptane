@@ -20,6 +20,7 @@ extern const Tint tints[16];
 
 QPalette palette();
 QFont font(qreal pt = 9, QFont::Weight weight = QFont::Normal);
+QStringList fonts();
 QLinearGradient vertical(const QRectF &r, Stops stops);
 QLinearGradient halves(const QRectF &r, QRgb a, QRgb b, QRgb c, QRgb d);
 void panel(QPainter *p, const QRectF &r, qreal radius, const QBrush &fill, QRgb border, QRgb inner = 0);
