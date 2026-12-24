@@ -261,7 +261,7 @@ def lamp(at, look, size, power, color=0xffffff, tall=None, name='lamp', spread=m
 def eye(at, look, lens=50, focus=None, stop=None, shift=(0, 0), ortho=None, blades=0):
     d = bpy.data.cameras.new('eye')
     d.lens, d.shift_x, d.shift_y = lens, *shift
-    d.clip_end = 10000
+    d.clip_end = 2e6
     if ortho:
         d.type, d.ortho_scale = 'ORTHO', ortho
     if stop:

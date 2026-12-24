@@ -976,6 +976,32 @@ static QPixmap thumb(const QString &f, QSize s) {
     return p;
 }
 
+class Current : public QAbstractButton {
+public:
+    Current(const QString &name, const QIcon &i, std::function<QString()> says, std::function<void(QPainter *, QRect)> draws) : says(says), draws(draws) { setText(name), setIcon(i), setFixedSize(150, 84), setCursor(Qt::PointingHandCursor), setFocusPolicy(Qt::StrongFocus); }
+
+protected:
+    void paintEvent(QPaintEvent *) override {
+        QPainter p(this);
+        p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+        if (draws) draws(&p, QRect(width() / 2 - 26, 6, 52, 33));
+        else p.drawPixmap(width() / 2 - 16, 6, look::pixmap(icon(), 32, this));
+        QFont f = look::font();
+        f.setUnderline(underMouse());
+        p.setFont(f), p.setPen(underMouse() ? 0xff3399ff : 0xff0066cc);
+        p.drawText(QRect(0, 44, width(), 18), Qt::AlignCenter, text());
+        p.setFont(look::font()), p.setPen(0xff6d6d6d);
+        p.drawText(QRect(0, 61, width(), 18), Qt::AlignCenter, p.fontMetrics().elidedText(says(), Qt::ElideRight, width() - 6));
+        if (hasFocus() && window()->testAttribute(Qt::WA_KeyboardFocusChange)) p.setPen(QPen(Qt::black, 1, Qt::DotLine)), p.setBrush(Qt::NoBrush), p.drawRect(rect().adjusted(0, 0, -1, -1));
+    }
+    void enterEvent(QEnterEvent *) override { update(); }
+    void leaveEvent(QEvent *) override { update(); }
+
+private:
+    std::function<QString()> says;
+    std::function<void(QPainter *, QRect)> draws;
+};
+
 static QWidget *personalizePage(Explorer *w) {
     auto *s = new Sheet(w, tr("Change the visuals and sounds on your computer"), tr("Click a theme to change the desktop background, window color, and sounds all at once."), {{tr("Change desktop icons"), QStringLiteral("icons")}, {tr("Change mouse pointers"), QStringLiteral("mouse")}, {tr("Change your account picture"), QStringLiteral("users")}, {tr("Display"), QStringLiteral("display")}, {tr("Taskbar and Start Menu"), QStringLiteral("taskbar")}});
     class Gallery : public QWidget {
@@ -1020,11 +1046,13 @@ static QWidget *personalizePage(Explorer *w) {
             const int i = at(e->position().toPoint());
             if (i < 0) return;
             now = i;
+            repaint();
             setWallpaper(all[i].wallpaper);
             auto g = look::Glass::load();
             g.color = all[i].color, g.intensity = all[i].intensity;
             applyGlass(g);
             sound(QStringLiteral("theme-changed"));
+            for (auto *b : window()->findChildren<QAbstractButton *>()) b->update();
         }
     };
     auto *g = new Gallery;
@@ -1032,15 +1060,19 @@ static QWidget *personalizePage(Explorer *w) {
     s->body->addWidget(g);
     s->body->addStretch();
     auto *f = static_cast<QHBoxLayout *>(s->foot->layout());
-    for (auto [name, page, icon] : {std::tuple{"Desktop Background", "background", "preferences-desktop-wallpaper"}, {"Window Color", "color", "preferences-desktop-color"}, {"Sounds", "sound:2", "audio-volume-high"}, {"Screen Saver", "saver", "video-display"}}) {
-        auto *b = new QToolButton;
-        b->setAutoRaise(true);
-        b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
-        b->setIconSize({32, 32});
-        b->setMinimumWidth(120);
-        b->setIcon(look::icon(QLatin1String(icon)));
-        b->setText(tr(name));
-        QObject::connect(b, &QToolButton::clicked, s, [=, p = QString::fromLatin1(page)] { w->go(QUrl(QStringLiteral("control:/") + p)); });
+    const std::function<QString()> says[]{
+        [] { const auto d = settings("Desktop"); const QString f = d.readEntry("Wallpaper", QString()); for (const auto &t : themes()) if (t.wallpaper == f || (f.isEmpty() && t.wallpaper.endsWith(u"/default.jpg"))) return t.name; return QFileInfo(f).completeBaseName(); },
+        [] { const auto c = look::Glass::load().color.rgb(); for (const auto &k : look::tints) if (QColor::fromRgb(k.argb).rgb() == c) return tr(k.name); return tr("Custom"); },
+        [] { const QString n = settings("Sounds").readEntry("Scheme", QStringLiteral("*")); return n == u"*" ? tr("Heptane Default") : n == u"-" ? tr("No Sounds") : n; },
+        [] { QString n = settings("Saver").readEntry("Name", QString()); if (n == u"text") return tr("3D Text"); if (!n.isEmpty()) n[0] = n[0].toUpper(); return n.isEmpty() ? tr("None") : n; }};
+    const std::function<void(QPainter *, QRect)> draws[]{
+        [](QPainter *p, QRect r) { p->drawPixmap(r, thumb(settings("Desktop").readEntry("Wallpaper", QStringLiteral("/usr/share/heptane/wallpaper/default.jpg")), r.size() * p->device()->devicePixelRatio())), p->setPen(0x60000000), p->setBrush(Qt::NoBrush), p->drawRect(QRectF(r).adjusted(.5, .5, -.5, -.5)); },
+        [](QPainter *p, QRect r) { const QColor k = QColor::fromRgb(look::Glass::load().color.rgb()); look::panel(p, r, 3, look::vertical(r, {{0, k.lighter(150).rgb()}, {.5, k.rgb()}, {.51, k.darker(112).rgb()}, {1, k.lighter(120).rgb()}}), 0xa0304050, 0xb0ffffff); }, {}, {}};
+    int at = 0;
+    for (auto [name, page, icon] : {std::tuple{"Desktop Background", "background", ""}, {"Window Color", "color", ""}, {"Sounds", "sound:2", "audio-volume-high"}, {"Screen Saver", "saver", "video-display"}}) {
+        auto *b = new Current(tr(name), look::icon(QLatin1String(icon)), says[at], draws[at]);
+        ++at;
+        QObject::connect(b, &QAbstractButton::clicked, s, [=, p = QString::fromLatin1(page)] { w->go(QUrl(QStringLiteral("control:/") + p)); });
         f->addWidget(b);
     }
     f->addStretch();

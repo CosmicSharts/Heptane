@@ -13,7 +13,13 @@ bool runLine(const QString &s) {
     if (first.endsWith(QLatin1String(".exe"))) first.chop(4);
     if (first == u"control" && s.contains(u' ')) {
         static const QHash<QString, QString> parts{{"folders", "folders"}, {"printers", "devices"}, {"fonts", "fonts"}, {"mouse", "mouse"}, {"keyboard", "keyboard"}, {"desktop", "personalize"}, {"color", "color"}, {"userpasswords", "users"}, {"userpasswords2", "users"}, {"netconnections", "adapters"}, {"date/time", "date"}, {"international", "region"}, {"system", "system"}, {"update", "update"}};
-        const QString what = s.section(u' ', 1).trimmed().toLower();
+        QString what = s.section(u' ', 1).trimmed().toLower();
+        if (what.contains(QLatin1String("pagewallpaper"))) return control(QStringLiteral("background")), true;
+        if (what.contains(QLatin1String("pagecolorization"))) return control(QStringLiteral("color")), true;
+        if (what.startsWith(QLatin1String("/name microsoft."))) {
+            what = what.mid(16).section(u' ', 0, 0).remove(QStringLiteral("windows"));
+            for (const auto &c : controlPages()) if (QString::fromLatin1(c.name).remove(u' ').toLower().remove(QStringLiteral("heptane")) == what) return control(QLatin1String(c.id)), true;
+        }
         return control(parts.value(what, pages.value(what.section(u',', 0, 0)))), true;
     }
     if (first == u"winver") return aboutDialog(), true;
