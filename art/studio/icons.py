@@ -17,7 +17,10 @@ def inside(*names, **k):
     def keep(f):
         def both():
             folder(gap=24)
+            old = set(bpy.data.objects)
             f()
+            for o in set(bpy.data.objects) - old:
+                if not o.parent: o.location += Vector((-.03, 0, .13))
         ICONS[names[0]] = (both, names, FOLD | k)
         return f
     return keep

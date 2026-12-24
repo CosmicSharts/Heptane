@@ -389,13 +389,13 @@ bool controlDialog(const QString &id) {
         for (auto *w : std::as_const(Windows::self()->all)) if (w->appId() == u"heptane-saver") return w->requestActivate(), true;
         return QProcess::startDetached(QStringLiteral("heptane-saver"), {});
     }
-    static const QHash<QString, QDialog *(*)()> all{{"taskbar", taskbar}, {"folders", folders}, {"icons", icons}, {"sound", sound}, {"mouse", mouse}, {"keyboard", keyboard}, {"date", date}, {"region", region}, {"startup", startup}};
+    static const QHash<QString, QDialog *(*)()> all{{"taskbar", taskbar}, {"folders", folders}, {"icons", icons}, {"sound", sound}, {"mouse", mouse}, {"keyboard", keyboard}, {"date", date}, {"region", region}, {"startup", startup}, {"mobility", mobility}};
     const auto f = all.value(id);
     if (!f) return false;
     static QHash<QString, QPointer<QDialog>> open;
     auto &d = open[id];
     if (!d) {
-        static const QHash<QString, QString> pics{{"taskbar", "preferences-system"}, {"folders", "folder"}, {"icons", "user-desktop"}, {"sound", "audio-volume-high"}, {"mouse", "input-mouse"}, {"keyboard", "input-keyboard"}, {"date", "preferences-system-time"}, {"region", "preferences-desktop-locale"}, {"startup", "preferences-system"}};
+        static const QHash<QString, QString> pics{{"taskbar", "preferences-system"}, {"folders", "folder"}, {"icons", "user-desktop"}, {"sound", "audio-volume-high"}, {"mouse", "input-mouse"}, {"keyboard", "input-keyboard"}, {"date", "preferences-system-time"}, {"region", "preferences-desktop-locale"}, {"startup", "preferences-system"}, {"mobility", "computer-laptop"}};
         d = f();
         d->setWindowIcon(look::icon(pics[id]));
     }

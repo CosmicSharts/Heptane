@@ -3,7 +3,7 @@ set -euo pipefail
 v=1.0.$(date +%Y%m%d.%H%M) r=/build/pkg b=/build/release lto=ON
 [ "${1:-}" = fast ] && b=/build/desktop lto=OFF
 cmake -S /src/desktop -B $b -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DLTO=$lto > /build/cmake.log
-ninja -C $b > /build/ninja.log || { grep -m9 -E 'error' /build/ninja.log; exit 1; }
+ninja -j4 -C $b > /build/ninja.log || { grep -m9 -E 'error' /build/ninja.log; exit 1; }
 rm -rf $r; mkdir -p $r/DEBIAN
 DESTDIR=$r ninja -C $b install/strip > /build/install.log
 cp -r /build/art/root/. $r/; cp -r /src/system/. $r/

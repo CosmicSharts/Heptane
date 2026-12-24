@@ -442,5 +442,7 @@ void volumeMixer();
 void securityScreen();
 void startConsent();
 void snippingTool();
+void projector();
+int brightness(int set = -1);
 void stickyNotes(bool add = false);
 

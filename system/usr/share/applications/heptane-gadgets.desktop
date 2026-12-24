@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Desktop Gadget Gallery
+Exec=heptane-gadgets gallery
+Icon=heptane-gadgets
+Categories=Heptane-Top;
+Keywords=clock;calendar;weather;cpu;

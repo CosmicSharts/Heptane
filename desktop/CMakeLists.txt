@@ -46,7 +46,7 @@ target_link_libraries(org.heptane.frame PRIVATE look KDecoration3::KDecoration K
 
 add_subdirectory(glass)
 add_subdirectory(splash)
-foreach(part shell apps saver logon setup tools)
+foreach(part shell apps saver gadgets logon setup tools)
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${part}/CMakeLists.txt)
     add_subdirectory(${part})
   endif()

@@ -28,6 +28,7 @@ const QList<ControlPage> &controlPages() {
         {"devices", QT_TRANSLATE_NOOP("Control", "Devices and Printers"), "printer", "hardware", "printer usb mouse keyboard bluetooth"},
         {"hardware", QT_TRANSLATE_NOOP("Control", "Device Manager"), "audio-card", "hardware", "drivers pci usb hardware"},
         {"sound", QT_TRANSLATE_NOOP("Control", "Sound"), "audio-volume-high", "hardware", "speakers microphone volume playback recording"},
+        {"mobility", QT_TRANSLATE_NOOP("Control", "Mobility Center"), "computer-laptop", "hardware", "laptop brightness battery presentation"},
         {"mouse", QT_TRANSLATE_NOOP("Control", "Mouse"), "input-mouse", "hardware", "pointer cursor wheel touchpad speed double click"},
         {"keyboard", QT_TRANSLATE_NOOP("Control", "Keyboard"), "input-keyboard", "hardware", "repeat delay typing"},
         {"programs", QT_TRANSLATE_NOOP("Control", "Programs and Features"), "applications-other", "programs", "uninstall remove change software install"},

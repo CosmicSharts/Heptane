@@ -61,6 +61,7 @@ void idleRules() {
     auto c = KSharedConfig::openConfig(QStringLiteral("heptanerc"));
     c->reparseConfiguration();
     const auto g = settings("Power"), v = settings("Saver");
+    if (g.readEntry("Presenting", false)) return;
     if (const int m = g.readEntry("DisplayOff", 10)) rules[k->addIdleTimeout(m * 60000)] = QStringLiteral("off");
     if (const int m = g.readEntry("Sleep", 30)) rules[k->addIdleTimeout(m * 60000)] = QStringLiteral("sleep");
     if (!v.readEntry("Name", QString()).isEmpty()) rules[k->addIdleTimeout(v.readEntry("Wait", 10) * 60000)] = QStringLiteral("saver");
@@ -113,11 +114,13 @@ static void shortcuts() {
     QObject::connect(KGlobalAccel::self(), &KGlobalAccel::globalShortcutActiveChanged, qApp, [](QAction *a, bool on) {
         if (a->objectName() == u"peek") Windows::self()->peek(on ? QStringList{QStringLiteral("{00000000-0000-0000-0000-000000000000}")} : QStringList());
     });
+    bind("gadgets", QStringLiteral("Gadgets"), {win(Qt::Key_G)}, [] { QProcess::startDetached(QStringLiteral("heptane-gadgets"), {}); });
     bind("lock", QStringLiteral("Lock"), {win(Qt::Key_L)}, [] { Power::lock(); });
     bind("find", QStringLiteral("Search"), {win(Qt::Key_F)}, [] { explore(QUrl::fromLocalFile(QDir::homePath())); });
     bind("system", QStringLiteral("System"), {win(Qt::Key_Pause)}, [] { control(QStringLiteral("system")); });
     bind("ease", QStringLiteral("Ease of Access"), {win(Qt::Key_U)}, [] { control(QStringLiteral("ease")); });
-    bind("project", QStringLiteral("Project"), {win(Qt::Key_P)}, [] { control(QStringLiteral("display")); });
+    bind("project", QStringLiteral("Project"), {win(Qt::Key_P)}, [] { projector(); });
+    bind("mobility", QStringLiteral("Mobility Center"), {win(Qt::Key_X)}, [] { control(QStringLiteral("mobility")); });
     bind("tasks", QStringLiteral("Task Manager"), {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Escape)}, [] { launch(QStringLiteral("heptane-taskmgr.desktop")); });
     bind("security", QStringLiteral("Security"), {QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_Delete)}, [] { securityScreen(); });
     bind("snip", QStringLiteral("Snipping Tool"), {QKeySequence(Qt::META | Qt::SHIFT | Qt::Key_S)}, [] { snippingTool(); });
@@ -172,6 +175,7 @@ int main(int argc, char **argv) {
         startConsent();
         stickyNotes();
         idleRules();
+        if (!KSharedConfig::openConfig(QStringLiteral("heptane-gadgets"))->group(QStringLiteral("Gadgets")).readEntry("List", QStringList()).isEmpty()) QProcess::startDetached(QStringLiteral("heptane-gadgets"), {});
         QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("--user"), QStringLiteral("start"), QStringLiteral("heptane-session.target")});
         if (settings("Sounds").readEntry("Startup", true) && !qEnvironmentVariableIsSet("HEPTANE_RESTARTED")) play(QStringLiteral("desktop-login"));
     });

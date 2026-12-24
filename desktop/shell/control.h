@@ -17,5 +17,6 @@ QLabel *link(const QString &t, std::function<void()> go, const char *color = "#0
 void admin(const QStringList &args, QWidget *w, std::function<void(int, QString)> then = {});
 void applyGlass(const look::Glass &g);
 void idleRules();
+QDialog *mobility();
 void setWallpaper(const QString &file, const QString &how = {});
 Flyout *networkFlyout();

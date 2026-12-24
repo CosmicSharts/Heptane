@@ -444,6 +444,7 @@ void Desktop::menu(QPoint at, int n) {
     });
     m->addSeparator();
     m->addAction(look::icon(QStringLiteral("video-display")), tr("Screen resolution"), [] { control(QStringLiteral("display")); });
+    m->addAction(look::icon(QStringLiteral("heptane-gadgets")), tr("Gadgets"), [] { QProcess::startDetached(QStringLiteral("heptane-gadgets"), {QStringLiteral("gallery")}); });
     m->addAction(look::icon(QStringLiteral("preferences-desktop-theme")), tr("Personalize"), [] { control(QStringLiteral("personalize")); });
     showMenu(m, this, at);
 }
