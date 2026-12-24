@@ -7,6 +7,8 @@ class KDirLister;
 class KFilePreviewGenerator;
 class Nav;
 class Strip;
+class Shelf;
+class BarButton;
 
 class Tiles : public QAbstractScrollArea {
     Q_OBJECT
@@ -43,7 +45,11 @@ private:
     int at(QPoint p) const;
     QList<Group> groups;
     QList<QPair<QRect, Tile>> flat;
-    QList<QPair<QRect, QString>> heads;
+    struct Top { QRect r; QString title; int count; };
+    int topAt(QPoint p) const;
+    QList<Top> heads;
+    QSet<QString> shut;
+    int hotTop = -1;
     QSize cell;
     int icon, hot = -1, now = -1, tall = 0;
 };
@@ -175,6 +181,14 @@ private:
     void organize(QMenu *m);
     void viewMenu(QMenu *m);
     void sortMenu(QMenu *m);
+    void groupMenu(QMenu *m);
+    void arrangeMenu(QMenu *m);
+    void arrange(int by);
+    void gather();
+    void fetch(const QUrl &u, std::function<void()> done);
+    void press(QMouseEvent *e, int group);
+    QString spot(const char *k) const;
+    bool flat() const;
     void columns(int kind);
     void keepColumns();
     void columnMenu(QPoint global);
@@ -199,6 +213,7 @@ private:
     QStackedWidget *stack;
     QWidget *listPage, *library;
     QLabel *libraryName, *libraryNote, *empty;
+    BarButton *arrangeButton;
     QListView *list;
     QTreeView *tree;
     Tiles *tiles;
@@ -210,10 +225,15 @@ private:
     KDirLister *lister;
     Sorted *sorted;
     Hits *results;
+    Shelf *shelf;
+    int arranged = -1;
+    QList<QUrl> held;
+    int scrolled = 0;
+    bool moving = false, listed = false;
+    QPersistentModelIndex hotHead;
     QUrl hunting;
     QTimer spin;
     KFilePreviewGenerator *thumbs;
-    QItemSelectionModel *picks = nullptr;
     Mode mode = Details;
     QList<QUrl> back;
     int at = -1, headed = -1;

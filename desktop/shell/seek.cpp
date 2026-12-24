@@ -458,13 +458,42 @@ static QStringList offers(const QString &key) {
 }
 }
 
+QDate Calendar::day(QPoint q) const {
+    for (int i = 0; i < 42; ++i) if (cell(i).contains(q)) return begin().addDays(i);
+    return {};
+}
+
+void Calendar::paint(QPainter *p, QPoint mouse) const {
+    p->setFont(look::font());
+    if (first.isValid()) for (int i = 0; i < 42; ++i) if (const QDate d = begin().addDays(i); d >= std::min(first, last) && d <= std::max(first, last)) p->fillRect(cell(i), QColor(0xcce8ff));
+    look::month(p, at, month, QDate::currentDate(), mouse);
+}
+
+void Calendar::press(QPoint q) {
+    if (QRect(at, QSize(18, 18)).contains(q)) month = month.addMonths(-1);
+    else if (QRect(at + QPoint(143, 0), QSize(18, 18)).contains(q)) month = month.addMonths(1);
+    else if (const QDate d = day(q); d.isValid()) first = last = d;
+}
+
+bool Calendar::drag(QPoint q) {
+    const QDate d = first.isValid() ? day(q) : QDate();
+    if (d.isValid()) last = d;
+    return d.isValid();
+}
+
+bool Calendar::picked(QDate *a, QDate *b) {
+    if (!first.isValid()) return false;
+    *a = std::min(first, last), *b = std::max(first, last);
+    first = last = {};
+    return true;
+}
+
 class Hints : public QWidget {
 public:
     explicit Hints(SearchBox *b) : QWidget(b, Qt::ToolTip | Qt::FramelessWindowHint), box(b) {
         setMouseTracking(true);
         setAttribute(Qt::WA_ShowWithoutActivating);
         setProperty("shadow", true);
-        month = QDate(QDate::currentDate().year(), QDate::currentDate().month(), 1);
     }
     void fill() {
         rows.clear(), hot = -1;
@@ -479,7 +508,7 @@ public:
             QStringList l = e.key == u"type" || e.key == u"ext" ? box->types ? box->types() : QStringList() : seek::offers(e.key);
             l.removeIf([&](const QString &s) { return !s.startsWith(p, Qt::CaseInsensitive); });
             if (e.key.contains(u"date") || e.key == u"modified" || e.key == u"created")
-                if (p.isEmpty()) dated = true, add(Head, tr("Select a date or date range:"), {}, 20), calendar = {(w - 161) / 2, y + 2}, y += 28 + 7 * 15 + 10;
+                if (p.isEmpty()) dated = true, add(Head, tr("Select a date or date range:"), {}, 20), calendar.at = {(w - Calendar::Size.width()) / 2, y + 2}, y += Calendar::Size.height() + 10;
             for (const auto &s : l.mid(0, 14)) {
                 const QString v = s.section(QStringLiteral(" ("), 0, 0).toLower();
                 add(Value, s, (e.key == u"kind" ? u"=" : e.key == u"type" || e.key == u"ext" ? u"=" : u"") + v, 20);
@@ -549,33 +578,23 @@ protected:
             p.setPen(QColor(r.kind == Head ? 0x6d6d6d : r.kind == Link ? i == hot ? 0x3399ff : 0x0066cc : 0));
             p.drawText(r.kind == Link ? r.r : r.r.adjusted(7, 0, -6, 0), Qt::AlignVCenter, p.fontMetrics().elidedText(r.text, Qt::ElideRight, width() - 16));
         }
-        if (!dated) return;
-        p.setFont(look::font());
-        if (first.isValid()) for (int i = 0; i < 42; ++i) if (const QDate d = begin().addDays(i); d >= std::min(first, last) && d <= std::max(first, last)) p.fillRect(cell(i), QColor(0xcce8ff));
-        look::month(&p, calendar, month, QDate::currentDate(), mapFromGlobal(QCursor::pos()));
+        if (dated) calendar.paint(&p, mapFromGlobal(QCursor::pos()));
     }
     void mouseMoveEvent(QMouseEvent *e) override {
         const QPoint q = e->position().toPoint();
         const int was = std::exchange(hot, -1);
         for (int i = 0; i < rows.size(); ++i) if (rows[i].r.contains(q) && rows[i].kind != Head) hot = i;
         setCursor(hot >= 0 && rows[hot].kind == Link ? Qt::PointingHandCursor : Qt::ArrowCursor);
-        if (dated && e->buttons() && first.isValid()) if (const QDate d = day(q); d.isValid()) last = d;
+        if (dated && e->buttons()) calendar.drag(q);
         if (hot != was || dated) update();
     }
     void mousePressEvent(QMouseEvent *e) override {
-        const QPoint q = e->position().toPoint();
-        if (!dated) return;
-        if (QRect(calendar, QSize(18, 18)).contains(q)) month = month.addMonths(-1);
-        else if (QRect(calendar + QPoint(143, 0), QSize(18, 18)).contains(q)) month = month.addMonths(1);
-        else first = last = day(q);
-        update();
+        if (dated) calendar.press(e->position().toPoint()), update();
     }
     void mouseReleaseEvent(QMouseEvent *) override {
-        if (dated && first.isValid()) {
+        if (QDate a, b; dated && calendar.picked(&a, &b)) {
             QString f = QLocale().dateFormat(QLocale::ShortFormat);
             if (!f.contains(u"yyyy")) f.replace(QLatin1String("yy"), QLatin1String("yyyy"));
-            const QDate a = std::min(first, last), b = std::max(first, last);
-            first = last = {};
             return pick({Value, {}, a == b ? a.toString(f) : a.toString(f) + QStringLiteral(" .. ") + b.toString(f), {}});
         }
         if (hot >= 0) pick(Row(rows[hot]));
@@ -583,12 +602,6 @@ protected:
     void leaveEvent(QEvent *) override { hot = -1, update(); }
 
 private:
-    QDate begin() const { return month.addDays(-((month.dayOfWeek() - QLocale().firstDayOfWeek() + 7) % 7)); }
-    QRect cell(int i) const { return {calendar.x() + i % 7 * 23, calendar.y() + 43 + i / 7 * 15, 23, 15}; }
-    QDate day(QPoint q) const {
-        for (int i = 0; i < 42; ++i) if (cell(i).contains(q)) return begin().addDays(i);
-        return {};
-    }
     void pick(const Row &r) {
         const QString t = box->text();
         box->setFocus();
@@ -604,8 +617,7 @@ private:
     QList<Row> rows;
     int hot = -1;
     bool dated = false;
-    QPoint calendar;
-    QDate month, first, last;
+    Calendar calendar;
 };
 
 SearchBox::SearchBox(QWidget *parent) : QLineEdit(parent), hints(new Hints(this)) {

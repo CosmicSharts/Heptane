@@ -29,6 +29,21 @@ void forget();
 
 class Hints;
 
+struct Calendar {
+    QPoint at;
+    QDate month = QDate(QDate::currentDate().year(), QDate::currentDate().month(), 1), first, last;
+    static constexpr QSize Size{161, 28 + 7 * 15};
+    void paint(QPainter *p, QPoint mouse) const;
+    void press(QPoint q);
+    bool drag(QPoint q);
+    bool picked(QDate *a, QDate *b);
+
+private:
+    QDate begin() const { return month.addDays(-((month.dayOfWeek() - QLocale().firstDayOfWeek() + 7) % 7)); }
+    QRect cell(int i) const { return {at.x() + i % 7 * 23, at.y() + 43 + i / 7 * 15, 23, 15}; }
+    QDate day(QPoint q) const;
+};
+
 class SearchBox : public QLineEdit {
 public:
     explicit SearchBox(QWidget *parent);
