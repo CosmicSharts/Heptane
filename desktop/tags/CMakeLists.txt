@@ -1,0 +1,6 @@
+find_package(KF6 REQUIRED COMPONENTS Archive)
+pkg_check_modules(AV REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil)
+pkg_check_modules(EXIV REQUIRED IMPORTED_TARGET exiv2)
+add_executable(tags main.cpp)
+target_link_libraries(tags PRIVATE Qt6::Core KF6::Archive PkgConfig::AV PkgConfig::EXIV)
+install(TARGETS tags DESTINATION lib/heptane)

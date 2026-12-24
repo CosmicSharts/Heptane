@@ -1,5 +1,6 @@
 #include "shelf.h"
 #include "explorer.h"
+#include "tags.h"
 #include <KDirModel>
 
 static KFileItem file(const QModelIndex &x) { return x.data(KDirModel::FileItemRole).value<KFileItem>(); }
@@ -61,6 +62,11 @@ void Shelf::fold(int g) {
     endResetModel();
 }
 
+void Shelf::again() {
+    const auto media = [](int c) { return c >= tags::Track && c != Flat; };
+    if (media(by) || std::ranges::any_of(only.keys(), media)) reset();
+}
+
 void Shelf::foldAll(bool on) {
     beginResetModel();
     shut.clear();
@@ -118,7 +124,8 @@ QItemSelection Shelf::items(int g) const {
 
 QModelIndex Shelf::to(const QModelIndex &i) const {
     if (!i.isValid() || !source) return {};
-    return plain() ? source->index(i.row(), i.column()) : lines[i.row()].row < 0 ? QModelIndex() : source->index(lines[i.row()].row, i.column());
+    const int c = i.column() < KDirModel::ColumnCount ? i.column() : 0;
+    return plain() ? source->index(i.row(), c) : lines[i.row()].row < 0 ? QModelIndex() : source->index(lines[i.row()].row, c);
 }
 
 QModelIndex Shelf::from(const QModelIndex &i) const {
@@ -127,7 +134,7 @@ QModelIndex Shelf::from(const QModelIndex &i) const {
     return r < 0 ? QModelIndex() : index(r, i.column());
 }
 
-int Shelf::columnCount(const QModelIndex &) const { return KDirModel::ColumnCount; }
+int Shelf::columnCount(const QModelIndex &) const { return tags::End; }
 
 Qt::ItemFlags Shelf::flags(const QModelIndex &i) const {
     if (!i.isValid()) return Qt::ItemIsDropEnabled;
@@ -138,6 +145,7 @@ Qt::ItemFlags Shelf::flags(const QModelIndex &i) const {
 QVariant Shelf::data(const QModelIndex &i, int role) const {
     if (!i.isValid()) return {};
     if (!plain() && lines[i.row()].row < 0) return role == Head ? QVariant(lines[i.row()].group + 1) : role == Qt::DisplayRole && !i.column() ? QVariant(groups[lines[i.row()].group].title) : QVariant();
+    if (i.column() >= KDirModel::ColumnCount && role != KDirModel::FileItemRole) return role == Qt::DisplayRole ? QVariant(Sorted::field(file(to(i)), i.column(), kind)) : QVariant();
     return role == Head ? QVariant() : to(i).data(role);
 }
 
@@ -151,11 +159,13 @@ QMimeData *Shelf::mimeData(const QModelIndexList &l) const {
 
 bool Shelf::dated(int by, int kind) {
     using K = KDirModel;
-    return by == K::ModifiedTime || by == K::Group || (by == K::Permissions && kind == Sorted::Plain) || (by == K::Owner && kind == Sorted::Bin) || by == Month || by == Day || by == Year;
+    return by == K::ModifiedTime || by == K::Group || (by == K::Permissions && kind == Sorted::Plain) || (by == K::Owner && kind == Sorted::Bin) || by == tags::Taken || by == Month || by == Day || by == Year;
 }
 
 QDateTime Shelf::when(const KFileItem &f, int by, int kind) {
     using K = KDirModel;
+    if (by == tags::Taken) return tags::taken(f);
+    if (by == Month || by == Day || by == Year) if (const auto t = tags::taken(f); t.isValid()) return t;
     return by == K::Owner && kind == Sorted::Bin ? files::buried(f) : f.time(by == K::Group ? KFileItem::CreationTime : by == K::Permissions ? KFileItem::AccessTime : KFileItem::ModificationTime);
 }
 
@@ -203,6 +213,7 @@ Shelf::Key Shelf::key(const KFileItem &f, int by, int kind) {
         for (int i = 0; i < 6; ++i) if (f.size() < steps[i].first) return {i, steps[i].second};
         return {6, tr("Gigantic (> 128 MB)")};
     }
+    if (by >= tags::Track) return tags::key(f, by);
     const QString t = Sorted::field(f, by, kind);
     return t.isEmpty() ? none() : Key{0, t};
 }

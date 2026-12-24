@@ -1,4 +1,5 @@
 #include "explorer.h"
+#include "tags.h"
 #include "shelf.h"
 #include "../lib/paths.h"
 #include <KApplicationTrader>
@@ -1061,7 +1062,8 @@ QString Sorted::heading(int column, int kind) {
     case KDirModel::Permissions: return bin ? Explorer::tr("Original Location") : kind == Found ? Explorer::tr("Folder path") : Explorer::tr("Date accessed");
     case KDirModel::Owner: return bin ? Explorer::tr("Date Deleted") : Explorer::tr("Owner");
     case KDirModel::Group: return Explorer::tr("Date created");
-    default: return Explorer::tr("Name");
+    case KDirModel::Name: return Explorer::tr("Name");
+    default: return tags::heading(column);
     }
 }
 
@@ -1074,7 +1076,8 @@ QString Sorted::field(const KFileItem &f, int column, int kind) {
     case KDirModel::Permissions: return bin ? files::origin(f) : kind == Found ? files::shown(f.url().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash)) : brief(f.time(KFileItem::AccessTime));
     case KDirModel::Owner: return bin ? brief(files::buried(f)) : f.user();
     case KDirModel::Group: return brief(f.time(KFileItem::CreationTime));
-    default: return files::title(f);
+    case KDirModel::Name: return files::title(f);
+    default: return tags::text(tags::of(f), column);
     }
 }
 
@@ -1096,7 +1099,8 @@ int Sorted::compare(const KFileItem &x, const KFileItem &y, int c, int kind) {
     const auto order = [](const auto &a, const auto &b) { return a < b ? -1 : b < a ? 1 : 0; };
     using F = KFileItem;
     int d = 0;
-    if (c == KDirModel::Size) d = x.isDir() ? 0 : order(x.size(), y.size());
+    if (c >= tags::Track) d = tags::compare(x, y, c);
+    else if (c == KDirModel::Size) d = x.isDir() ? 0 : order(x.size(), y.size());
     else if (c == KDirModel::ModifiedTime) d = order(x.time(F::ModificationTime), y.time(F::ModificationTime));
     else if (c == KDirModel::Group) d = order(x.time(F::CreationTime), y.time(F::CreationTime));
     else if (c == KDirModel::Permissions && kind == Plain) d = order(x.time(F::AccessTime), y.time(F::AccessTime));
@@ -1105,10 +1109,17 @@ int Sorted::compare(const KFileItem &x, const KFileItem &y, int c, int kind) {
     return d ? d : by.compare(called(x), called(y));
 }
 
+void Sorted::sort(int c, Qt::SortOrder o) {
+    const bool same = by == c || c < 0;
+    if (c >= 0) by = c;
+    KDirSortFilterProxyModel::sort(c >= KDirModel::ColumnCount ? 0 : c, o);
+    if (!same) invalidate();
+}
+
 bool Sorted::subSortLessThan(const QModelIndex &a, const QModelIndex &b) const {
     const auto x = a.data(KDirModel::FileItemRole).value<KFileItem>(), y = b.data(KDirModel::FileItemRole).value<KFileItem>();
     if (x.isDir() != y.isDir()) return x.isDir() == (sortOrder() == Qt::AscendingOrder);
-    return compare(x, y, a.column(), kind) < 0;
+    return compare(x, y, by, kind) < 0;
 }
 
 Hits::Hits(QObject *parent) : QAbstractTableModel(parent) {
@@ -1277,6 +1288,11 @@ Explorer::Explorer(const QUrl &start) {
     auto *v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);
+    connect(tags::news(), &tags::News::read, this, [this] {
+        if (!isVisible() || !files()) return;
+        if (tree->header()->sortIndicatorSection() >= tags::Track) flat() ? results->sort(tree->header()->sortIndicatorSection(), tree->header()->sortIndicatorOrder()) : sorted->invalidate();
+        shelf->again(), view()->viewport()->update(), footer.start();
+    });
     strip = new Strip(this);
     bar = new CommandBar(this);
     menu = new QMenuBar(this);
@@ -1517,7 +1533,10 @@ void Explorer::everywhere(bool on) {
     auto g = settings("Explorer");
     for (const auto &k : g.keyList()) if (k.startsWith(QLatin1String("View:")) || k.startsWith(QLatin1String("Sort:")) || k.startsWith(QLatin1String("Group:"))) g.deleteEntry(k);
     if (on) g.writeEntry("DefaultView", int(mode)), g.writeEntry("DefaultSort", QList<int>{tree->header()->sortIndicatorSection(), int(tree->header()->sortIndicatorOrder())}), keepColumns();
-    else g.deleteEntry("DefaultView"), g.deleteEntry("DefaultSort"), g.deleteEntry("Columns"), headed = -1;
+    else {
+        g.deleteEntry("DefaultView"), g.deleteEntry("DefaultSort"), headed = -1;
+        for (int i = 0; i < 6; ++i) g.deleteEntry(QStringLiteral("Columns%1").arg(i));
+    }
     g.sync();
 }
 
@@ -1609,7 +1628,8 @@ void Explorer::columnChoice() {
     auto *h = tree->header();
     for (int i = 0; i < h->count(); ++i) {
         const int c = h->logicalIndex(i);
-        auto *x = new QListWidgetItem(sorted->headerData(c, Qt::Horizontal, Qt::DisplayRole).toString(), l);
+        if (headed == Sorted::Bin && c >= tags::Track) continue;
+        auto *x = new QListWidgetItem(Sorted::heading(c, headed), l);
         x->setData(Qt::UserRole, c), x->setCheckState(h->isSectionHidden(c) ? Qt::Unchecked : Qt::Checked);
         if (c == KDirModel::Name) x->setFlags(x->flags() & ~Qt::ItemIsEnabled);
     }
@@ -1763,10 +1783,11 @@ void Explorer::reload() {
 
 static const QList<QPair<int, const char *>> &arrangements(const QUrl &u) {
     using K = KDirModel;
-    static const QList<QPair<int, const char *>> pictures{{Shelf::None, "Folder"}, {Shelf::Month, "Month"}, {Shelf::Day, "Day"}}, videos{{Shelf::None, "Folder"}, {Shelf::Year, "Year"}, {K::Type, "Type"}, {Shelf::Flat, "Name"}},
-        others{{Shelf::None, "Folder"}, {K::ModifiedTime, "Date modified"}, {K::Type, "Type"}, {Shelf::Flat, "Name"}};
+    static const QList<QPair<int, const char *>> pictures{{Shelf::None, "Folder"}, {Shelf::Month, "Month"}, {Shelf::Day, "Day"}, {tags::Words, "Tag"}}, videos{{Shelf::None, "Folder"}, {Shelf::Year, "Year"}, {K::Type, "Type"}, {tags::Length, "Length"}, {Shelf::Flat, "Name"}},
+        music{{Shelf::None, "Folder"}, {tags::Album, "Album"}, {tags::Artist, "Artist"}, {Shelf::Flat, "Song"}, {tags::Genre, "Genre"}, {tags::Length, "Length"}},
+        others{{Shelf::None, "Folder"}, {tags::Authors, "Author"}, {K::ModifiedTime, "Date modified"}, {tags::Words, "Tag"}, {K::Type, "Type"}, {Shelf::Flat, "Name"}};
     const QString p = u.toLocalFile();
-    return p == QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) ? pictures : p == QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) ? videos : others;
+    return p == QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) ? pictures : p == QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) ? videos : p == QStandardPaths::writableLocation(QStandardPaths::MusicLocation) ? music : others;
 }
 
 void Explorer::place(const QUrl &u, bool focus) {
@@ -1843,8 +1864,8 @@ void Explorer::place(const QUrl &u, bool focus) {
     if (!rootWatch.directories().isEmpty()) rootWatch.removePath(QStringLiteral("/"));
     if (top) rootWatch.addPath(p);
     model->openUrl(u);
-    columns(u.scheme() == u"trash" ? Sorted::Bin : Sorted::Plain);
-    const auto order = settings("Explorer").readEntry(spot("Sort:"), settings("Explorer").readEntry("DefaultSort", QList<int>{KDirModel::Name, Qt::AscendingOrder}));
+    columns(u.scheme() == u"trash" ? int(Sorted::Bin) : music());
+    const auto order = settings("Explorer").readEntry(spot("Sort:"), settings("Explorer").readEntry("DefaultSort", QList<int>{arranged == tags::Album ? int(tags::Track) : int(KDirModel::Name), Qt::AscendingOrder}));
     if (order.size() == 2) {
         const int was = std::exchange(headed, -1);
         tree->sortByColumn(order[0], Qt::SortOrder(order[1]));
@@ -2159,23 +2180,36 @@ void Explorer::groupMenu(QMenu *m) {
     m->addAction(tr("More..."), this, &Explorer::columnChoice);
 }
 
-static const char *const headers[] = {"Columns", "BinColumns", "SearchColumns"};
+int Explorer::music() const {
+    const QString p = url.toLocalFile() + u'/';
+    for (int n = 3; auto l : {QStandardPaths::MusicLocation, QStandardPaths::PicturesLocation, QStandardPaths::MoviesLocation}) {
+        if (p.startsWith(QStandardPaths::writableLocation(l) + u'/')) return n;
+        ++n;
+    }
+    return Sorted::Plain;
+}
 
-void Explorer::columns(int kind) {
-    if (headed == kind) return;
+static QString headers(int set) { return QStringLiteral("Columns%1").arg(set); }
+
+void Explorer::columns(int set) {
+    if (headed == set) return;
+    const int kind = set > Sorted::Found ? int(Sorted::Plain) : set;
     keepColumns();
     headed = -1;
     if (kind != Sorted::Found) sorted->setKind(kind);
     shelf->kind = kind;
     auto *h = tree->header();
-    const QByteArray s = QByteArray::fromBase64(settings("Explorer").readEntry(headers[kind], QByteArray()));
+    const QByteArray s = QByteArray::fromBase64(settings("Explorer").readEntry(headers(set), QByteArray()));
     if (s.isEmpty() || !h->restoreState(s)) {
         using K = KDirModel;
         static const QList<QPair<int, int>> sets[] = {{{K::Name, 260}, {K::ModifiedTime, 140}, {K::Type, 130}, {K::Size, 90}},
                                                       {{K::Name, 200}, {K::Permissions, 220}, {K::Owner, 140}, {K::Size, 80}, {K::Type, 140}, {K::ModifiedTime, 140}},
-                                                      {{K::Name, 220}, {K::ModifiedTime, 140}, {K::Type, 130}, {K::Size, 80}, {K::Permissions, 240}}};
+                                                      {{K::Name, 220}, {K::ModifiedTime, 140}, {K::Type, 130}, {K::Size, 80}, {K::Permissions, 240}},
+                                                      {{K::Name, 220}, {tags::Track, 40}, {tags::Title, 150}, {tags::Artist, 140}, {tags::Album, 140}},
+                                                      {{K::Name, 220}, {tags::Taken, 140}, {tags::Words, 120}, {K::Size, 80}, {tags::Dimensions, 100}},
+                                                      {{K::Name, 240}, {K::ModifiedTime, 140}, {K::Type, 120}, {K::Size, 80}, {tags::Length, 70}}};
         for (int c = 0; c < h->count(); ++c) h->hideSection(c);
-        for (int v = 0; const auto &[c, w] : sets[kind]) h->showSection(c), h->resizeSection(c, w), h->moveSection(h->visualIndex(c), v++);
+        for (int v = 0; const auto &[c, w] : sets[set]) h->showSection(c), h->resizeSection(c, w), h->moveSection(h->visualIndex(c), v++);
     }
     if (kind != Sorted::Bin) {
         using K = KDirModel;
@@ -2184,13 +2218,13 @@ void Explorer::columns(int kind) {
             if (const int over = h->length() - tree->viewport()->width(); over > 0) h->resizeSection(part, std::max(150, h->sectionSize(part) - over));
         });
     }
-    headed = kind;
+    headed = set;
 }
 
 void Explorer::keepColumns() {
     if (headed < 0) return;
     auto g = settings("Explorer");
-    g.writeEntry(headers[headed], tree->header()->saveState().toBase64());
+    g.writeEntry(headers(headed), tree->header()->saveState().toBase64());
 }
 
 void Explorer::columnMenu(QPoint at) {
@@ -2201,7 +2235,7 @@ void Explorer::columnMenu(QPoint at) {
     m->addAction(tr("Size All Columns to Fit"), this, [=, this] { for (int c = 0; c < h->count(); ++c) if (!h->isSectionHidden(c)) tree->resizeColumnToContents(c); });
     m->addSeparator();
     using K = KDirModel;
-    for (int c : headed == Sorted::Bin ? QList<int>{K::Name, K::Permissions, K::Owner, K::Size, K::Type, K::ModifiedTime, K::Group} : QList<int>{K::Name, K::ModifiedTime, K::Type, K::Size, K::Group, K::Permissions, K::Owner}) {
+    for (int c : headed == Sorted::Bin ? QList<int>{K::Name, K::Permissions, K::Owner, K::Size, K::Type, K::ModifiedTime, K::Group} : QList<int>{K::Name, K::ModifiedTime, K::Type, K::Size, K::Group, K::Permissions, K::Owner} + (headed == 3 ? QList<int>{tags::Track, tags::Title, tags::Artist, tags::Album, tags::Genre, tags::Year, tags::Length, tags::Rate} : headed == 4 ? QList<int>{tags::Taken, tags::Words, tags::Dimensions, tags::Camera} : headed == 5 ? QList<int>{tags::Length, tags::Dimensions} : QList<int>{tags::Authors, tags::Words, tags::Title})) {
         auto *a = m->addAction(Sorted::heading(c, headed));
         a->setCheckable(true), a->setChecked(!h->isSectionHidden(c)), a->setEnabled(c != K::Name);
         connect(a, &QAction::toggled, this, [=, this](bool on) {
@@ -2210,6 +2244,8 @@ void Explorer::columnMenu(QPoint at) {
             keepColumns();
         });
     }
+    m->addSeparator();
+    m->addAction(tr("More..."), this, &Explorer::columnChoice);
     showMenu(m, this, mapFromGlobal(at));
 }
 
@@ -2336,8 +2372,7 @@ void Explorer::details() {
         f->facts << qMakePair(tr("Date modified:"), when(i.time(KFileItem::ModificationTime)));
         if (!i.isDir()) f->facts << qMakePair(tr("Size:"), files::bytes(qint64(i.size())));
         if (i.time(KFileItem::CreationTime).isValid()) f->facts << qMakePair(tr("Date created:"), when(i.time(KFileItem::CreationTime)));
-        if (i.mimetype().startsWith(u"image/") && i.isLocalFile())
-            if (const QSize s = QImageReader(i.localPath()).size(); s.isValid()) f->facts << qMakePair(tr("Dimensions:"), QStringLiteral("%1 x %2").arg(s.width()).arg(s.height()));
+        f->facts = tags::facts(i) + f->facts;
     } else {
         f->picture = look::pixmap(look::icon(QStringLiteral("edit-copy")), 48, this);
         f->title = tr("%1 items selected").arg(QLocale().toString(l.size()));

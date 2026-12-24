@@ -79,8 +79,9 @@ public:
     void setKind(int k) { kind = k, invalidate(), Q_EMIT headerDataChanged(Qt::Horizontal, 0, columnCount() - 1); }
     static QString field(const KFileItem &f, int column, int kind);
     static QString heading(int column, int kind);
+    void sort(int column, Qt::SortOrder order) override;
     static int compare(const KFileItem &a, const KFileItem &b, int column, int kind);
-    int kind = Plain;
+    int kind = Plain, by = 0;
 
 protected:
     bool subSortLessThan(const QModelIndex &a, const QModelIndex &b) const override;
@@ -189,7 +190,8 @@ private:
     void press(QMouseEvent *e, int group);
     QString spot(const char *k) const;
     bool flat() const;
-    void columns(int kind);
+    void columns(int set);
+    int music() const;
     void keepColumns();
     void columnMenu(QPoint global);
     void showTiles();

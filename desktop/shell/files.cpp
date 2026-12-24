@@ -1,3 +1,5 @@
+#include "tags.h"
+#include <QStyledItemDelegate>
 #include "seek.h"
 #include "../lib/paths.h"
 #include <KApplicationTrader>
@@ -175,9 +177,8 @@ QString tip(const KFileItem &i) {
         return tr("Location: %1").arg(to);
     }
     QStringList l{tr("Item type: %1").arg(type(i))};
-    if (i.mimetype().startsWith(u"image/") && i.isLocalFile()) {
-        if (const QSize s = QImageReader(i.localPath()).size(); s.isValid()) l << tr("Dimensions: %1 x %2").arg(s.width()).arg(s.height());
-    } else l << tr("Date modified: %1").arg(brief(i.time(KFileItem::ModificationTime)));
+    if (const auto facts = tags::facts(i, 150).mid(0, 4); !facts.isEmpty()) for (const auto &[k, v] : facts) l << k + u' ' + v.left(80);
+    else l << tr("Date modified: %1").arg(brief(i.time(KFileItem::ModificationTime)));
     if (option("TipSize", true)) l << tr("Size: %1").arg(bytes(qint64(i.size())));
     return l.join(u'\n');
 }
@@ -708,6 +709,56 @@ void itemMenu(QMenu *m, const KFileItemList &items, QWidget *w, std::function<vo
 static QString when(const QDateTime &t) { return t.isValid() ? QLocale().toString(t, QStringLiteral("dddd, MMMM d, yyyy, h:mm:ss AP")) : QString(); }
 static QString exactly(qint64 n) { return QStringLiteral("%1 (%2 bytes)").arg(bytes(n), QLocale().toString(n)); }
 
+class Lined : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    QSize sizeHint(const QStyleOptionViewItem &o, const QModelIndex &x) const override { return {QStyledItemDelegate::sizeHint(o, x).width(), 19}; }
+    void paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &x) const override {
+        if (!x.data(Qt::UserRole).toBool()) return QStyledItemDelegate::paint(p, o, x);
+        const QString t = x.data().toString();
+        p->setPen(QColor(0x1e3287));
+        p->drawText(o.rect.adjusted(3, 0, 0, 0), Qt::AlignVCenter, t);
+        const int a = x.column() ? o.rect.left() : o.rect.left() + 9 + p->fontMetrics().horizontalAdvance(t);
+        p->fillRect(QRect(QPoint(a, o.rect.center().y() + 1), QPoint(o.rect.right() - (x.column() ? 4 : 0), o.rect.center().y() + 1)), QColor(0xdadada));
+    }
+};
+
+static QWidget *particulars(const KFileItem &i) {
+    auto *w = new QWidget;
+    auto *v = new QVBoxLayout(w);
+    v->setContentsMargins(11, 11, 11, 11);
+    auto *t = new QTreeWidget;
+    v->addWidget(t);
+    t->setRootIsDecorated(false), t->setUniformRowHeights(true);
+    t->setHeaderLabels({tr("Property"), tr("Value")});
+    t->setItemDelegate(new Lined(t));
+    const auto k = tags::of(i, 400);
+    const auto when = [](const QDateTime &d) { return d.isValid() ? brief(d) : QString(); };
+    auto part = [&](const QString &head, const tags::Facts &l) {
+        if (std::ranges::none_of(l, [](const auto &x) { return !x.second.isEmpty(); })) return;
+        auto *h = new QTreeWidgetItem(t, {head});
+        h->setData(0, Qt::UserRole, true), h->setData(1, Qt::UserRole, true), h->setFlags(Qt::ItemIsEnabled);
+        for (const auto &[a, b] : l) if (!b.isEmpty()) (new QTreeWidgetItem(t, {a, b}))->setToolTip(1, b);
+    };
+    auto of = [&](std::initializer_list<int> l) {
+        tags::Facts r;
+        for (int f : l) r << qMakePair(tags::heading(f), tags::text(k, f));
+        return r;
+    };
+    const QString size = k.value(tags::Dimensions);
+    const bool film = i.mimetype().startsWith(u"video/");
+    part(tr("Description"), of({tags::Title, tags::Words}));
+    part(tr("Origin"), of({tags::Authors, tags::Taken}));
+    if (film) part(tr("Video"), of({tags::Length}) + tags::Facts{{tr("Frame width"), size.section(u' ', 0, 0)}, {tr("Frame height"), size.section(u' ', 2, 2)}} + of({tags::Frames}));
+    else part(tr("Image"), of({tags::Dimensions}) + (size.isEmpty() ? tags::Facts() : tags::Facts{{tr("Width"), tr("%1 pixels").arg(size.section(u' ', 0, 0))}, {tr("Height"), tr("%1 pixels").arg(size.section(u' ', 2, 2))}}));
+    part(tr("Camera"), of({tags::Camera, tags::Stop, tags::Exposure, tags::Iso, tags::Focal}));
+    part(tr("Media"), of({tags::Artist, tags::AlbumArtist, tags::Album, tags::Year, tags::Track, tags::Genre}) + (film ? tags::Facts() : of({tags::Length})));
+    part(tr("Audio"), of({tags::Rate}));
+    part(tr("File"), {{tr("Name"), i.name()}, {tr("Type"), type(i)}, {tr("Folder path"), shown(i.url().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash))}, {tr("Size"), bytes(qint64(i.size()))}, {tr("Date created"), when(i.time(KFileItem::CreationTime))}, {tr("Date modified"), when(i.time(KFileItem::ModificationTime))}, {tr("Owner"), i.user()}, {tr("Computer"), QSysInfo::machineHostName().toUpper() + tr(" (this computer)")}});
+    t->setColumnWidth(0, 125);
+    return w;
+}
+
 void properties(const QList<QUrl> &urls, QWidget *w) {
     if (urls.isEmpty()) return;
     const bool bin = urls.first().scheme() == u"trash";
@@ -833,6 +884,7 @@ void properties(const QList<QUrl> &urls, QWidget *w) {
     }
 
     if (one && i.isLocalFile()) {
+        QWidget *sheet = nullptr;
         auto *w = new QWidget;
         auto *l = new QVBoxLayout(w);
         l->setContentsMargins(11, 11, 11, 11);
@@ -856,9 +908,11 @@ void properties(const QList<QUrl> &urls, QWidget *w) {
             });
         }
         t->resizeColumnToContents(0);
+        if (!i.isDir() && !app) sheet = particulars(i);
         l->addWidget(new QLabel(tr("Object name:  %1").arg(shown(i.url()))));
         l->addWidget(t);
         tabs->addTab(w, tr("Security"));
+        if (sheet) tabs->addTab(sheet, tr("Details"));
     }
 
     auto *b = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::Apply);

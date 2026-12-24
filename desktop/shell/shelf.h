@@ -19,6 +19,7 @@ public:
     void filter(int column, const Sieve &s);
     void fold(int g);
     void foldAll(bool on);
+    void again();
     int count() const;
     bool grouped() const { return by != None && by != Flat; }
     bool folded(int g) const { return shut.contains(groups[g].title); }
