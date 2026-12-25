@@ -1,8 +1,8 @@
-[Heptane](../README.md) · [Install](INSTALL.md) · [Tour](TOUR.md) · [Shortcuts](SHORTCUTS.md) · [Build](BUILD.md)
+[Heptane](../README.md) · [Install](INSTALL.md) · [Features](FEATURES.md) · [Tour](TOUR.md) · [Shortcuts](SHORTCUTS.md) · [Build](BUILD.md)
 
 # Picture tour
 
-All screenshots are of version 1.0.1, except the one of Firefox, which is from an earlier build. The person, files and music in them are made up. Click a picture to see it full size.
+The person, files and music in them are made up. Click a picture to see it full size.
 
 ## Logging on
 

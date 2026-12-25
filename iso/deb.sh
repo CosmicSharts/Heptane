@@ -3,6 +3,7 @@ set -euo pipefail
 v=1.0.$(date +%Y%m%d.%H%M) r=/build/pkg b=/build/release lto=ON
 [ "${1:-}" = fast ] && b=/build/desktop lto=OFF
 cmake -S /src/desktop -B $b -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DLTO=$lto > /build/cmake.log
+python3 /src/iso/check-gtk.py source
 ninja -j4 -C $b > /build/ninja.log || { grep -m9 -E 'error' /build/ninja.log; exit 1; }
 rm -rf $r; mkdir -p $r/DEBIAN
 DESTDIR=$r ninja -C $b install/strip > /build/install.log
@@ -19,7 +20,7 @@ ln -sf /usr/bin/heptane-logon $r/usr/lib/x86_64-linux-gnu/libexec/kscreenlocker_
 cd /build && mkdir -p sub/debian && cd sub
 printf 'Source: heptane\n\nPackage: heptane-desktop\nArchitecture: amd64\n' > debian/control
 libs=$(find $r/usr -type f \( -path '*/bin/*' -o -path '*/lib/heptane/*' -o -name '*.so*' \) -exec sh -c 'file -b "$1" | grep -q ELF && echo "$1"' _ {} \; | xargs dpkg-shlibdeps --ignore-missing-info -O 2> /dev/null | sed 's/^shlibs:Depends=//')
-need='kwin-wayland, kwin-common, xwayland, qt6-wayland, qml6-module-org-kde-kirigami, qml6-module-qtquick, qml6-module-qtquick-window, greetd, plymouth, kio6, kio-extras, xdg-desktop-portal, dbus-user-session, polkitd, pkexec, accountsservice, udisks2, upower, power-profiles-daemon, network-manager, pipewire-pulse, wireplumber, pulseaudio-utils, libarchive-tools, xdg-utils, libkf6config-bin, hicolor-icon-theme, adwaita-icon-theme, oxygen-icon-theme, fonts-comic-neue, fonts-dejavu-mono, fonts-inconsolata, fonts-liberation, fonts-crosextra-carlito, fonts-crosextra-caladea, fonts-noto-core, fonts-noto-color-emoji, fonts-symbola, gsettings-desktop-schemas, dconf-gsettings-backend, libglib2.0-bin, qt6-svg-plugins, qt6-image-formats-plugins, kimageformat6-plugins, ufw, earlyoom, systemd-zram-generator'
+need='kwin-wayland, kwin-common, xwayland, qt6-wayland, qml6-module-org-kde-kirigami, qml6-module-qtquick, qml6-module-qtquick-window, greetd, plymouth, kio6, kio-extras, xdg-desktop-portal, xdg-desktop-portal-kde, dbus-user-session, polkitd, pkexec, accountsservice, udisks2, upower, power-profiles-daemon, network-manager, pipewire-pulse, wireplumber, pulseaudio-utils, libarchive-tools, xdg-utils, libkf6config-bin, hicolor-icon-theme, adwaita-icon-theme, oxygen-icon-theme, fonts-comic-neue, fonts-dejavu-mono, fonts-inconsolata, fonts-liberation, fonts-crosextra-carlito, fonts-crosextra-caladea, fonts-noto-core, fonts-noto-color-emoji, fonts-symbola, gsettings-desktop-schemas, dconf-gsettings-backend, libglib2.0-bin, qt6-svg-plugins, qt6-image-formats-plugins, kimageformat6-plugins, ufw, earlyoom, systemd-zram-generator'
 cat > $r/DEBIAN/control <<C
 Package: heptane-desktop
 Version: $v

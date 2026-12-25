@@ -4,6 +4,7 @@
 <p align="center">
 <a href="https://github.com/CosmicSharts/Heptane/releases/latest"><b>Download</b></a> ·
 <a href="docs/INSTALL.md">Install guide</a> ·
+<a href="docs/FEATURES.md">Optional features</a> ·
 <a href="docs/TOUR.md">Picture tour</a> ·
 <a href="docs/SHORTCUTS.md">Shortcuts and commands</a> ·
 <a href="docs/BUILD.md">Build it yourself</a>
@@ -15,7 +16,7 @@ Underneath is Ubuntu 26.04 LTS, with security updates until 2031. On top is a de
 
 It is a complete system, not a theme. The taskbar, Start menu, Explorer, Control Panel, window frames, Setup, logon screen, Notepad, Paint, WordPad, Media Player and the card games were all made for it. So were the icons, wallpapers and sounds.
 
-Every picture on this page is a screenshot of version 1.0.1. Click one to see it full size.
+Every picture on this page is a screenshot. Click one to see it full size.
 
 ## The desktop
 
@@ -93,6 +94,15 @@ Six themes change the wallpaper, glass and sounds together. The five landscapes 
 <td width="33%"><a href="images/minesweeper.jpg"><img src="images/minesweeper.jpg" alt="Minesweeper"></a><br><sub>Minesweeper</sub></td>
 </tr></table>
 
+## Add more
+
+Setup has a page of [optional features](docs/FEATURES.md) to tick: an SSH server, a web server, Docker, virtual machines, programming tools, VLC, GIMP and more. The same list is in Control Panel, under "Turn Heptane features on or off".
+
+<table><tr>
+<td width="50%"><a href="images/setup-features.jpg"><img src="images/setup-features.jpg" alt="Choosing optional features in Setup"></a><br><sub>Choosing optional features in Setup</sub></td>
+<td width="50%"><a href="images/features.jpg"><img src="images/features.jpg" alt="Turning features on or off later"></a><br><sub>Turning features on or off later</sub></td>
+</tr></table>
+
 ## Control Panel and tools
 
 Settings are where you remember them, and so are the old names: `appwiz.cpl`, `devmgmt.msc`, `msconfig` and [dozens more](docs/SHORTCUTS.md#names-for-the-run-box) work in the Run box. The Command Prompt knows `dir`, `copy`, `ipconfig`, `tasklist` and [the rest](docs/SHORTCUTS.md#command-prompt), with `C:\` paths and batch files.
@@ -134,6 +144,8 @@ The [install guide](docs/INSTALL.md) shows each step with pictures.
 | Disk | 16 GB |
 | Start-up | UEFI, Secure Boot and older BIOS computers all work |
 
+The firewall is on from the start. It blocks connections from outside, and lets your own out.
+
 ### How fast is it?
 
 Measured on version 1.0.1 in a virtual machine with 4 processors and 5 GB of memory:
@@ -156,7 +168,6 @@ That is a short list. Please [say what happened on yours](https://github.com/Cos
 
 - It does not run Windows programs.
 - The desktop is in English only.
-- The firewall is off until you turn it on, in Control Panel > System and Security > Action Center > Firewall.
 - It is new, and made by a very small project. Keep a copy of files that matter, as you should on any computer.
 
 ## Say thank you

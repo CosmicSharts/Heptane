@@ -73,6 +73,19 @@ static void devices() {
     QObject::connect(n, &Solid::DeviceNotifier::deviceRemoved, n, [heard](const QString &id) { heard(id, "device-removed"); });
 }
 
+static void icons() {
+    static QFileSystemWatcher w({QStringLiteral("/usr/share/icons/hicolor"), QStringLiteral("/usr/share/applications")});
+    static QTimer t;
+    t.setSingleShot(true), t.setInterval(1500);
+    QObject::connect(&w, &QFileSystemWatcher::directoryChanged, &t, qOverload<>(&QTimer::start));
+    QObject::connect(&t, &QTimer::timeout, qApp, [] {
+        QIcon::setThemeSearchPaths(QIcon::themeSearchPaths());
+        ::Start::self()->fresh();
+        Desktop::reload();
+        for (auto *x : QApplication::topLevelWidgets()) if (x->isVisible()) x->update();
+    });
+}
+
 void idleRules() {
     auto *k = KIdleTime::instance();
     static bool wired = false, dark = false;
@@ -211,6 +224,7 @@ int main(int argc, char **argv) {
         QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("--user"), QStringLiteral("start"), QStringLiteral("heptane-session.target")});
         if (settings("Sounds").readEntry("Startup", true) && !qEnvironmentVariableIsSet("HEPTANE_RESTARTED")) sound(QStringLiteral("desktop-login"));
         devices();
+        icons();
     });
     QTimer::singleShot(1200, &app, [] { Start::self(); });
     if (auto g = settings("Explorer"); g.hasKey("Open")) {

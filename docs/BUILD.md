@@ -1,4 +1,4 @@
-[Heptane](../README.md) · [Install](INSTALL.md) · [Tour](TOUR.md) · [Shortcuts](SHORTCUTS.md) · [Build](BUILD.md)
+[Heptane](../README.md) · [Install](INSTALL.md) · [Features](FEATURES.md) · [Tour](TOUR.md) · [Shortcuts](SHORTCUTS.md) · [Build](BUILD.md)
 
 # Build it yourself
 
@@ -49,9 +49,13 @@ As root in an Ubuntu 26.04 container with this folder at `/src`:
 | `root.sh` | Puts together the Ubuntu system |
 | `iso.sh` | Makes the `.iso`, which starts from USB or DVD on UEFI and BIOS computers |
 
-The disc ends up at `/build/heptane-1.0.1-amd64.iso`. The container needs to be allowed to mount file systems.
+The disc ends up at `/build/heptane-1.0.2-amd64.iso`. The container needs to be allowed to mount file systems.
 
-RattleCraft in version 1.0.1 was built from commit `c01f1d7`; the script takes the newest one.
+RattleCraft in versions 1.0.1 and 1.0.2 was built from commit `c01f1d7`; the script takes the newest one.
+
+## Add an optional feature
+
+Each one is a line in [`system/usr/share/heptane/features`](../system/usr/share/heptane/features): id, group, name, Ubuntu packages, port to open in the firewall or `-`, and what it does. Setup and Control Panel both read that file.
 
 ## Send a change
 

@@ -336,6 +336,7 @@ public:
     static Start *self();
     void toggle();
     void warm();
+    void fresh() { fill(); }
 
 protected:
     void paintEvent(QPaintEvent *) override;

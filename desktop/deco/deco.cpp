@@ -15,7 +15,7 @@ using Kind = DecorationButtonType;
 
 namespace {
 
-constexpr int Side = 8, Caption = 30, Tight = 22, Radius = 6, StripHeight = 33;
+constexpr int Side = 8, Grip = 4, Caption = 30, Tight = 22, Radius = 6, StripHeight = 33;
 
 struct Paint {
     look::Glass glass = look::Glass::load();
@@ -208,10 +208,10 @@ public:
         connect(w, &DecoratedWindow::captionChanged, this, [this] {
             const int was = std::exchange(strip, stripOf(window()->caption()));
             arrange();
-            was == strip ? update(titleBar()) : update();
+            was == strip ? update(top()) : update();
         });
         strip = stripOf(w->caption());
-        connect(w, &DecoratedWindow::iconChanged, this, [this] { update(titleBar()); });
+        connect(w, &DecoratedWindow::iconChanged, this, [this] { update(top()); });
         connect(w, &DecoratedWindow::minimizeableChanged, this, again);
         connect(w, &DecoratedWindow::maximizeableChanged, this, again);
         connect(w, &DecoratedWindow::closeableChanged, this, again);
@@ -323,6 +323,7 @@ private:
     Back *back = nullptr;
     qreal buttonsLeft = 0;
     int strip = 0;
+    QRectF top() const { return {0, 0, size().width(), borderTop()}; }
     bool bare() const { return window()->caption().endsWith(QChar(0x2061)); }
     static int stripOf(const QString &s) { return s.endsWith(QChar(0x200b)) || s.endsWith(QChar(0x200c)) ? StripHeight : 0; }
     Paint look_;
@@ -332,7 +333,7 @@ private:
         const bool max = w->isMaximized();
         const qreal width = w->width() + (max ? 0 : 2 * Side);
         setBorders(max ? QMarginsF(0, Tight, 0, 0) : QMarginsF(Side, Caption, Side, Side));
-        setTitleBar(QRectF(0, 0, width, max ? Tight : Caption));
+        setTitleBar(max ? QRectF(0, 0, width, Tight) : QRectF(Side, Grip, width - 2 * Side, Caption - Grip));
         setResizeOnlyBorders({});
 
         const bool pair = !w->caption().contains(QChar(0x2061)) && (w->isMaximizeable() || (w->isMinimizeable() && w->caption().endsWith(QChar(0x2060))));

@@ -1,4 +1,4 @@
-[Heptane](../README.md) · [Install](INSTALL.md) · [Tour](TOUR.md) · [Shortcuts](SHORTCUTS.md) · [Build](BUILD.md)
+[Heptane](../README.md) · [Install](INSTALL.md) · [Features](FEATURES.md) · [Tour](TOUR.md) · [Shortcuts](SHORTCUTS.md) · [Build](BUILD.md)
 
 # Shortcuts and commands
 
@@ -63,11 +63,11 @@ Press Win+R and type one of these. `.exe` at the end is fine too.
 
 | | |
 |---|---|
-| Programs | `calc` `charmap` `cmd` `iexplore` `magnify` `mspaint` `mstsc` `narrator` `notepad` `osk` `powershell` `snippingtool` `soundrecorder` `stikynot` `taskmgr` `wmplayer` `wordpad` `write` |
+| Programs | `calc` `charmap` `cmd` `iexplore` `magnify` `mspaint` `mstsc` `narrator` `notepad` `osk` `powershell` `rattlecraft` `snippingtool` `soundrecorder` `stikynot` `taskmgr` `wmplayer` `wordpad` `write` |
 | Office | `winword` (WordCraft) `excel` (GridCraft) `powerpnt` (DeckCraft) `msimn` (Thunderbird) |
 | Games | `sol` `freecell` `spider` `winmine` |
 | Settings | `control` `access.cpl` `appwiz.cpl` `desk.cpl` `firewall.cpl` `hdwwiz.cpl` `inetcpl.cpl` `intl.cpl` `main.cpl` `mmsys.cpl` `ncpa.cpl` `powercfg.cpl` `scrnsave.cpl` `sysdm.cpl` `timedate.cpl` `wscui.cpl` `fonts` `printers` `netplwiz` `wuapp` |
-| Tools | `cleanmgr` `compmgmt.msc` `devmgmt.msc` `dfrgui` `diskmgmt.msc` `mblctr` `msconfig` `perfmon` `resmon` `services.msc` |
+| Tools | `cleanmgr` `compmgmt.msc` `devmgmt.msc` `dfrgui` `diskmgmt.msc` `mblctr` `msconfig` `optionalfeatures` `perfmon` `resmon` `services.msc` |
 
 Folders work as well, such as `c:\users`, and so do names like `control /name Microsoft.Personalization`.
 
