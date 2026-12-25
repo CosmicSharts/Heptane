@@ -31,8 +31,9 @@ def brand():
     for scale, tag in ((1, ''), (2, '@2x')):
         draw(f'<g filter="{glow}" opacity=".55">{t(54, 35, 31, "#00203c", "Semilight", "Heptane")}{t(175, 35, 21, "#00203c", "Light", "Professional")}</g>' + t(54, 34, 31, '#ffffff', 'Semilight', 'Heptane') + t(175, 34, 21, '#d6ecfb', 'Light', 'Professional'), 50, 298 * scale, 50 * scale, f'{share}/heptane/brand{tag}.png', 298)
         put(f'{share}/heptane/brand{tag}.png', scale, 26, 25, 23)
-        draw(t(76, 48, 40, '#4a5866', 'Semilight', 'Heptane') + t(231, 48, 25, '#7a8896', 'Light', 'Professional'), 70, 382 * scale, 70 * scale, f'{share}/heptane/banner{tag}.png', 382)
-        put(f'{share}/heptane/banner{tag}.png', scale, 34, 35, 31)
+        for night, ink, soft_ink in (('', '#4a5866', '#7a8896'), ('-night', '#e8eef4', '#b4c0cc')):
+            draw(t(76, 48, 40, ink, 'Semilight', 'Heptane') + t(231, 48, 25, soft_ink, 'Light', 'Professional'), 70, 382 * scale, 70 * scale, f'{share}/heptane/banner{night}{tag}.png', 382)
+            put(f'{share}/heptane/banner{night}{tag}.png', scale, 34, 35, 31)
     for n in (512, 256, 128, 64, 48, 32, 24, 16):
         logo.resize((n, n), Image.LANCZOS).save(f'{share}/heptane/logo-{n}.png', optimize=True)
     for s in (48, 96):

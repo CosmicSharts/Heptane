@@ -88,6 +88,8 @@ QColor tone(QRgb c) {
     return QColor::fromRgb(dark() ? dusk(c) : c);
 }
 
+QColor weak(QRgb c) { return QColor::fromRgb(dark() ? 0xff7b8694 : c | 0xff000000); }
+
 QString night(const QString &picture) {
     if (!wantsDark() || !picture.startsWith(QLatin1String("/usr/share/heptane/"))) return picture;
     const QFileInfo f(picture);
@@ -176,7 +178,7 @@ QLinearGradient halves(const QRectF &r, QRgb a, QRgb b, QRgb c, QRgb d) {
 void panel(QPainter *p, const QRectF &r, qreal radius, const QBrush &fill, QRgb border, QRgb inner) {
     if (dark() && (!border || qAlpha(border) == 255)) {
         const Lab edge = lab(border);
-        if (edge.chroma() < .05) border = border ? rgb({edge.l < .6 ? .1 : .38 - .08 * edge.l, -.0008, -.0045}, 255) : 0;
+        if (edge.chroma() < .05) border = border ? rgb({edge.l < .6 ? .1 : .43 - .08 * edge.l, -.0008, -.0045}, 255) : 0;
         else if (edge.l > .7) border = dusk(border);
         if (inner) inner = lab(inner).chroma() < .06 ? qRgba(255, 255, 255, qAlpha(inner) / 13) : (inner & 0xffffff) | 0x50000000;
     }

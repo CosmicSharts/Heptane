@@ -1063,7 +1063,7 @@ int main(int argc, char **argv) {
         plain.c_iflag |= ICRNL;
         cook(false);
     }
-    if (first.empty() && tty) say("Heptane [Version 1.0]\n{}\n", release());
+    if (first.empty() && tty) say("Heptane [Version " HEPTANE_VERSION "]\n{}\n", release());
     caption();
     if (!first.empty()) perform(first);
     if (first.empty() || stay)

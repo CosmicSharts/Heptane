@@ -37,6 +37,7 @@ public:
         text->setFrameShape(QFrame::NoFrame);
         text->viewport()->setAutoFillBackground(false);
         text->setFont(QFont(QStringLiteral("Segoe Print"), 11));
+        text->setPalette(look::palette(false));
         text->setPlainText(o["text"].toString());
         text->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
         text->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -71,6 +72,7 @@ protected:
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
         const auto &t = tones[tone];
+        const look::Day day;
         p.fillRect(rect(), look::vertical(rect(), {{0, t.a}, {1, t.b}}));
         p.fillRect(0, 0, width(), 25, QColor::fromRgba(t.top));
         if (!isActiveWindow() && !underMouse()) return;

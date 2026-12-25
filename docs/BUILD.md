@@ -49,7 +49,7 @@ As root in an Ubuntu 26.04 container with this folder at `/src`:
 | `root.sh` | Puts together the Ubuntu system |
 | `iso.sh` | Makes the `.iso`, which starts from USB or DVD on UEFI and BIOS computers |
 
-The disc ends up at `/build/heptane-1.2-amd64.iso`. The container needs to be allowed to mount file systems.
+The disc ends up at `/build/heptane-1.2.1-amd64.iso`. The container needs to be allowed to mount file systems.
 
 RattleCraft in versions 1.0.1 to 1.1 was built from commit `c01f1d7`; the script takes the newest one.
 

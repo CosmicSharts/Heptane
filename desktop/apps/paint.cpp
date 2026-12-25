@@ -1349,12 +1349,12 @@ private:
         sizes = make({}, tr("Size"));
         widths = new Gallery(1, {170, 34}, {{}, {}, {}, {}}, [this](QPainter *p, const QRect &r, int i) {
             const int w = Sheet::widths(sheet->key()).value(i);
-            p->fillRect(QRectF(r.left() + 14, r.center().y() - std::min(w, 26) / 2.0, r.width() - 28, std::min(w, 26)), QColor(0x222222));
+            p->fillRect(QRectF(r.left() + 14, r.center().y() - std::min(w, 26) / 2.0, r.width() - 28, std::min(w, 26)), look::tone(0x222222));
         });
         connect(widths, &Gallery::picked, this, [this](int i) { sheet->sizes[sheet->key()] = Sheet::widths(sheet->key()).value(i), sheet->restyle(), sync(); });
         sizes->setMenu(Gallery::menu(widths, this));
         auto *s = new RibbonButton(sizes);
-        s->art = [](QPainter *p, const QRect &q) { for (int i = 0, y = 4; i < 4; ++i, y += i * 2 + 3) p->fillRect(QRect(q.left() + 3, q.top() + y, 26, i * 2 + 1 - (i > 2)), QColor(0x2b3a50)); };
+        s->art = [](QPainter *p, const QRect &q) { for (int i = 0, y = 4; i < 4; ++i, y += i * 2 + 3) p->fillRect(QRect(q.left() + 3, q.top() + y, 26, i * 2 + 1 - (i > 2)), look::tone(0x2b3a50)); };
         g->addWidget(s);
 
         one = make({}, tr("Color\n1"), {}, [this] { to2 = false, sync(); }), two = make({}, tr("Color\n2"), {}, [this] { to2 = true, sync(); });

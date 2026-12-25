@@ -10,15 +10,15 @@
 
 ## 1. Download
 
-Get `heptane-1.2-amd64.iso` and `SHA256SUMS` from the [latest release](https://github.com/CosmicSharts/Heptane/releases/latest).
+Get `heptane-1.2.1-amd64.iso` and `SHA256SUMS` from the [latest release](https://github.com/CosmicSharts/Heptane/releases/latest).
 
 To check that the download is complete, compare its checksum with the one in `SHA256SUMS`:
 
 | On | Type |
 |---|---|
-| Windows | `certutil -hashfile heptane-1.2-amd64.iso SHA256` |
-| Mac | `shasum -a 256 heptane-1.2-amd64.iso` |
-| Linux | `sha256sum heptane-1.2-amd64.iso` |
+| Windows | `certutil -hashfile heptane-1.2.1-amd64.iso SHA256` |
+| Mac | `shasum -a 256 heptane-1.2.1-amd64.iso` |
+| Linux | `sha256sum heptane-1.2.1-amd64.iso` |
 
 ## 2. Write it to a USB stick
 
@@ -67,11 +67,11 @@ After a restart, Setup asks for your name, a password, the date and time zone, a
 - **Dark mode.** Right-click the desktop, choose Personalize, then Window Color, and select Dark mode.
 
 <a name="move-from-10-to-11"></a>
-## Move from 1.0 to 1.2
+## Move from 1.0 to 1.2.1
 
 Versions before 1.1 cannot update themselves. Do this once, and your files, programs and settings stay:
 
-1. Get `heptane-desktop_1.2_amd64.deb` from the [latest release](https://github.com/CosmicSharts/Heptane/releases/latest).
+1. Get `heptane-desktop_1.2.1_amd64.deb` from the [latest release](https://github.com/CosmicSharts/Heptane/releases/latest).
 2. Open it, and choose Install.
 3. Restart the computer.
 4. If you came from 1.0 or 1.0.1, turn the firewall on in Control Panel > System and Security > Action Center > Firewall. First allow what other computers use on this one, such as SSH.

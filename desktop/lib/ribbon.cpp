@@ -63,9 +63,9 @@ void RibbonButton::paintEvent(QPaintEvent *) {
     } else face(&p, r, hover, isDown() && (hover || menu), act->isChecked());
 
     const QRect spot = kind == Large ? QRect((width() - 32) / 2, 4, 32, 32) : kind == Small ? QRect(4, 3, 16, 16) : QRect(3, 3, 16, 16);
-    if (art) p.save(), p.setOpacity(on ? 1 : .4), art(&p, spot), p.restore();
+    if (art) p.save(), p.setOpacity(on ? 1 : dark() ? .55 : .4), art(&p, spot), p.restore();
     else act->icon().paint(&p, spot, Qt::AlignCenter, on ? QIcon::Normal : QIcon::Disabled);
-    const QColor ink = tone(on ? 0x1e395b : 0x8d9aab);
+    const QColor ink = on ? tone(0x1e395b) : weak(0x8d9aab);
     p.setPen(ink);
     const auto lines = plain(act->text()).split(u'\n');
     const QFontMetrics fm(font());
@@ -215,7 +215,7 @@ void AppMenu::paintEvent(QPaintEvent *) {
     p.setPen(tone(0x8fa7c4));
     p.drawRect(rect().adjusted(0, 0, -1, -1));
     const QColor ink = tone(0x1e395b);
-    auto dim = [&](const QAction *a) { return a->isEnabled() ? ink : tone(0x9aa7b8); };
+    auto dim = [&](const QAction *a) { return a->isEnabled() ? ink : weak(0x9aa7b8); };
     for (int i = 0; i < items.size(); ++i) {
         const auto &t = items[i];
         const QRect r = row(i);

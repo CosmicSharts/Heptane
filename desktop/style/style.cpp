@@ -93,7 +93,7 @@ void mark(QPainter *p, const QRect &r, QStyle::State state, bool round, bool hot
           !on ? 0xffb1b1b1 : down ? 0xff2c628b : hot ? 0xff3c7fb1 : 0xff8e8f8f);
     shape(inner, g, !on ? 0xffd5d6d8 : down ? 0xff5eb6f7 : hot ? 0xff79c6f9 : 0xffaeb3b9);
     if (state & QStyle::State_On) {
-        const QColor ink = on ? tone(0x31347c) : tone(0xa0a3ab);
+        const QColor ink = on ? tone(0x31347c) : weak(0xa0a3ab);
         if (round) {
             QRadialGradient dot(r.center() - QPointF(1, 1), 4);
             dot.setColorAt(0, on ? tone(0x7fdcf5) : tone(0xd0d4d8));

@@ -321,7 +321,7 @@ static int type(const S &tail) {
 
 static int cls(const S &) { put("\033[H\033[2J\033[3J"); return code = 0; }
 static int pause(const S &) { put("Press any key to continue . . . "), std::fflush(stdout), cook(true); char c; if (::read(0, &c, 1) == 1 && c == 3) stopped = 1; cook(false), put("\n"); return code = 0; }
-static int ver(const S &) { put("\nHeptane [Version 1.0]\n"); return code = 0; }
+static int ver(const S &) { put("\nHeptane [Version " HEPTANE_VERSION "]\n"); return code = 0; }
 static int vol(const S &t) { const S p = trim(t).empty() ? S(".") : real(trim(t) + "\\"); struct statvfs v{}; if (statvfs(p.c_str(), &v)) return fail("The system cannot find the path specified."); say(" Volume in drive {} has no label.\n Volume Serial Number is {:04X}-{:04X}\n", shown(whole(p))[0], v.f_fsid >> 16 & 0xffff, v.f_fsid & 0xffff); return code = 0; }
 
 static int clock(const S &tail, bool date) {

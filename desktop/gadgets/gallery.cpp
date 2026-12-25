@@ -38,9 +38,9 @@ private:
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
-        p.fillRect(rect(), look::vertical(rect(), {{0, 0xff16232f}, {.35, 0xff2b4357}, {1, 0xff5d8aa6}}));
+        p.fillRect(rect(), look::vertical(rect(), look::dark() ? look::Stops{{0, 0xff0d141b}, {.35, 0xff131e28}, {1, 0xff213442}} : look::Stops{{0, 0xff16232f}, {.35, 0xff2b4357}, {1, 0xff5d8aa6}}));
         QRadialGradient g(QPointF(width() * .5, height() * 1.1), width() * .75);
-        g.setColorAt(0, QColor(170, 225, 255, 120)), g.setColorAt(1, Qt::transparent);
+        g.setColorAt(0, QColor(170, 225, 255, look::dark() ? 34 : 120)), g.setColorAt(1, Qt::transparent);
         p.fillRect(rect(), g);
         p.fillRect(QRect(0, 0, width(), 44), look::halves(QRect(0, 0, width(), 44), 0x50ffffff, 0x22ffffff, 0x08ffffff, 0x18ffffff));
         p.fillRect(0, 44, width(), 1, QColor(0, 0, 0, 90)), p.fillRect(0, 45, width(), 1, QColor(255, 255, 255, 40));
@@ -66,7 +66,7 @@ private:
         p.drawText(t.adjusted(26, 0, 0, 0), Qt::AlignVCenter, details ? QStringLiteral("Hide details") : QStringLiteral("Show details"));
         if (!details || picked < 0) return;
         const QRect d(0, foot - 92, width(), 92);
-        p.fillRect(d, QColor(8, 16, 24, 170)), p.fillRect(d.left(), d.top(), d.width(), 1, QColor(255, 255, 255, 50));
+        p.fillRect(d, QColor(12, 21, 30, 240)), p.fillRect(d.left(), d.top(), d.width(), 1, QColor(255, 255, 255, 50));
         p.drawPixmap(QRect(18, d.top() + 14, 64, 64), pics[QLatin1String(shown[picked]->id)]);
         p.setPen(Qt::white), p.setFont(look::font(11)), p.drawText(QRect(98, d.top() + 14, 460, 24), Qt::AlignVCenter, QLatin1String(shown[picked]->name));
         p.setFont(look::font()), p.setPen(QColor(0xc9dbe8)), p.drawText(QRect(98, d.top() + 40, 460, 40), Qt::TextWordWrap, QLatin1String(shown[picked]->text));

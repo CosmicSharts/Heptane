@@ -207,7 +207,7 @@ protected:
             look::panel(&p, rect(), 3, look::vertical(rect(), {{0, digit ? 0xfffdfeff : 0xfff2f7fd}, {.5, digit ? 0xfff1f6fc : 0xffe1ebf7}, {1, digit ? 0xffe0eaf5 : 0xffd0deee}}), isEnabled() ? 0xff8ba0b7 : 0xffb9c5d3, 0xc0ffffff);
             if (f > 0) p.setOpacity(f), look::panel(&p, rect(), 3, look::vertical(rect(), eq ? look::Stops{{0, 0xfffff0c8}, {.5, 0xffffd98a}, {1, 0xfffbb84b}} : look::Stops{{0, 0xfffffbe6}, {.5, 0xffffe9a6}, {1, 0xfffdd35c}}), 0xffb0903a, 0xc0ffffff), p.setOpacity(1);
         }
-        p.setPen(look::tone(isEnabled() ? 0x1e395b : 0x9fb0c4));
+        p.setPen(isEnabled() ? look::tone(0x1e395b) : look::weak(0x9fb0c4));
         p.setFont(look::font(digit || text().size() == 1 ? 11 : 9));
         p.drawText(rect(), Qt::AlignCenter, text());
     }
@@ -254,7 +254,7 @@ class Calculator : public QMainWindow {
             look::panel(&p, rect(), 3, look::tone(0xf4f8fd), 0xff9fb0c4);
             p.setFont(look::font(8));
             for (int b = 0; b < 64; ++b) {
-                p.setPen(look::tone(b < e->bits ? 0x000000 : 0xa8b4c2));
+                p.setPen(b < e->bits ? look::tone(0) : look::weak(0xa8b4c2));
                 p.drawText(cell(b), Qt::AlignCenter, e->raw() >> b & 1 && b < e->bits ? QStringLiteral("1") : QStringLiteral("0"));
                 if (b % 32 == 0 || b % 32 == 15 || b % 32 == 31) p.setPen(look::tone(0x6d8096)), p.drawText(cell(b).translated(0, 13).adjusted(-3, 0, 3, 0), Qt::AlignCenter, QString::number(b));
             }

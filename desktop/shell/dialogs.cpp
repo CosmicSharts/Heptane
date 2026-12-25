@@ -116,7 +116,7 @@ void aboutDialog() {
     auto *v = new QVBoxLayout(d);
     v->setContentsMargins(0, 0, 0, 12);
     auto *banner = new QLabel;
-    banner->setPixmap(QPixmap(QStringLiteral("/usr/share/heptane/banner.png")));
+    banner->setPixmap(QPixmap(look::night(QStringLiteral("/usr/share/heptane/banner.png"))));
     banner->setFixedHeight(80);
     banner->setAlignment(Qt::AlignCenter);
     look::css(banner, QStringLiteral("background:white;border-bottom:1px solid #a0a0a0"));
@@ -145,7 +145,7 @@ void shutdownDialog() {
     auto *v = new QVBoxLayout(d);
     v->setContentsMargins(0, 0, 0, 12);
     auto *banner = new QLabel;
-    banner->setPixmap(QPixmap(QStringLiteral("/usr/share/heptane/banner.png")));
+    banner->setPixmap(QPixmap(look::night(QStringLiteral("/usr/share/heptane/banner.png"))));
     banner->setFixedHeight(76);
     banner->setAlignment(Qt::AlignCenter);
     look::css(banner, QStringLiteral("background:white;border-bottom:1px solid #a0a0a0"));

@@ -24,6 +24,7 @@ bool wantsDark();
 QRgb dusk(QRgb c);
 QString dusk(QString sheet);
 QColor tone(QRgb c);
+QColor weak(QRgb c);
 QColor etch(int alpha);
 QString night(const QString &picture);
 void css(QWidget *w, const QString &sheet);
