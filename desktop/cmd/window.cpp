@@ -37,7 +37,7 @@ struct Conf {
     static KConfigGroup group(bool bash) { return KSharedConfig::openConfig(QStringLiteral("heptanerc"))->group(bash ? QStringLiteral("Terminal") : QStringLiteral("Console")); }
     static Conf load(bool bash) {
         Conf c;
-        if (bash) c.ink = light, c.text = QColor(0xeeedf0), c.back = QColor(0x012456), c.cols = 120, c.rows = 40;
+        if (bash) c.ink = light, c.text = QColor(0xeeedf0), c.back = QColor(0x012456), c.cols = 120, c.rows = 40, c.font = QStringLiteral("Lucida Console"), c.size = 14;
         const auto g = group(bash);
         c.cursor = g.readEntry("Cursor", c.cursor), c.cols = g.readEntry("Columns", c.cols), c.rows = g.readEntry("Rows", c.rows), c.buffer = g.readEntry("Buffer", c.buffer), c.size = g.readEntry("Size", c.size);
         c.font = g.readEntry("Font", c.font), c.quick = g.readEntry("QuickEdit", c.quick);
