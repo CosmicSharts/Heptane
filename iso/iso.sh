@@ -3,7 +3,7 @@
 set -euo pipefail
 . /src/iso/lib.sh
 b=/build/image r=$b/root m=/build/iso k=$(ls /build/root/usr/lib/modules)
-label=HEPTANE out=${1:-/build/heptane-1.0.1-amd64.iso} build=${BUILD:-/build/desktop}
+label=HEPTANE out=${1:-/build/heptane-1.0.2-amd64.iso} build=${BUILD:-/build/desktop}
 rm -rf $b/upper $b/work; mkdir -p $b/{upper,work} $r
 mount -t overlay image -o lowerdir=/build/root,upperdir=$b/upper,workdir=$b/work $r
 
@@ -20,7 +20,8 @@ s() { systemctl --root=$r "$@" -q 2> /dev/null || true; }
 s enable heptane-live.service
 for u in NetworkManager-wait-online.service openvpn.service ssl-cert.service e2scrub_reap.service e2scrub_all.timer xfs_scrub_all.timer dpkg-db-backup.timer motd-news.timer \
   cups.service wpa_supplicant.service blueman-mechanism.service accounts-daemon.service udisks2.service power-profiles-daemon.service setvtrgb.service getty@tty1.service unattended-upgrades.service; do s disable $u; done
-s enable cups.socket cups.path avahi-daemon.service avahi-daemon.socket
+sed -i 's/^ENABLED=.*/ENABLED=yes/' $r/etc/ufw/ufw.conf; grep -qx ENABLED=yes $r/etc/ufw/ufw.conf
+s enable ufw.service cups.socket cups.path avahi-daemon.service avahi-daemon.socket
 echo 'Heptane 1.0 Professional \n \l' > $r/etc/issue; echo 'Heptane 1.0 Professional' > $r/etc/issue.net; rm -f $r/etc/legal
 echo heptane > $r/etc/hostname; printf '127.0.0.1 localhost\n127.0.1.1 heptane\n::1 localhost ip6-localhost ip6-loopback\n' > $r/etc/hosts
 : > $r/etc/machine-id; rm -f $r/var/lib/dbus/machine-id $r/etc/ssh/ssh_host_* $r/etc/resolv.conf
