@@ -3,7 +3,7 @@
 set -euo pipefail
 . /src/iso/lib.sh
 b=/build/image r=$b/root m=/build/iso k=$(ls /build/root/usr/lib/modules)
-label=HEPTANE out=${1:-/build/heptane-1.0.2-amd64.iso} build=${BUILD:-/build/desktop}
+v=$(< /src/VERSION) label=HEPTANE; out=${1:-/build/heptane-$v-amd64.iso} build=${BUILD:-/build/desktop}
 rm -rf $b/upper $b/work; mkdir -p $b/{upper,work} $r
 mount -t overlay image -o lowerdir=/build/root,upperdir=$b/upper,workdir=$b/work $r
 
@@ -22,7 +22,7 @@ for u in NetworkManager-wait-online.service openvpn.service ssl-cert.service e2s
   cups.service wpa_supplicant.service blueman-mechanism.service accounts-daemon.service udisks2.service power-profiles-daemon.service setvtrgb.service getty@tty1.service unattended-upgrades.service; do s disable $u; done
 sed -i 's/^ENABLED=.*/ENABLED=yes/' $r/etc/ufw/ufw.conf; grep -qx ENABLED=yes $r/etc/ufw/ufw.conf
 s enable ufw.service cups.socket cups.path avahi-daemon.service avahi-daemon.socket
-echo 'Heptane 1.0 Professional \n \l' > $r/etc/issue; echo 'Heptane 1.0 Professional' > $r/etc/issue.net; rm -f $r/etc/legal
+echo "Heptane $v Professional "'\n \l' > $r/etc/issue; echo "Heptane $v Professional" > $r/etc/issue.net; rm -f $r/etc/legal
 echo heptane > $r/etc/hostname; printf '127.0.0.1 localhost\n127.0.1.1 heptane\n::1 localhost ip6-localhost ip6-loopback\n' > $r/etc/hosts
 : > $r/etc/machine-id; rm -f $r/var/lib/dbus/machine-id $r/etc/ssh/ssh_host_* $r/etc/resolv.conf
 ln -s ../run/systemd/resolve/stub-resolv.conf $r/etc/resolv.conf
@@ -37,7 +37,7 @@ rm -rf $r/var/lib/apt/lists/* $r/var/cache/apt/*.bin $r/var/cache/debconf/*-old 
 mkdir -p $r/var/lib/apt/lists/partial $r/var/log/apt
 mksquashfs $r $m/LiveOS/squashfs.img -noappend -quiet -no-progress -comp zstd -Xcompression-level ${LEVEL:-3} -b 1M -wildcards -e 'proc/*' 'sys/*' 'dev/*' 'run/*' 'var/cache/apt/archives/*'
 
-echo "Heptane 1.0 Professional ($(date +%Y%m%d))" > $m/.disk/info
+echo "Heptane $v Professional ($(date +%Y%m%d))" > $m/.disk/info
 g=/build/root/usr/lib
 cp $g/shim/shimx64.efi.signed.latest $m/EFI/BOOT/BOOTX64.EFI 2> /dev/null || cp $g/shim/shimx64.efi.signed $m/EFI/BOOT/BOOTX64.EFI
 cp $g/grub/x86_64-efi-signed/gcdx64.efi.signed $m/EFI/BOOT/grubx64.efi; cp $g/shim/mmx64.efi $m/EFI/BOOT/mmx64.efi

@@ -201,6 +201,6 @@ void Notes::close(uint id, uint reason) {
 }
 
 QString Notes::GetServerInformation(QString &vendor, QString &version, QString &spec) {
-    vendor = QStringLiteral("Heptane"), version = QStringLiteral("1.0"), spec = QStringLiteral("1.2");
+    vendor = QStringLiteral("Heptane"), version = QStringLiteral(HEPTANE_VERSION), spec = QStringLiteral("1.2");
     return QStringLiteral("Heptane");
 }

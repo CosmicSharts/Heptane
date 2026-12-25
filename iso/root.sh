@@ -14,7 +14,7 @@ source() { printf 'Types: deb\nURIs: %s\nSuites: %s\nComponents: %s\nSigned-By: 
 source ubuntu $u 'resolute resolute-updates resolute-security' 'main universe restricted multiverse' /usr/share/keyrings/ubuntu-archive-keyring.gpg
 source mozilla https://packages.mozilla.org/apt mozilla main /etc/apt/keyrings/mozilla.asc
 source mozillateam https://ppa.launchpadcontent.net/mozillateam/ppa/ubuntu resolute main /etc/apt/keyrings/mozillateam.asc
-cp -r /src/system/etc/apt/. $r/etc/apt/; find $r/etc/apt -name '._*' -delete
+cp -r /src/system/etc/apt/. $r/etc/apt/; find $r/etc/apt -name '._*' -delete; rm $r/etc/apt/sources.list.d/heptane.sources
 echo 'APT::Install-Recommends "false";' > $r/etc/apt/apt.conf.d/99build
 printf '#!/bin/sh\nexit 101\n' > $r/usr/sbin/policy-rc.d; chmod 755 $r/usr/sbin/policy-rc.d
 mkdir -p $r/tmp/debs /build/stub/DEBIAN; cp /build/debs/*.deb $r/tmp/debs/

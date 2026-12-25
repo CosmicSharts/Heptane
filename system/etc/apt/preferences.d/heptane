@@ -17,3 +17,11 @@ Pin-Priority: 1000
 Package: kwin-* libkwin6 libkwin-common*
 Pin: version 4:6.6.7*
 Pin-Priority: 1001
+
+Package: *
+Pin: release o=Heptane
+Pin-Priority: -10
+
+Package: heptane-desktop
+Pin: release o=Heptane
+Pin-Priority: 500

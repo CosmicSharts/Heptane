@@ -49,9 +49,15 @@ As root in an Ubuntu 26.04 container with this folder at `/src`:
 | `root.sh` | Puts together the Ubuntu system |
 | `iso.sh` | Makes the `.iso`, which starts from USB or DVD on UEFI and BIOS computers |
 
-The disc ends up at `/build/heptane-1.0.2-amd64.iso`. The container needs to be allowed to mount file systems.
+The disc ends up at `/build/heptane-1.1-amd64.iso`. The container needs to be allowed to mount file systems.
 
-RattleCraft in versions 1.0.1 and 1.0.2 was built from commit `c01f1d7`; the script takes the newest one.
+RattleCraft in versions 1.0.1 to 1.1 was built from commit `c01f1d7`; the script takes the newest one.
+
+## Updates
+
+The version number is in [`VERSION`](../VERSION). Installed copies look for `heptane-desktop` in the files of the latest release, and accept it only when Heptane's key signed the list. `iso/channel.sh`, given the private key, makes those files in `/build/channel`: the package, `Packages`, `Packages.gz` and `InRelease`. Every release needs all four.
+
+To run your own version with its own updates, put your key in `system/usr/share/keyrings/heptane.gpg` and your address in `system/etc/apt/sources.list.d/heptane.sources`.
 
 ## Add an optional feature
 

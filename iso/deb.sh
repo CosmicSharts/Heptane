@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-v=1.0.$(date +%Y%m%d.%H%M) r=/build/pkg b=/build/release lto=ON
+v=$(< /src/VERSION) r=/build/pkg b=/build/release lto=ON
 [ "${1:-}" = fast ] && b=/build/desktop lto=OFF
 cmake -S /src/desktop -B $b -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DLTO=$lto > /build/cmake.log
 python3 /src/iso/check-gtk.py source
@@ -10,6 +10,7 @@ DESTDIR=$r ninja -C $b install/strip > /build/install.log
 cp -r /build/art/root/. $r/; cp -r /src/system/. $r/
 find $r -name '._*' -delete -o -name .DS_Store -delete
 find $r -type d -exec chmod 755 {} +; find $r -type f -exec chmod 644 {} +
+sed -i "s/@VERSION@/$v/" $r/usr/lib/os-release
 chmod 755 $r/usr/bin/* $r/usr/lib/heptane/*; chmod 600 $r/etc/netplan/*
 install -Dm644 -t $r/usr/share/fonts/truetype/selawik $(find /build/dl/selawik -name '*.ttf')
 mkdir -p $r/usr/lib/x86_64-linux-gnu/libexec $r/var/lib/heptane
@@ -52,6 +53,7 @@ systemctl set-default -q graphical.target
 plymouth-set-default-theme heptane 2> /dev/null || update-alternatives --quiet --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/heptane/heptane.plymouth 200
 update-alternatives --quiet --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/heptane-cmd 90
 gtk-update-icon-cache -qf /usr/share/icons/Heptane 2> /dev/null || true
+if [ -n "$2" ] && [ -d /run/systemd/system ]; then touch /run/reboot-required; echo heptane-desktop >> /run/reboot-required.pkgs; fi
 C
 cat > $r/DEBIAN/postrm <<'C'
 #!/bin/sh

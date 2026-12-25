@@ -812,7 +812,7 @@ static int systeminfo(const S &) {
     struct stat st{};
     stat("/etc/machine-id", &st);
     put("\n");
-    row("Host Name", upper(h)), row("OS Name", "Heptane Professional"), row("OS Version", "1.0 (" + one("/etc/heptane-base") + ")"), row("OS Manufacturer", "Heptane"), row("OS Configuration", "Standalone Workstation"), row("OS Build Type", u.release);
+    row("Host Name", upper(h)), row("OS Name", "Heptane Professional"), row("OS Version", HEPTANE_VERSION " (" + one("/etc/heptane-base") + ")"), row("OS Manufacturer", "Heptane"), row("OS Configuration", "Standalone Workstation"), row("OS Build Type", u.release);
     row("Registered Owner", getpwuid(getuid())->pw_name), row("Original Install Date", when(st.st_mtime)), row("System Boot Time", when(time(nullptr) - m.uptime));
     row("System Manufacturer", one(d + "sys_vendor")), row("System Model", one(d + "product_name")), row("System Type", "x64-based PC"), row("Processor(s)", std::format("{} Processor(s) Installed.\n{:27}[01]: {}", cpus, "", model));
     row("BIOS Version", one(d + "bios_vendor") + " " + one(d + "bios_version") + ", " + one(d + "bios_date")), row("Boot Mode", folder("/sys/firmware/efi") ? "UEFI" : "BIOS"), row("System Drive", "C:"), row("System Locale", std::getenv("LANG") ? std::getenv("LANG") : "C");

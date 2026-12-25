@@ -420,7 +420,7 @@ static QWidget *updatePage(Explorer *w) {
         auto *p = new QProcess(s);
         QObject::connect(p, &QProcess::finished, s, [=] {
             list->clear();
-            for (const auto &l : QString::fromUtf8(p->readAllStandardOutput()).split(u'\n')) if (l.contains(u'/')) new QTreeWidgetItem(list, {l.section(u'/', 0, 0), l.section(u' ', 1, 1)});
+            for (const auto &l : QString::fromUtf8(p->readAllStandardOutput()).split(u'\n')) if (l.contains(u'/')) new QTreeWidgetItem(list, {l.startsWith(u"heptane-desktop/") ? QStringLiteral("Heptane") : l.section(u'/', 0, 0), l.section(u' ', 1, 1)});
             list->resizeColumnToContents(0);
             const int n = list->topLevelItemCount();
             list->setVisible(n > 0);

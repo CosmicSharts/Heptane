@@ -1,6 +1,6 @@
-PRETTY_NAME="Heptane 1.0 Professional"
+PRETTY_NAME="Heptane @VERSION@ Professional"
 NAME="Heptane"
-VERSION="1.0 Professional"
+VERSION="@VERSION@ Professional"
 VERSION_ID="26.04"
 VERSION_CODENAME=resolute
 ID=ubuntu

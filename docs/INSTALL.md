@@ -10,15 +10,15 @@
 
 ## 1. Download
 
-Get `heptane-1.0.2-amd64.iso` and `SHA256SUMS` from the [latest release](https://github.com/CosmicSharts/Heptane/releases/latest).
+Get `heptane-1.1-amd64.iso` and `SHA256SUMS` from the [latest release](https://github.com/CosmicSharts/Heptane/releases/latest).
 
 To check that the download is complete, compare its checksum with the one in `SHA256SUMS`:
 
 | On | Type |
 |---|---|
-| Windows | `certutil -hashfile heptane-1.0.2-amd64.iso SHA256` |
-| Mac | `shasum -a 256 heptane-1.0.2-amd64.iso` |
-| Linux | `sha256sum heptane-1.0.2-amd64.iso` |
+| Windows | `certutil -hashfile heptane-1.1-amd64.iso SHA256` |
+| Mac | `shasum -a 256 heptane-1.1-amd64.iso` |
+| Linux | `sha256sum heptane-1.1-amd64.iso` |
 
 ## 2. Write it to a USB stick
 
@@ -60,10 +60,21 @@ After a restart, Setup asks for your name, a password, the date and time zone, a
 ## 7. The first hour
 
 - **NVIDIA driver.** If you have an NVIDIA graphics card, Setup installs its driver when it is online. Otherwise Heptane does it the next time it is, and tells you when to restart.
-- **Updates** for the system, Firefox and Thunderbird install by themselves. To look for them yourself, open Control Panel > System and Security > Check for updates.
+- **Updates** for Heptane, the Ubuntu system, Firefox and Thunderbird install by themselves. To look for them yourself, open Control Panel > System and Security > Check for updates.
 - **Optional features** you picked in Setup are downloaded and installed in the background. A message by the clock says when they are ready.
 - **Firewall.** It is on. To change that, open Control Panel > System and Security > Action Center > Firewall.
 - **Themes.** Right-click the desktop and choose Personalize.
+
+## Move from 1.0 to 1.1
+
+Versions before 1.1 cannot update themselves. Do this once, and your files, programs and settings stay:
+
+1. Get `heptane-desktop_1.1_amd64.deb` from the [latest release](https://github.com/CosmicSharts/Heptane/releases/latest).
+2. Open it, and choose Install.
+3. Restart the computer.
+4. If you came from 1.0 or 1.0.1, turn the firewall on in Control Panel > System and Security > Action Center > Firewall. First allow what other computers use on this one, such as SSH.
+
+Later versions arrive in Heptane Update.
 
 ## If something goes wrong
 
