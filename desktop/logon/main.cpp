@@ -7,7 +7,7 @@
 #include <security/pam_appl.h>
 #include <unistd.h>
 
-struct User { QString login, name, hint; QPixmap picture; bool open = false; };
+struct User { QString login, name, hint; QPixmap picture; bool open = false, dark = false; };
 
 static QPixmap face(const QString &login, const QString &home) {
     for (const auto &f : {QStringLiteral("/var/lib/AccountsService/icons/") + login, home + QStringLiteral("/.face"), QStringLiteral("/usr/share/heptane/users/default.png")})
@@ -21,7 +21,7 @@ static User describe(const passwd *u) {
     x.picture = face(x.login, QString::fromLocal8Bit(u->pw_dir));
     auto m = QDBusMessage::createMethodCall("org.freedesktop.Accounts", "/org/freedesktop/Accounts/User" + QString::number(u->pw_uid), "org.freedesktop.DBus.Properties", "GetAll");
     const auto all = qdbus_cast<QVariantMap>(QDBusConnection::systemBus().call(m << "org.freedesktop.Accounts.User", QDBus::Block, 1500).arguments().value(0));
-    x.open = all["PasswordMode"].toInt() == 2, x.hint = all["PasswordHint"].toString();
+    x.open = all["PasswordMode"].toInt() == 2, x.hint = all["PasswordHint"].toString(), x.dark = all["BackgroundFile"].toString().endsWith(u"/logon-night.jpg");
     return x;
 }
 
@@ -164,7 +164,8 @@ private:
 
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
-        if (back.deviceIndependentSize().toSize() != size()) back = look::picture(QStringLiteral("/usr/share/heptane/logon.jpg"), size(), devicePixelRatio());
+        const bool now = lock ? look::wantsDark() : !users.isEmpty() && users[who].dark;
+        if (back.deviceIndependentSize().toSize() != size() || now != std::exchange(dark, now)) back = look::picture(now ? QStringLiteral("/usr/share/heptane/logon-night.jpg") : QStringLiteral("/usr/share/heptane/logon.jpg"), size(), devicePixelRatio());
         p.drawPixmap(0, 0, back);
         if (!main) return;
         static const QPixmap brand(QStringLiteral("/usr/share/heptane/brand.png"));
@@ -282,6 +283,7 @@ private:
     QList<User> users;
     int who = 0, hot = 0, step = 0;
     QPixmap back;
+    bool dark = false;
     QLineEdit *secret = nullptr;
     QPushButton *ok = nullptr, *other = nullptr;
     QRect go_;

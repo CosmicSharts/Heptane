@@ -13,15 +13,16 @@ def edit(path, *subs):
 edit('blur.kcfg', ('"Effect-blur"', '"Effect-glass"'), ('<default>150</default>\n        </entry>', '''<default>100</default>
         </entry>
         <entry name="Color" type="Color"><default>116,184,252</default></entry>
+        <entry name="Dark" type="Bool"><default>false</default></entry>
         <entry name="Intensity" type="Double"><default>0.42</default></entry>'''))
 edit('blur.cpp',
      ('#include "blur.h"\n', '#include "blur.h"\n#include <QMetaMethod>\n#include <QMetaProperty>\n#include <QPainterPath>\n'),
-     ('BlurEffect::BlurEffect()\n', '''static QMatrix4x4 aero(QColor c, qreal k)
+     ('BlurEffect::BlurEffect()\n', '''static QMatrix4x4 aero(QColor c, qreal k, bool dark)
 {
     const qreal t = k <= .42 ? k / .42 : (k - .42) / .43;
-    const qreal tint = k <= .42 ? .08 * t : .08 + .64 * t;
-    const qreal glow = k <= .42 ? .43 * t : .43 * (1 - t);
-    const qreal keep = 1 - tint - glow;
+    const qreal tint = dark ? k <= .42 ? .1 * t : .1 + .2 * t : k <= .42 ? .08 * t : .08 + .64 * t;
+    const qreal glow = (k <= .42 ? .43 * t : .43 * (1 - t)) * (dark ? .28 : 1);
+    const qreal keep = dark ? .24 : 1 - tint - glow;
     const float w[3] = {.2126f, .7152f, .0722f}, v[3] = {c.redF(), c.greenF(), c.blueF()};
     QMatrix4x4 m;
     for (int in = 0; in < 3; ++in)
@@ -55,8 +56,8 @@ BlurEffect::BlurEffect()
 }
 
 bool BlurEffect::eventFilter('''),
-     ('colorTransformMatrix(BlurConfig::saturation() / 100.0, 1.0)', 'aero(BlurConfig::color(), BlurConfig::intensity())'),
-     ('const QMatrix4x4 &colorMatrix = blurInfo.colorMatrix ? *blurInfo.colorMatrix : m_colorMatrix;', 'QMatrix4x4 colorMatrix = blurInfo.colorMatrix ? *blurInfo.colorMatrix : m_colorMatrix;\n    colorMatrix(0, 3) = w && w->isDock();'))
+     ('colorTransformMatrix(BlurConfig::saturation() / 100.0, 1.0)', 'aero(BlurConfig::color(), BlurConfig::intensity(), BlurConfig::dark())'),
+     ('const QMatrix4x4 &colorMatrix = blurInfo.colorMatrix ? *blurInfo.colorMatrix : m_colorMatrix;', 'QMatrix4x4 colorMatrix = blurInfo.colorMatrix ? *blurInfo.colorMatrix : m_colorMatrix;\n    colorMatrix(0, 3) = w && w->isDock();\n    colorMatrix(1, 3) = BlurConfig::dark();'))
 edit('blur.h', ('public Q_SLOTS:\n', 'public Q_SLOTS:\n    void sheetMoved();\n'))
 for f in ('shaders/onscreen_core.frag', 'shaders/onscreen_rounded_core.frag'):
     edit(f, ('out vec4 fragColor;\n', '''out vec4 fragColor;
@@ -78,7 +79,7 @@ float glare()
     d = mod(d, 1900.0);
     return 0.10 * streak(d, 330.0, 150.0) + 0.06 * streak(d, 560.0, 60.0) + 0.09 * streak(d, 1080.0, 210.0) + 0.05 * streak(d, 1500.0, 90.0);
 }
-'''), ('(sum / 12.0) * colorMatrix', 'vec4(calm(((sum / 12.0) * colorMatrix).rgb) + glare(), 1.0)'))
+'''), ('(sum / 12.0) * colorMatrix', 'vec4(calm(((sum / 12.0) * colorMatrix).rgb) + glare() * (1.0 - 0.72 * colorMatrix[3][1]), 1.0)'))
 json.dump({"KPlugin": {"Name": "Glass", "Category": "Appearance", "EnabledByDefault": True, "License": "GPL"},
            "org.kde.kwin.effect": {"enabledByDefaultMethod": True}}, open('metadata.json.stripped', 'w'))
 PY

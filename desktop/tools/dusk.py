@@ -2,7 +2,7 @@
 """dusk.py: makes the dark style sheets for GTK programs and Firefox from the light ones, with the colors of look::dusk"""
 import re, math, pathlib
 root = pathlib.Path(__file__).resolve().parents[2] / 'system/usr/share'
-curve = [(0, .95), (.35, .84), (.55, .72), (.7, .54), (.8, .44), (.9, .345), (.955, .29), (1, .24)]
+curve = [(0, .93), (.35, .82), (.55, .7), (.7, .5), (.8, .375), (.9, .265), (.955, .21), (1, .165)]
 
 def lab(c):
     r, g, b = [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in (v / 255 for v in c)]
@@ -37,7 +37,7 @@ def gradient(m):
 def border(m):
     l, a, b = lab(parse(m[2]))
     c = math.hypot(a, b)
-    return m[1] + ('#0c0d0f' if l < .6 else '#3a3d42') if c < .05 else m[1] + (flat([m[2]]) if l > .7 else m[2])
+    return m[1] + ('#060708' if l < .6 else '#2c2f33') if c < .05 else m[1] + (flat([m[2]]) if l > .7 else m[2])
 
 def turn(line):
     held = []
@@ -50,10 +50,19 @@ def turn(line):
     while re.search(r'@\d+@', line): line = re.sub(r'@(\d+)@', lambda m: held[int(m[1])], line)
     return line
 
+def glassy(line):
+    """a line drawn over glass: weaker shine, white text"""
+    if 'text-shadow' in line: line = re.sub(r'rgba\(255, 255, 255, ([.0-9]+)\)', r'rgba(0, 0, 0, \1)', line)
+    def weak(m): return m[0] if min(map(int, (m[1], m[2], m[3]))) < 190 else f'rgba({m[1]}, {m[2]}, {m[3]}, {float(m[4]) * .28:.3f})'
+    line = re.sub(r'rgba\((\d+), (\d+), (\d+), ([.0-9]+)\)', weak, line).replace('rgba(20, 40, 70,', 'rgba(0, 0, 0,')
+    return re.sub(r'(?<![-\w])color: #0{3,6}\b', 'color: #f0f2f5', line).replace('toolbox-text-color: #000', 'toolbox-text-color: #f0f2f5').replace('text-color-inactive: #000', 'text-color-inactive: #9a9fa7')
+
 gtk = root / 'themes/Heptane/gtk-3.0/gtk.css'
 dark = []
 for l in gtk.read_text().splitlines():
-    if 'button.close' in l or 'titlebutton' in l or l.startswith(('headerbar', 'progressbar progress', '@import')): dark.append(l.replace('Adwaita/gtk-contained.css', 'Adwaita/gtk-contained-dark.css')); continue
+    if 'button.close' in l or l.startswith(('progressbar progress', '@import')): dark.append(l.replace('Adwaita/gtk-contained.css', 'Adwaita/gtk-contained-dark.css')); continue
+    if 'titlebutton' in l: dark.append(glassy(l)); continue
+    if l.startswith('headerbar'): l = l.replace('#d9e9f9, #c3d9ef 40%, #b4cfea', '#eaf1f8, #dbe7f3 40%, #d3e1ef')
     dark.append(turn(l).replace(flat(['#3399ff']), '#2a6cb0').replace('selected_fg_color ' + flat(['#ffffff']), 'selected_fg_color #ffffff'))
 dark.append('.view:selected, treeview.view:selected, textview text selection, entry selection, label selection { color: #ffffff; }')
 to = root / 'themes/Heptane-Dark/gtk-3.0'
@@ -63,11 +72,12 @@ to.mkdir(parents=True, exist_ok=True)
 
 fox = root / 'heptane/firefox/chrome.css'
 glass = ('#TabsToolbar', '#tabs-newtab', '.tab-label {', '#back-button', '#forward-button', '.tab-close-button', '.tabbrowser-tab:not', '--line', '@', '  margin: 1px 0 1px', '  box-shadow: inset 0 1px rgba', '  background: linear-gradient(rgba', '  border: 1px solid rgba', '  color: #000 !important; background: none')
-out = [l if l.lstrip().startswith(':root') and any(g in l for g in glass) and 'nav-bar, #Personal' not in l or l.startswith(tuple(g for g in glass if g[0] in ' @')) or 'toolbox-text-color' in l or '#a9c8ea' in l else turn(l).replace('rgba(255, 255, 255, .86)', 'rgba(26, 28, 32, .9)') for l in fox.read_text().splitlines()]
+out = [glassy(l) if l.lstrip().startswith(':root') and any(g in l for g in glass) and 'nav-bar, #Personal' not in l or l.startswith(tuple(g for g in glass if g[0] in ' @')) or 'toolbox-text-color' in l or '#a9c8ea' in l else turn(l).replace('rgba(255, 255, 255, .86)', 'rgba(12, 13, 16, .9)') for l in fox.read_text().splitlines()]
 text = '\n'.join(out) + '''
 @-moz-document url("chrome://browser/content/browser.xhtml") {
+:root:not([lwtheme]) .tab-close-button:not(:hover) { filter: invert(1); }
+:root:not([lwtheme]) :is(#tabs-newtab-button, #TabsToolbar-customization-target > #new-tab-button) > .toolbarbutton-icon { filter: brightness(1.6); }
 :root:not([lwtheme]) .tabbrowser-tab[selected] .tab-label { color: #eeeff1 !important; }
-:root:not([lwtheme]) .tabbrowser-tab[selected] .tab-close-button:not(:hover) { filter: invert(1); }
 :root:not([lwtheme]) #nav-bar :is(#back-button, #forward-button)[disabled] > .toolbarbutton-icon { opacity: .35 !important; background: linear-gradient(#5b6b7c, #3d4a58 50%, #2c3743 51%, #3f4e5d) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25) !important; }
 :root:not([lwtheme]) #main-menubar > menu:is([_moz-menuactive], [open]) { background: linear-gradient(rgba(255, 255, 255, .16), rgba(195, 215, 240, .10)) !important; }
 :root:not([lwtheme]) panelview .subviewbutton-nav::after { filter: invert(1) !important; }

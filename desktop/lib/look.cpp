@@ -29,6 +29,7 @@ Glass Glass::load() {
     s.color = g.readEntry("Color", s.color);
     s.intensity = g.readEntry("Intensity", s.intensity);
     s.transparent = g.readEntry("Transparent", true) && !qEnvironmentVariableIsSet("HEPTANE_BASIC");
+    s.dark = wantsDark();
     return s;
 }
 
@@ -43,6 +44,7 @@ void Glass::save() const {
 QColor Glass::flat(qreal lift) const {
     const qreal k = 0.25 + intensity * 0.75;
     auto mix = [&](qreal c, qreal base) { return std::clamp(c * k + base * (1 - k) + lift, 0.0, 1.0); };
+    if (dark) return QColor::fromRgbF(.03 + mix(color.redF(), 0.86) * .11, .035 + mix(color.greenF(), 0.89) * .11, .045 + mix(color.blueF(), 0.93) * .11);
     return QColor::fromRgbF(mix(color.redF(), 0.86), mix(color.greenF(), 0.89), mix(color.blueF(), 0.93));
 }
 
@@ -67,7 +69,7 @@ static QRgb rgb(Lab k, int alpha) {
 QRgb dusk(QRgb c) {
     thread_local QHash<QRgb, QRgb> known;
     if (const auto i = known.constFind(c); i != known.cend()) return *i;
-    static constexpr std::pair<double, double> curve[]{{0, .95}, {.35, .84}, {.55, .72}, {.7, .54}, {.8, .44}, {.9, .345}, {.955, .29}, {1, .24}};
+    static constexpr std::pair<double, double> curve[]{{0, .93}, {.35, .82}, {.55, .7}, {.7, .5}, {.8, .375}, {.9, .265}, {.955, .21}, {1, .165}};
     Lab k = lab(c);
     const double was = k.l;
     for (size_t i = 1; i < std::size(curve); ++i)
@@ -85,6 +87,16 @@ QColor tone(QRgb c) {
     c |= 0xff000000;
     return QColor::fromRgb(dark() ? dusk(c) : c);
 }
+
+QString night(const QString &picture) {
+    if (!wantsDark() || !picture.startsWith(QLatin1String("/usr/share/heptane/"))) return picture;
+    const QFileInfo f(picture);
+    const QString wall = f.path() + QStringLiteral("/night/") + f.fileName(), other = f.path() + u'/' + f.completeBaseName() + QStringLiteral("-night.") + f.suffix();
+    return QFile::exists(wall) ? wall : QFile::exists(other) ? other : picture;
+}
+
+static bool gleams(QRgb c) { return qAlpha(c) < 255 && qAlpha(c) && lab(c).l > .9; }
+static QRgb dim(QRgb c) { return qRgba(qRed(c), qGreen(c), qBlue(c), qAlpha(c) * 2 / 5); }
 
 QColor etch(int alpha) { return QColor(255, 255, 255, dark() ? alpha / 12 : alpha); }
 
@@ -125,7 +137,7 @@ QPalette palette(bool dark) {
     all(QPalette::ButtonText, 0), p.setColor(QPalette::BrightText, Qt::white), p.setColor(QPalette::Highlight, QColor(dark ? 0x2a6cb0 : 0x3399ff));
     p.setColor(QPalette::HighlightedText, Qt::white), all(QPalette::Link, 0x0066cc), all(QPalette::LinkVisited, 0x0066cc);
     all(QPalette::ToolTipBase, 0xffffff), all(QPalette::ToolTipText, 0x575757), all(QPalette::PlaceholderText, 0x6d6d6d);
-    if (dark) p.setColor(QPalette::Light, QColor(0x55595f)), p.setColor(QPalette::Midlight, QColor(0x44474c)), p.setColor(QPalette::Mid, QColor(0x25272a)), p.setColor(QPalette::Dark, QColor(0x17181a)), p.setColor(QPalette::Shadow, Qt::black);
+    if (dark) p.setColor(QPalette::Light, QColor(0x42464b)), p.setColor(QPalette::Midlight, QColor(0x34373b)), p.setColor(QPalette::Mid, QColor(0x1a1b1d)), p.setColor(QPalette::Dark, QColor(0x0d0e0f)), p.setColor(QPalette::Shadow, Qt::black);
     else all(QPalette::Light, 0xffffff), all(QPalette::Midlight, 0xe3e3e3), all(QPalette::Mid, 0xc8c8c8), all(QPalette::Dark, 0xa0a0a0), all(QPalette::Shadow, 0x696969);
     for (auto r : {QPalette::WindowText, QPalette::Text, QPalette::ButtonText})
         p.setColor(QPalette::Disabled, r, dark ? QColor(0x82868c) : QColor(0x6d6d6d));
@@ -153,7 +165,7 @@ QFont font(qreal pt, QFont::Weight weight) {
 QLinearGradient vertical(const QRectF &r, Stops stops) {
     QLinearGradient g(r.topLeft(), r.bottomLeft());
     const bool turn = dark() && std::ranges::all_of(stops, [](auto s) { const Lab k = lab(s.second); return qAlpha(s.second) == 255 && k.l > .7 && k.chroma() < .15; });
-    for (auto [at, c] : stops) g.setColorAt(turn ? 1 - at : at, QColor::fromRgba(turn ? dusk(c) : c));
+    for (auto [at, c] : stops) g.setColorAt(turn ? 1 - at : at, QColor::fromRgba(turn ? dusk(c) : dark() && gleams(c) ? dim(c) : c));
     return g;
 }
 
@@ -164,10 +176,11 @@ QLinearGradient halves(const QRectF &r, QRgb a, QRgb b, QRgb c, QRgb d) {
 void panel(QPainter *p, const QRectF &r, qreal radius, const QBrush &fill, QRgb border, QRgb inner) {
     if (dark() && (!border || qAlpha(border) == 255)) {
         const Lab edge = lab(border);
-        if (edge.chroma() < .05) border = border ? rgb({edge.l < .6 ? .16 : .43 - .1 * edge.l, -.0008, -.0045}, 255) : 0;
+        if (edge.chroma() < .05) border = border ? rgb({edge.l < .6 ? .1 : .38 - .08 * edge.l, -.0008, -.0045}, 255) : 0;
         else if (edge.l > .7) border = dusk(border);
         if (inner) inner = lab(inner).chroma() < .06 ? qRgba(255, 255, 255, qAlpha(inner) / 13) : (inner & 0xffffff) | 0x50000000;
     }
+    else if (dark() && gleams(inner)) inner = dim(inner);
     p->save();
     p->setRenderHint(QPainter::Antialiasing);
     const QRectF b = r.adjusted(.5, .5, -.5, -.5);
@@ -223,6 +236,7 @@ void barButton(QPainter *p, const QRect &r, State s) {
 }
 
 void plate(QPainter *p, const QRect &r, qreal fill, qreal sheen, qreal edge) {
+    if (dark()) fill *= .4, sheen *= .4, edge *= .42;
     const QRectF in = QRectF(r).adjusted(1, 1, -1, -1);
     p->save();
     p->setRenderHint(QPainter::Antialiasing);

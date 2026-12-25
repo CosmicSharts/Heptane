@@ -310,7 +310,7 @@ void Start::paintEvent(QPaintEvent *) {
             const QRect r = placeRect(i);
             if (places[i].rule) {
                 p.fillRect(r.left() + 6, r.top() - 1, r.width() - 12, 1, QColor(0, 0, 0, 80));
-                p.fillRect(r.left() + 6, r.top(), r.width() - 12, 1, QColor(255, 255, 255, 80));
+                p.fillRect(r.left() + 6, r.top(), r.width() - 12, 1, QColor(255, 255, 255, look::dark() ? 28 : 80));
             }
             const qreal f = look::Fade::value(this, 60 + i, i == hotPlace, this, 140);
             if (f > 0) {

@@ -436,7 +436,7 @@ public:
         case PE_FrameGroupBox: return panel(p, r, 3.5, Qt::NoBrush, 0xffd5dfe5, 0x80ffffff);
         case PE_FrameTabWidget:
             p->fillRect(r, tone(0xffffff));
-            p->setPen(look::dark() ? QColor(0x55595f) : QColor(0x898c95));
+            p->setPen(look::dark() ? QColor(0x3c4045) : QColor(0x898c95));
             p->drawRect(r.adjusted(0, 0, -1, -1));
             return;
         case PE_FrameTabBarBase: return;
@@ -800,7 +800,7 @@ private:
         if (sel) r.adjust(first ? 0 : -2, 0, 2, 0);
         else r.adjust(0, 2, 0, -1);
         const QBrush fill = sel ? QBrush(tone(0xffffff)) : !on ? QBrush(tone(0xf4f4f4)) : QBrush(hot ? halves(r, 0xffeaf6fd, 0xffd9f0fc, 0xffbee6fd, 0xffa7d9f5) : halves(r, 0xfff2f2f2, 0xffebebeb, 0xffdddddd, 0xffcfcfcf));
-        p->setPen(hot && !sel ? QColor(0x3c7fb1) : look::dark() ? QColor(0x55595f) : QColor(0x898c95));
+        p->setPen(hot && !sel ? QColor(0x3c7fb1) : look::dark() ? QColor(0x3c4045) : QColor(0x898c95));
         p->setBrush(fill);
         const QRectF f = QRectF(r).adjusted(.5, .5, -.5, sel ? 1.5 : .5);
         p->drawPolyline(QPolygonF{f.bottomLeft(), f.topLeft(), f.topRight(), f.bottomRight()});

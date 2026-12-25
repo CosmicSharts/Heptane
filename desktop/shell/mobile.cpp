@@ -63,7 +63,7 @@ private:
         p->fillPath(s, look::vertical(s.boundingRect(), {{0, 0xff565e67}, {1, 0xffb4bcc4}}));
         if (!lit) p->fillRect(in, look::vertical(in, {{0, 0xff20252a}, {1, 0xff0b0d0f}}));
         else {
-            static const QPixmap wall(QPixmap::fromImage(QImage(QStringLiteral("/usr/share/heptane/wallpaper/default.jpg")).scaled(480, 300, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)));
+            const QPixmap wall(QPixmap::fromImage(QImage(look::night(QStringLiteral("/usr/share/heptane/wallpaper/default.jpg"))).scaled(480, 300, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)));
             p->drawPixmap(in, wall, QRectF(part.x() * wall.width(), part.y() * wall.height(), part.width() * wall.width(), part.height() * wall.height()));
         }
         QPainterPath g(in.topLeft());

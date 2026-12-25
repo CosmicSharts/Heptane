@@ -1024,7 +1024,7 @@ void applyGlass(const look::Glass &g) {
     g.save();
     auto k = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
     auto e = k->group(QStringLiteral("Effect-glass"));
-    e.writeEntry("Color", g.color), e.writeEntry("Intensity", g.intensity);
+    e.writeEntry("Dark", look::wantsDark()), e.writeEntry("Color", g.color), e.writeEntry("Intensity", g.intensity);
     k->sync();
     auto bus = QDBusConnection::sessionBus();
     auto m = QDBusMessage::createMethodCall("org.kde.KWin", "/Effects", "org.kde.kwin.Effects", "reconfigureEffect");
@@ -1042,7 +1042,8 @@ void setWallpaper(const QString &f, const QString &how) {
     Desktop::reload();
 }
 
-static QPixmap thumb(const QString &f, QSize s) {
+static QPixmap thumb(const QString &day, QSize s) {
+    const QString f = look::night(day);
     static QHash<QString, QPixmap> cache;
     auto &p = cache[f + QString::number(s.width())];
     if (p.isNull()) {
@@ -1112,7 +1113,7 @@ static QWidget *personalizePage(Explorer *w) {
                 c.setAlphaF(.35 + all[i].intensity * .5);
                 const QRect win(a.right() - 66, a.bottom() - 40, 60, 34);
                 look::panel(&p, win, 3, c, 0xa0101820, 0xa0ffffff);
-                p.fillRect(win.adjusted(4, 9, -4, -4), Qt::white);
+                p.fillRect(win.adjusted(4, 9, -4, -4), look::tone(0xffffff));
                 p.setPen(look::tone(0));
                 p.drawText(QRect(r.left(), r.bottom() - 26, r.width(), 20), Qt::AlignCenter, all[i].name);
             }

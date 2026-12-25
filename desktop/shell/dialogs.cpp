@@ -191,7 +191,7 @@ protected:
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
         static QPixmap back;
-        if (back.deviceIndependentSize().toSize() != size()) back = look::picture(QStringLiteral("/usr/share/heptane/logon.jpg"), size(), devicePixelRatio());
+        if (back.deviceIndependentSize().toSize() != size()) back = look::picture(look::night(QStringLiteral("/usr/share/heptane/logon.jpg")), size(), devicePixelRatio());
         p.drawPixmap(0, 0, back);
         const QPixmap brand(QStringLiteral("/usr/share/heptane/brand.png"));
         p.drawPixmap((width() - brand.width()) / 2, height() - 86, brand);

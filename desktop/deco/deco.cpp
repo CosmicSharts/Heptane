@@ -17,7 +17,11 @@ namespace {
 
 constexpr int Side = 8, Grip = 4, Caption = 30, Tight = 22, Radius = 6, StripHeight = 33;
 
+bool dusky = false;
+QColor gleam(int alpha) { return QColor(255, 255, 255, dusky ? alpha * 3 / 10 : alpha); }
+
 struct Paint {
+    Paint() { dusky = glass.dark; }
     look::Glass glass = look::Glass::load();
     QString engine = KSharedConfig::openConfig(QStringLiteral("heptanerc"))->group(QStringLiteral("Glass")).readEntry("Engine", "glass");
     bool clear() const { return glass.transparent && engine != QLatin1String("none"); }
@@ -73,7 +77,9 @@ public:
                 p->fillPath(shape, g);
             }
         };
-        if (close && active) fill(1, 0xd8e8b9ae, 0xd8d07a69, 0xe8b02a16, 0xe8c8452c, 0x90f3a183);
+        if (dusky && !(close && active)) fill(active ? 1 : .6, 0x26ffffff, 0x14ffffff, 0x06ffffff, 0x12ffffff, 0x10ffffff);
+        else if (dusky) fill(1, 0xe8a85c4c, 0xe88c3626, 0xf06c1206, 0xf088281a, 0x60e08058);
+        else if (close && active) fill(1, 0xd8e8b9ae, 0xd8d07a69, 0xe8b02a16, 0xe8c8452c, 0x90f3a183);
         else fill(active ? 1 : .7, 0x70ffffff, 0x38ffffff, 0x10ffffff, 0x38ffffff, 0x30ffffff);
         if (hot > 0) {
             if (close) fill(hot, 0xfffbd0c4, 0xfff08a72, 0xffd2230a, 0xffe4502a, 0xe0ffd878);
@@ -85,11 +91,11 @@ public:
         }
         p->setOpacity(1);
         p->setClipPath(shape);
-        p->setPen(QPen(QColor(255, 255, 255, active ? 120 : 80), 2.6));
+        p->setPen(QPen(gleam(active ? 120 : 80), 2.6));
         p->setBrush(Qt::NoBrush);
         p->drawPath(shape);
         p->setClipping(false);
-        p->setPen(QPen(QColor(20, 24, 34, active ? 150 : 95), 1));
+        p->setPen(QPen(dusky ? QColor(0, 0, 0, active ? 210 : 150) : QColor(20, 24, 34, active ? 150 : 95), 1));
         p->drawPath(shape);
         glyph(p, r, isEnabled() ? 1 : .35, w->isMaximized());
         p->restore();
@@ -158,8 +164,8 @@ public:
         const QRect r = geometry().toRect();
         if (isHovered() && on) look::panel(p, r, 2.5, isPressed() ? look::vertical(r, {{0, 0x90587ea8}, {1, 0x60a8d0f0}}) : look::vertical(r, {{0, 0xc0ffffff}, {.5, 0x70ffffff}, {1, 0xa0dcf0ff}}), 0xa0405a78, 0xb0ffffff);
         if (index < 3) return look::icon(QLatin1String(names[index])).paint(p, QRect(r.left() + 3, r.top() + 2, 16, 16), Qt::AlignCenter, on ? QIcon::Normal : QIcon::Disabled);
-        p->fillRect(QRectF(r.center().x() - 2, r.top() + 7, 6, 1), QColor(0x2b3a50));
-        look::arrow(p, QPointF(r.center().x() + 1, r.top() + 11.5), 6, Qt::DownArrow, QColor(0x2b3a50));
+        p->fillRect(QRectF(r.center().x() - 2, r.top() + 7, 6, 1), QColor(dusky ? 0xc8d0da : 0x2b3a50));
+        look::arrow(p, QPointF(r.center().x() + 1, r.top() + 11.5), 6, Qt::DownArrow, QColor(dusky ? 0xc8d0da : 0x2b3a50));
     }
 
 private:
@@ -232,6 +238,7 @@ public:
     }
 
     void paint(QPainter *p, const QRectF &area) override {
+        const look::Day day;
         auto *w = window();
         const bool active = w->isActive(), max = w->isMaximized(), clear = look_.clear();
         const QRectF r = rect();
@@ -252,11 +259,12 @@ public:
                 t.setAlphaF(look_.glass.intensity * (active ? 1 : .6));
                 p->fillPath(outer, t);
             }
-            if (!active) p->fillPath(outer, QColor(255, 255, 255, 46));
-            p->fillPath(outer, look::vertical({0, 0, 1, Caption}, {{0, 0x38ffffff}, {.5, 0x14ffffff}, {1, 0x00ffffff}}));
+            if (dusky && look_.engine == QLatin1String("blur")) p->fillPath(outer, QColor(8, 10, 14, 170));
+            if (!active) p->fillPath(outer, QColor(255, 255, 255, dusky ? 10 : 46));
+            p->fillPath(outer, look::vertical({0, 0, 1, Caption}, {{0, gleam(0x38).rgba()}, {.5, gleam(0x14).rgba()}, {1, 0x00ffffff}}));
             for (qreal x : {0.0, r.width()}) {
                 QRadialGradient g(0, 0, 150);
-                g.setColorAt(0, QColor(255, 255, 255, 96)), g.setColorAt(1, QColor(255, 255, 255, 0));
+                g.setColorAt(0, gleam(96)), g.setColorAt(1, QColor(255, 255, 255, 0));
                 QBrush b(g);
                 b.setTransform(QTransform::fromScale(1, .2) * QTransform::fromTranslate(x, 0));
                 p->fillPath(outer, b);
@@ -266,19 +274,19 @@ public:
         if (!max) {
             const QRectF hi = r.adjusted(1.5, 1.5, -1.5, -1.5);
             p->setBrush(Qt::NoBrush);
-            p->setPen(QPen(QColor(255, 255, 255, active ? 190 : 140), 1));
+            p->setPen(QPen(gleam(active ? 190 : 140), 1));
             p->drawPath(frame(hi, Radius - 1));
             if (clear) {
                 const qreal h = std::min(r.height() * .42, 260.0);
-                auto shine = look::vertical({0, Caption, 1, h}, {{0, 0x00ffffff}, {.12, 0x88ffffff}, {.55, 0x60ffffff}, {1, 0x00ffffff}});
+                auto shine = look::vertical({0, Caption, 1, h}, {{0, 0x00ffffff}, {.12, gleam(0x88).rgba()}, {.55, gleam(0x60).rgba()}, {1, 0x00ffffff}});
                 p->fillRect(QRectF(2, Caption, 5, h), shine);
                 p->fillRect(QRectF(r.width() - 7, Caption, 5, h), shine);
             }
-            p->setPen(QPen(QColor(16, 20, 28, active ? 205 : 130), 1));
+            p->setPen(QPen(dusky ? QColor(0, 0, 0, active ? 235 : 190) : QColor(16, 20, 28, active ? 205 : 130), 1));
             p->drawPath(outer);
             const QRectF in = r.adjusted(Side - 1.5, Caption + strip - 1.5, -Side + 1.5, -Side + 1.5);
             p->setRenderHint(QPainter::Antialiasing, false);
-            p->setPen(QPen(QColor(255, 255, 255, active ? 170 : 120), 1));
+            p->setPen(QPen(gleam(active ? 170 : 120), 1));
             p->drawRect(in.toAlignedRect().adjusted(0, 0, -1, -1));
             p->setPen(QPen(QColor(22, 28, 38, active ? 150 : 100), 1));
             p->drawRect(in.toAlignedRect().adjusted(1, 1, -2, -2));
@@ -290,12 +298,12 @@ public:
         if (w->caption().endsWith(QChar(0x200b))) return p->restore();
         for (auto *b : quick) b->paint(p, area);
         const int first = bare() ? 10 : (max ? 26 : 30) + (back->isVisible() ? 27 : 0), left = quick.isEmpty() ? first : int(quick.last()->geometry().right()) + 8;
-        if (!quick.isEmpty()) for (const int x : {first, left - 5}) p->fillRect(QRect(x, max ? 4 : 8, 1, 15), QColor(40, 60, 85, 110)), p->fillRect(QRect(x + 1, max ? 4 : 8, 1, 15), QColor(255, 255, 255, 130));
+        if (!quick.isEmpty()) for (const int x : {first, left - 5}) p->fillRect(QRect(x, max ? 4 : 8, 1, 15), QColor(40, 60, 85, 110)), p->fillRect(QRect(x + 1, max ? 4 : 8, 1, 15), gleam(130));
         const int right = int(r.width() - buttonsLeft) + 8;
         const QRect title(left, max ? 1 : 2, std::max(0, int(r.width()) - left - right), (max ? Tight : Caption) - 3);
         const QFontMetrics fm(look::font());
         look::halo(p, title, Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine, fm.elidedText(w->caption().section(QChar(0x2063), 0, 0), Qt::ElideRight, title.width()),
-                   look::font(), active ? QColor(Qt::black) : QColor(0x3c3c3c), QColor(255, 255, 255, active ? 200 : 130), 7);
+                   look::font(), dusky ? QColor(active ? 0xf4f5f7 : 0x9a9fa7) : active ? QColor(Qt::black) : QColor(0x3c3c3c), dusky ? QColor(0, 0, 0, 150) : QColor(255, 255, 255, active ? 200 : 130), 7);
         if (icon->isVisible()) icon->paint(p, area);
         back->paint(p, area);
         p->restore();

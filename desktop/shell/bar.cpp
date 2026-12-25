@@ -248,7 +248,7 @@ void Bar::paintTask(QPainter *p, int i) {
                 QRadialGradient g(c, r.width() * 1.05);
                 QColor near = t.hue, far = t.hue;
                 near.setAlpha(225), far.setAlpha(72);
-                g.setColorAt(0, QColor(255, 255, 255, 245)), g.setColorAt(.2, near), g.setColorAt(.68, far), g.setColorAt(1, far);
+                g.setColorAt(0, QColor(255, 255, 255, look::dark() ? 170 : 245)), g.setColorAt(.2, near), g.setColorAt(.68, far), g.setColorAt(1, far);
                 p->setPen(Qt::NoPen);
                 p->setBrush(g);
                 p->drawRoundedRect(in, 2, 2);
@@ -282,9 +282,9 @@ void Bar::paintEvent(QPaintEvent *e) {
     const QRect r = rect();
     const auto g = look::Glass::load();
     if (g.transparent) p.fillRect(r, look::vertical(r, {{0, 0x28ffffff}, {1, 0x06ffffff}}));
-    else p.fillRect(r, look::vertical(r, {{0, g.flat(-.2).rgba()}, {1, g.flat(-.3).rgba()}}));
+    else p.fillRect(r, look::vertical(r, {{0, g.flat(g.dark ? 0 : -.2).rgba()}, {1, g.flat(g.dark ? -.05 : -.3).rgba()}}));
     p.fillRect(0, 0, r.width(), 1, QColor(10, 14, 22, 150));
-    p.fillRect(0, 1, r.width(), 1, QColor(255, 255, 255, 105));
+    p.fillRect(0, 1, r.width(), 1, QColor(255, 255, 255, g.dark ? 34 : 105));
 
     for (const auto &[h, z] : std::as_const(zones)) {
         if (!e->region().intersects(z)) continue;
@@ -329,7 +329,7 @@ void Bar::paintEvent(QPaintEvent *e) {
             p.fillRect(z.left(), 1, 1, r.height(), QColor(0, 0, 0, 125));
             p.fillRect(z.adjusted(1, 1, 0, 0), look::vertical(z, {{0, over ? 0x90ffffff : 0x50ffffff}, {.45, over ? 0x40ffffff : 0x14ffffff}, {1, over ? 0x60ffffff : 0x08ffffff}}));
             if (press) p.fillRect(z.adjusted(1, 1, 0, 0), QColor(0, 0, 0, 70));
-            p.setPen(QColor(255, 255, 255, over ? 170 : 90));
+            p.setPen(QColor(255, 255, 255, (over ? 170 : 90) / (g.dark ? 3 : 1)));
             p.drawRect(z.adjusted(1, 1, -1, -1));
             break;
         default: break;

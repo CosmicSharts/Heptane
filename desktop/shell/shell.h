@@ -194,7 +194,7 @@ private Q_SLOTS:
     void update();
 };
 
-inline QColor veil(bool lit) { return look::dark() ? QColor(26, 28, 32, lit ? 255 : 208) : QColor(255, 255, 255, lit ? 255 : 208); }
+inline QColor veil(bool lit) { return look::dark() ? QColor(12, 13, 16, lit ? 255 : 208) : QColor(255, 255, 255, lit ? 255 : 208); }
 void applyDark(bool on);
 
 namespace glyph {

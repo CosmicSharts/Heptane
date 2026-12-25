@@ -59,12 +59,14 @@ The person, files and music in them are made up. Click a picture to see it full 
 
 ## Dark mode
 
-One check box, in Personalize > Window Color. Open windows change at once, and so do Firefox, LibreOffice and the Craft programs.
+One check box, in Personalize > Window Color. Open windows change at once, and so do Firefox, LibreOffice and the Craft programs. The glass goes dark too, and each wallpaper has a night version.
 
 <table><tr>
 <td width="50%"><a href="../images/dark-mode.jpg"><img src="../images/dark-mode.jpg" alt="The desktop in dark mode"></a><br><sub>The desktop in dark mode</sub></td>
 <td width="50%"><a href="../images/dark-mode-switch.jpg"><img src="../images/dark-mode-switch.jpg" alt="The Dark mode check box in Window Color"></a><br><sub>Where to turn it on</sub></td>
 </tr></table>
+
+<a href="../images/dark-mode-wallpapers.jpg"><img src="../images/dark-mode-wallpapers.jpg" alt="The six wallpapers, half day and half night"></a><br><sub>The six wallpapers, by day and by night</sub>
 
 ## Themes and gadgets
 

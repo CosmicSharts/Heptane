@@ -96,7 +96,7 @@ protected:
         p.fillRect(QRect(76, 136, 32, 20), look::vertical(QRect(76, 136, 32, 20), {{0, 0xff727b84}, {1, 0xffc8ced4}}));
         look::panel(&p, r, 5, look::vertical(r, {{0, 0xff4a5057}, {.5, 0xff24282c}, {1, 0xff101214}}), 0xff08090a, 0x50ffffff);
         p.fillRect(QRect(15, 14, 154, 114), Qt::black);
-        if (back.isNull()) back = look::picture(KSharedConfig::openConfig(QStringLiteral("heptanerc"))->group(QStringLiteral("Desktop")).readEntry("Wallpaper", QStringLiteral("/usr/share/heptane/wallpaper/default.jpg")), {152, 112}, devicePixelRatioF());
+        if (back.isNull()) back = look::picture(look::night(KSharedConfig::openConfig(QStringLiteral("heptanerc"))->group(QStringLiteral("Desktop")).readEntry("Wallpaper", QStringLiteral("/usr/share/heptane/wallpaper/default.jpg"))), {152, 112}, devicePixelRatioF());
         p.drawPixmap(QRect(16, 15, 152, 112), back);
     }
 

@@ -1,5 +1,6 @@
 #include "control.h"
 #include <KWindowSystem>
+#include <unistd.h>
 
 struct Rule { uint kind; QString pattern; };
 struct Filter { QString name; QList<Rule> rules; };
@@ -157,7 +158,10 @@ void applyDark(bool on) {
     auto bus = QDBusConnection::sessionBus();
     bus.send(QDBusMessage::createSignal(QStringLiteral("/Look"), QStringLiteral("org.heptane.Look"), QStringLiteral("Changed")));
     if (offers) offers->tell();
-    bus.send(QDBusMessage::createMethodCall("org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure"));
+    auto m = QDBusMessage::createMethodCall("org.freedesktop.Accounts", "/org/freedesktop/Accounts/User" + QString::number(getuid()), "org.freedesktop.Accounts.User", "SetBackgroundFile");
+    QDBusConnection::systemBus().send(m << (on ? QStringLiteral("/usr/share/heptane/logon-night.jpg") : QString()));
+    applyGlass(look::Glass::load());
+    Desktop::reload();
 }
 
 void startPortal() {

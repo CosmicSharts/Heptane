@@ -50,7 +50,7 @@ void Desktop::loadWallpaper() {
     QtConcurrent::run([=] {
         QImage out(size, QImage::Format_RGB32);
         out.fill(base);
-        QImageReader r(file);
+        QImageReader r(look::night(file));
         r.setAutoTransform(true);
         const QSize real = r.size();
         if (!real.isValid()) return out;

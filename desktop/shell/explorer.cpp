@@ -2591,7 +2591,7 @@ void Explorer::paintEvent(QPaintEvent *) {
     p.fillRect(rect(), Qt::transparent);
     p.setCompositionMode(QPainter::CompositionMode_SourceOver);
     if (!g.transparent) p.fillRect(s, g.flat(isActiveWindow() ? 0 : .09));
-    else if (!isActiveWindow()) p.fillRect(s, QColor(255, 255, 255, 46));
+    else if (!isActiveWindow()) p.fillRect(s, QColor(255, 255, 255, g.dark ? 10 : 46));
     p.fillRect(0, StripHeight - 1, width(), 1, QColor(22, 28, 38, 130));
     p.fillRect(QRect(0, StripHeight, width(), height()), look::tone(0xf0f0f0));
 }

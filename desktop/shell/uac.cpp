@@ -113,7 +113,7 @@ protected:
         const auto g = look::Glass::load();
         look::panel(&p, w, 6, look::vertical(w, {{0, g.flat(.1).rgba()}, {.2, g.flat(-.02).rgba()}, {1, g.flat(.05).rgba()}}), 0xd0101418, 0xb0ffffff);
         look::panel(&p, sheet->geometry().adjusted(-1, -1, 1, 1), 0, Qt::NoBrush, 0xb0304050);
-        look::halo(&p, QRect(w.left() + 10, w.top() + 3, w.width() - 20, 24), Qt::AlignVCenter | Qt::AlignLeft, tr("User Account Control"), look::font(), Qt::black, QColor(255, 255, 255, 190), 8);
+        look::halo(&p, QRect(w.left() + 10, w.top() + 3, w.width() - 20, 24), Qt::AlignVCenter | Qt::AlignLeft, tr("User Account Control"), look::font(), look::dark() ? Qt::white : Qt::black, look::dark() ? QColor(0, 0, 0, 170) : QColor(255, 255, 255, 190), 8);
     }
 
 private:

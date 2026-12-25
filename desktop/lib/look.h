@@ -12,6 +12,7 @@ struct Glass {
     bool transparent = true;
     static Glass load();
     void save() const;
+    bool dark = false;
     QColor flat(qreal lift = 0) const;
 };
 
@@ -24,6 +25,7 @@ QRgb dusk(QRgb c);
 QString dusk(QString sheet);
 QColor tone(QRgb c);
 QColor etch(int alpha);
+QString night(const QString &picture);
 void css(QWidget *w, const QString &sheet);
 void rich(QLabel *l, const QString &text);
 struct Day {

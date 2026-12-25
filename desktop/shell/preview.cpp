@@ -98,7 +98,7 @@ void Preview::paintEvent(QPaintEvent *) {
         }
         p.drawPixmap(r.left() + 10, r.top() + 6, look::pixmap(Bar::self()->tasks.value(task).icon, 16, this));
         const QRect t(r.left() + 31, r.top() + 3, r.width() - 40 - (i == hot ? 22 : 0), 22);
-        look::halo(&p, t, Qt::AlignVCenter | Qt::AlignLeft, p.fontMetrics().elidedText(Windows::title(w), Qt::ElideRight, t.width()), look::font(), Qt::black, QColor(255, 255, 255, 190), 6);
+        look::halo(&p, t, Qt::AlignVCenter | Qt::AlignLeft, p.fontMetrics().elidedText(Windows::title(w), Qt::ElideRight, t.width()), look::font(), look::dark() ? Qt::white : Qt::black, look::dark() ? QColor(0, 0, 0, 170) : QColor(255, 255, 255, 190), 6);
         const QRect area(r.left() + (TileW - ShotW) / 2, r.top() + 30, ShotW, ShotH);
         const QImage shot = shots.value(QString::fromUtf8(w->uuid()));
         if (!shot.isNull()) {
