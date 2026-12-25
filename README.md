@@ -49,7 +49,7 @@ Explorer has libraries, eight views, the details and preview panes, grouping, fi
 
 ## Themes and gadgets
 
-Six themes change the wallpaper, glass and sounds together. The five landscapes and the glass mark were modelled and rendered for Heptane. There are 16 glass colors, a color mixer, six screen savers and six desktop gadgets.
+Six themes change the wallpaper, glass and sounds together. The five landscapes and the glass mark were modelled and rendered for Heptane. There is a dark mode, 16 glass colors, a color mixer, six screen savers and six desktop gadgets.
 
 ![The Lagoon theme with gadgets](images/lagoon.jpg)
 

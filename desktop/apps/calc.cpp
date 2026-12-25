@@ -207,7 +207,7 @@ protected:
             look::panel(&p, rect(), 3, look::vertical(rect(), {{0, digit ? 0xfffdfeff : 0xfff2f7fd}, {.5, digit ? 0xfff1f6fc : 0xffe1ebf7}, {1, digit ? 0xffe0eaf5 : 0xffd0deee}}), isEnabled() ? 0xff8ba0b7 : 0xffb9c5d3, 0xc0ffffff);
             if (f > 0) p.setOpacity(f), look::panel(&p, rect(), 3, look::vertical(rect(), eq ? look::Stops{{0, 0xfffff0c8}, {.5, 0xffffd98a}, {1, 0xfffbb84b}} : look::Stops{{0, 0xfffffbe6}, {.5, 0xffffe9a6}, {1, 0xfffdd35c}}), 0xffb0903a, 0xc0ffffff), p.setOpacity(1);
         }
-        p.setPen(QColor(isEnabled() ? 0x1e395b : 0x9fb0c4));
+        p.setPen(look::tone(isEnabled() ? 0x1e395b : 0x9fb0c4));
         p.setFont(look::font(digit || text().size() == 1 ? 11 : 9));
         p.drawText(rect(), Qt::AlignCenter, text());
     }
@@ -232,9 +232,9 @@ class Calculator : public QMainWindow {
         void paintEvent(QPaintEvent *) override {
             QPainter p(this);
             look::panel(&p, rect(), 3, look::vertical(rect(), {{0, 0xfff7fbff}, {.4, 0xffe4eefb}, {1, 0xffeef5fd}}), 0xff8e9cad, 0xffffffff);
-            p.setPen(QColor(0x5a6b80)), p.setFont(look::font(8));
+            p.setPen(look::tone(0x5a6b80)), p.setFont(look::font(8));
             p.drawText(rect().adjusted(8, 4, -8, 0), Qt::AlignRight | Qt::AlignTop, p.fontMetrics().elidedText(e->trail.trimmed(), Qt::ElideLeft, width() - 16));
-            p.setPen(Qt::black);
+            p.setPen(look::tone(0));
             qreal s = 16;
             for (; s > 7; s -= .5) { p.setFont(look::font(s)); if (p.fontMetrics().horizontalAdvance(e->text()) < width() - 26) break; }
             p.drawText(rect().adjusted(8, 0, -8, -4), Qt::AlignRight | Qt::AlignBottom, e->text());
@@ -251,12 +251,12 @@ class Calculator : public QMainWindow {
         QRect cell(int b) const { return {(15 - b / 4) % 8 * 48 + 2 + (3 - b % 4) * 9, b < 32 ? 30 : 2, 9, 14}; }
         void paintEvent(QPaintEvent *) override {
             QPainter p(this);
-            look::panel(&p, rect(), 3, QColor(0xf4f8fd), 0xff9fb0c4);
+            look::panel(&p, rect(), 3, look::tone(0xf4f8fd), 0xff9fb0c4);
             p.setFont(look::font(8));
             for (int b = 0; b < 64; ++b) {
-                p.setPen(QColor(b < e->bits ? 0x000000 : 0xa8b4c2));
+                p.setPen(look::tone(b < e->bits ? 0x000000 : 0xa8b4c2));
                 p.drawText(cell(b), Qt::AlignCenter, e->raw() >> b & 1 && b < e->bits ? QStringLiteral("1") : QStringLiteral("0"));
-                if (b % 32 == 0 || b % 32 == 15 || b % 32 == 31) p.setPen(QColor(0x6d8096)), p.drawText(cell(b).translated(0, 13).adjusted(-3, 0, 3, 0), Qt::AlignCenter, QString::number(b));
+                if (b % 32 == 0 || b % 32 == 15 || b % 32 == 31) p.setPen(look::tone(0x6d8096)), p.drawText(cell(b).translated(0, 13).adjusted(-3, 0, 3, 0), Qt::AlignCenter, QString::number(b));
             }
         }
         void mousePressEvent(QMouseEvent *m) override { for (int b = 0; b < e->bits; ++b) if (cell(b).contains(m->position().toPoint())) e->toggle(b), done(); }
@@ -309,7 +309,7 @@ class Calculator : public QMainWindow {
 
     QWidget *radios(const QStringList &t, int on, bool tall, std::function<void(int)> go) {
         auto *w = new QWidget(pad);
-        w->setObjectName(QStringLiteral("radios")), w->setStyleSheet(QStringLiteral("#radios{border:1px solid #b3c3d6;border-radius:3px}"));
+        w->setObjectName(QStringLiteral("radios")), look::css(w, QStringLiteral("#radios{border:1px solid #b3c3d6;border-radius:3px}"));
         QBoxLayout *l = tall ? static_cast<QBoxLayout *>(new QVBoxLayout(w)) : new QHBoxLayout(w);
         l->setContentsMargins(6, 3, 2, 3), l->setSpacing(2);
         for (int i = 0; i < t.size(); ++i) {
@@ -362,11 +362,11 @@ class Calculator : public QMainWindow {
 public:
     Calculator() {
         setWindowTitle(tr("Calculator"));
-        auto *w = new QWidget;
-        w->setAutoFillBackground(true);
-        QPalette p = w->palette();
-        p.setColor(QPalette::Window, QColor(0xd9e4f1));
-        w->setPalette(p);
+        class Face : public QWidget {
+        protected:
+            void paintEvent(QPaintEvent *) override { QPainter(this).fillRect(rect(), look::tone(0xd9e4f1)); }
+        };
+        auto *w = new Face;
         setCentralWidget(w);
         display = new Display(&e), display->setParent(w);
         e.grouped = conf.value("group", false).toBool();

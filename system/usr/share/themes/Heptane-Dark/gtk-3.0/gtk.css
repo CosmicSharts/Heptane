@@ -1,0 +1,71 @@
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+@define-color theme_bg_color #2a2b2e;
+@define-color theme_fg_color #eeeeee;
+@define-color theme_base_color #1e1f21;
+@define-color theme_text_color #eeeeee;
+@define-color theme_selected_bg_color #2a6cb0;
+@define-color theme_selected_fg_color #ffffff;
+@define-color borders #6b6d70;
+* { text-shadow: none; -gtk-icon-shadow: none; }
+window, .background, dialog { background-color: #2a2b2e; color: #eeeeee; }
+.view, textview text, iconview, treeview.view { background-color: #1e1f21; color: #eeeeee; }
+.view:selected, treeview.view:selected, textview text selection, entry selection, label selection { background-color: #2a6cb0; color: #ffffff; }
+treeview.view:hover:not(:selected) { background-color: #1f2a39; }
+treeview.view header button { border: 0 solid #3a3d42; border-right-width: 1px; border-bottom-width: 1px; border-radius: 0; padding: 2px 6px; font-weight: normal; color: #a5b2c5; background: linear-gradient(#22252a, #1e1f21); box-shadow: none; }
+treeview.view header button:hover { background: linear-gradient(#232a33, #1f262f); }
+button { min-height: 19px; min-width: 16px; padding: 1px 8px; border-radius: 3px; border: 1px solid #0c0d0f; color: #eeeeee; background: linear-gradient(#434547, #383a3c 49%, #2e2f31 50%, #282a2c); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+button:hover { border-color: #3c7fb1; color: #eeeeee; background: linear-gradient(#004a76, #003e61 49%, #0b3345 50%, #192b36); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+button:active, button:checked { border-color: #2c628b; color: #eeeeee; background: linear-gradient(#176d95, #13516d 49%, #003e58 50%, #172d3a); box-shadow: inset 1px 1px 1px rgba(44, 98, 139, .4); }
+button:disabled { border-color: #3a3d42; color: #8e8e8e; background: #27282a; box-shadow: none; }
+button.default, button.suggested-action, button:focus { border-color: #3c7fb1; color: #eeeeee; box-shadow: inset 0 0 0 1px #48d1f3; }
+button.flat, toolbar button, headerbar button.flat, modelbutton.flat { border-color: transparent; background: none; box-shadow: none; }
+button.flat:hover, toolbar button:hover { border-color: #3a3d42; background: linear-gradient(#2b4566, #24374e 49%, #232a37 50%, #1e2329); }
+button.flat:active, button.flat:checked, toolbar button:active, toolbar button:checked { border-color: #3a3d42; background: linear-gradient(#203b59, #3e516a 49%, #3b4c62 50%, #32425b); }
+entry, spinbutton:not(.vertical) { min-height: 20px; padding: 0 4px; border-radius: 1px; border: 1px solid #3a3d42; border-bottom-color: #3a3d42; color: #eeeeee; background: #1e1f21; box-shadow: none; }
+entry:hover { border-color: #5794bf #114869 #0e3f56 #20415e; }
+entry:focus, spinbutton:focus { border-color: #3d7bad #2f526b #004766 #324a60; box-shadow: none; }
+entry:disabled { background: #2a2b2e; color: #a7a7a7; }
+spinbutton button { border: 0 solid #3a3d42; border-left-width: 1px; border-radius: 0; box-shadow: none; }
+check, radio { min-width: 11px; min-height: 11px; border: 1px solid #3a3d42; color: #c0cdf4; background: linear-gradient(135deg, #252629, #3e4550); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+check { border-radius: 0; }
+check:hover, radio:hover { border-color: #3c7fb1; background: linear-gradient(135deg, #162b36, #004371); }
+check:checked, radio:checked { border-color: #3a3d42; color: #c0cdf4; background: linear-gradient(135deg, #252629, #3e4550); }
+menubar { padding: 0; color: #eeeeee; background: linear-gradient(#2a3148, #303a55 49%, #283040 50%, #1e1f21); box-shadow: inset 0 -1px rgba(255, 255, 255, .07); }
+menubar > menuitem { padding: 2px 8px; border: 1px solid transparent; border-radius: 3px; color: #eeeeee; }
+menubar > menuitem:hover { border-color: #3a3d42; background: linear-gradient(rgba(255, 255, 255, .8), rgba(195, 215, 240, .6)); box-shadow: none; }
+menu, .menu, .context-menu { padding: 2px; border: 1px solid #3a3d42; border-radius: 0; color: #eeeeee; background: linear-gradient(to right, #292b2d 27px, #333638 27px, #333638 28px, #1e1f21 28px, #2a2b2e 29px); }
+menu menuitem, .menu menuitem { min-height: 18px; padding: 2px 6px; border: 1px solid transparent; border-radius: 3px; color: #eeeeee; }
+menu menuitem:hover, .menu menuitem:hover { border-color: #2b496d; color: #eeeeee; background: linear-gradient(rgba(168, 216, 248, .13), rgba(144, 200, 246, .32)); }
+menuitem:disabled, menuitem:disabled label { color: #a7a7a7; }
+menu separator { margin: 3px 0 3px 28px; background: #36383a; min-height: 1px; }
+popover.background, popover.menu { border: 1px solid #3a3d42; border-radius: 2px; background: #2a2b2e; }
+toolbar { padding: 2px 4px; background: linear-gradient(#213348, #263449 49%, #1f2e3d 50%, #1e2228); border-bottom: 1px solid #3a3d42; }
+headerbar, .titlebar:not(headerbar) { min-height: 32px; padding: 0 6px; border: 0 solid #a0afc3; border-bottom-width: 1px; border-radius: 6px 6px 0 0; color: #000000; background: linear-gradient(#d9e9f9, #c3d9ef 40%, #b4cfea); box-shadow: inset 0 1px rgba(255, 255, 255, .8); }
+headerbar:backdrop { background: linear-gradient(#e6eff8, #dce7f2); }
+headerbar .title { font-weight: normal; }
+headerbar button.titlebutton.titlebutton.titlebutton:not(#x) { min-width: 27px; min-height: 17px; padding: 0; margin: 0 -2px 10px; box-shadow: none; border: 1px solid #4b6680; border-radius: 0 0 4px 4px; background: linear-gradient(rgba(255, 255, 255, .7), rgba(255, 255, 255, .3) 49%, rgba(255, 255, 255, .05) 50%, rgba(255, 255, 255, .5)); }
+headerbar button.titlebutton.titlebutton.titlebutton:not(#x).close { min-width: 46px; color: #ffffff; background: linear-gradient(#e3b0a4, #cb6e5c 49%, #b83c26 50%, #d88068); }
+headerbar button.titlebutton.titlebutton.titlebutton:not(#x).close:hover { background: linear-gradient(#f7bfb0, #e87b5f 49%, #d8371c 50%, #f8a860); }
+decoration { border-radius: 6px 6px 0 0; }
+scrollbar { border: 0; background: linear-gradient(to right, #2a2b2e, #2a2b2e 20%, #343538); }
+scrollbar.horizontal { background: linear-gradient(#2a2b2e, #2a2b2e 20%, #343538); }
+scrollbar slider { min-width: 13px; min-height: 24px; margin: 0; border: 1px solid #3a3d42; border-radius: 2px; background: linear-gradient(to right, #4e5056, #393c41 45%, #2f3035 50%, #262729); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+scrollbar.horizontal slider { min-width: 24px; min-height: 13px; background: linear-gradient(#4e5056, #393c41 45%, #2f3035 50%, #262729); }
+scrollbar slider:hover { border-color: #3c7fb1; background: linear-gradient(to right, #1a4c64, #004972 45%, #0b3548 50%, #142e3b); }
+scrollbar slider:active { border-color: #18598a; background: linear-gradient(to right, #006a8e, #005d81 45%, #004768 50%, #003b52); }
+notebook > header { padding: 2px 0 0; border: 0; border-bottom: 1px solid #3a3d42; background: #2a2b2e; }
+notebook > header tab { min-height: 18px; padding: 2px 8px; margin: 2px 0 0; border: 1px solid #3a3d42; border-bottom: 0; border-radius: 0; color: #eeeeee; background: linear-gradient(#434547, #383a3c 49%, #2e2f31 50%, #282a2c); box-shadow: none; }
+notebook > header tab:hover { background: linear-gradient(#004a76, #003e61 49%, #0b3345 50%, #192b36); }
+notebook > header tab:checked { margin: 0; background: #1e1f21; }
+notebook > stack { background: #1e1f21; }
+progressbar trough { min-height: 13px; border: 1px solid #3a3d42; border-radius: 3px; background: linear-gradient(#414245, #46484a 49%, #3b3c3e 50%, #343538); }
+progressbar progress { min-height: 13px; border: 0; border-radius: 2px; background: linear-gradient(#cdffcd, #9ceeac 40%, #00d328 50%, #1cdb42); }
+levelbar block.filled { background: linear-gradient(#4fb9e6, #1a8fc4); border: 0; }
+scale trough { min-height: 2px; border: 1px solid #3a3d42; border-radius: 0; background: #2c3134; }
+scale highlight { background: none; border: 0; }
+scale slider { min-width: 9px; min-height: 19px; margin: -9px 0; border: 1px solid #0c0d0f; border-radius: 1px; background: linear-gradient(#434547, #383a3c 49%, #2e2f31 50%, #282a2c); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+frame > border { border: 1px solid #3a3d42; border-radius: 3px; }
+tooltip, tooltip.background { padding: 2px 4px; border: 1px solid #0c0d0f; border-radius: 2px; background: linear-gradient(#2f3242, #1e1f21); }
+tooltip * { color: #b6b6b6; background: none; }
+infobar.info { background: #242300; }
+.view:selected, treeview.view:selected, textview text selection, entry selection, label selection { color: #ffffff; }

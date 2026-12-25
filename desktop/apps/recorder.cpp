@@ -18,7 +18,7 @@ protected:
         QPainter q(this);
         q.setRenderHint(QPainter::Antialiasing);
         q.fillRect(rect(), look::vertical(rect(), {{0, 0xfffcfdfe}, {1, 0xffe6eef7}}));
-        q.setFont(look::font()), q.setPen(Qt::black);
+        q.setFont(look::font()), q.setPen(look::tone(0));
         const qint64 s = data.size() / Rate / 2;
         q.drawText(QRect(168, 0, 60, height()), Qt::AlignVCenter | Qt::AlignLeft, QStringLiteral("%1:%2:%3").arg(s / 3600).arg(s / 60 % 60, 2, 10, QChar(u'0')).arg(s % 60, 2, 10, QChar(u'0')));
         const QRectF b(234, 24, 180, 14);

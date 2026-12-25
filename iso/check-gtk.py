@@ -17,8 +17,9 @@ bad = []
 if sys.argv[1:] == ['source']:
     text = (pathlib.Path(__file__).parent / '../desktop/shell/portal.cpp').read_text()
     kind = lambda v: 's' if v.startswith('Q') else 'b' if v in ('true', 'false') else 'u' if v.endswith('u') else 'd' if '.' in v else 'i'
-    have = {k: kind(v) for k, v in re.findall(r'\{QStringLiteral\("([\w-]+)"\), (QStringLiteral|[\w.]+)', text)}
-    bad = [f'{k}: need {t}, have {have.get(k)}' for (_, k), t in NEED.items() if have.get(k) != t]
+    have = {}
+    for k, v in re.findall(r'\{QStringLiteral\("([\w-]+)"\), (?:dark \? )?(QStringLiteral|[\w.]+)', text): have.setdefault(k, set()).add(kind(v))
+    bad = [f'{k}: need {t}, have {have.get(k)}' for (_, k), t in NEED.items() if t not in have.get(k, ())]
 else:
     import gi
     gi.require_version('Gtk', '3.0'), gi.require_version('Gdk', '3.0')

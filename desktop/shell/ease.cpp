@@ -19,7 +19,7 @@ struct Page : Sheet {
     }
     void apply() { for (const auto &f : all) f(); }
     void part(const QString &t) { body->addSpacing(6), body->addWidget(section(t)); }
-    void note(const QString &t) { auto *l = new QLabel(t); l->setWordWrap(true), l->setIndent(20), l->setStyleSheet(QStringLiteral("color:#444")), body->addWidget(l); }
+    void note(const QString &t) { auto *l = new QLabel(t); l->setWordWrap(true), l->setIndent(20), look::css(l, QStringLiteral("color:#444")), body->addWidget(l); }
     QCheckBox *check(const QString &t, bool on, std::function<void(bool)> set) {
         auto *c = new QCheckBox(t);
         c->setChecked(on), body->addWidget(c);
@@ -79,7 +79,7 @@ static QWidget *center(Explorer *w) {
     auto *g = new QGridLayout(b);
     g->setContentsMargins(16, 12, 16, 14), g->setHorizontalSpacing(30), g->setVerticalSpacing(6);
     auto *t = new QLabel(tr("Quick access to common tools"));
-    t->setFont(look::font(10)), t->setStyleSheet(QStringLiteral("color:#003399")), g->addWidget(t, 0, 0, 1, 2);
+    t->setFont(look::font(10)), look::css(t, QStringLiteral("color:#003399")), g->addWidget(t, 0, 0, 1, 2);
     const std::tuple<const char *, const char *, std::function<void()>> tools[]{
         {"Start Magnifier", "zoom-in", [] { kwin("view_zoom_in"); }}, {"Start Narrator", "heptane-narrator", [] { command(QStringLiteral("heptane-narrator")); }},
         {"Start On-Screen Keyboard", "heptane-osk", [] { command(QStringLiteral("heptane-osk")); }}, {"Stop Magnifier", "zoom-out", [] { kwin("view_actual_size"); }}};
@@ -193,7 +193,7 @@ protected:
         p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
         const QRect h(0, 0, width(), Top);
         QLinearGradient g(0, 0, width(), Top);
-        g.setColorAt(0, QColor(0xf4fafe)), g.setColorAt(.5, QColor(0xcfe6f7)), g.setColorAt(1, QColor(0x6fb2e2)), p.fillRect(h, g);
+        g.setColorAt(0, look::tone(0xf4fafe)), g.setColorAt(.5, look::tone(0xcfe6f7)), g.setColorAt(1, look::tone(0x6fb2e2)), p.fillRect(h, g);
         QRadialGradient sun(width() - 130, 70, 210);
         sun.setColorAt(0, QColor(255, 255, 255, 235)), sun.setColorAt(.5, QColor(255, 255, 255, 70)), sun.setColorAt(1, Qt::transparent), p.fillRect(h, sun);
         p.setClipRect(h);
@@ -202,19 +202,19 @@ protected:
             a.cubicTo(width() * .3, 60 + k * 7, width() * .55, 210 - k * 5, width(), 40 + k * 8);
             p.setPen(QPen(QColor(255, 255, 255, 34 + k * 5), 1.1)), p.drawPath(a);
         }
-        p.setClipping(false), p.fillRect(0, Top, width(), 1, QColor(0xa9c9e2));
+        p.setClipping(false), p.fillRect(0, Top, width(), 1, look::tone(0xa9c9e2));
         const auto &t = all[now];
         const QPixmap m = look::pixmap(look::icon(QLatin1String(t.icon)), 128, this);
         p.drawPixmap(width() - 176, 20, m);
-        p.setPen(QColor(0x003399)), p.setFont(look::font(15)), p.drawText(QRect(28, 20, width() - 220, 32), Qt::AlignVCenter, tr(t.name));
-        p.setPen(QColor(0x202428)), p.setFont(look::font(9)), p.drawText(QRect(28, 58, std::min(470, width() - 230), 60), Qt::TextWordWrap, tr(t.text));
-        p.setPen(QColor(0x003399)), p.setFont(look::font(10)), p.drawText(QRect(24, Top + 12, 400, 24), Qt::AlignVCenter, tr("Get started with Heptane"));
+        p.setPen(look::tone(0x003399)), p.setFont(look::font(15)), p.drawText(QRect(28, 20, width() - 220, 32), Qt::AlignVCenter, tr(t.name));
+        p.setPen(look::tone(0x202428)), p.setFont(look::font(9)), p.drawText(QRect(28, 58, std::min(470, width() - 230), 60), Qt::TextWordWrap, tr(t.text));
+        p.setPen(look::tone(0x003399)), p.setFont(look::font(10)), p.drawText(QRect(24, Top + 12, 400, 24), Qt::AlignVCenter, tr("Get started with Heptane"));
         p.setFont(look::font());
         for (int i = 0; i < all.size(); ++i) {
             const QRect r = cell(i);
             look::item(&p, r, i == now, i == hot, hasFocus() || go->hasFocus());
             p.drawPixmap(r.left() + 8, r.top() + 13, look::pixmap(look::icon(QLatin1String(all[i].icon)), 32, this));
-            p.setPen(Qt::black), p.drawText(r.adjusted(50, 2, -6, -2), Qt::AlignVCenter | Qt::TextWordWrap, tr(all[i].name));
+            p.setPen(look::tone(0)), p.drawText(r.adjusted(50, 2, -6, -2), Qt::AlignVCenter | Qt::TextWordWrap, tr(all[i].name));
         }
     }
     void mouseMoveEvent(QMouseEvent *e) override { if (const int i = at(e->position()); i != hot) hot = i, update(); }

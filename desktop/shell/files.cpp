@@ -892,10 +892,10 @@ public:
     void paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &x) const override {
         if (!x.data(Qt::UserRole).toBool()) return QStyledItemDelegate::paint(p, o, x);
         const QString t = x.data().toString();
-        p->setPen(QColor(0x1e3287));
+        p->setPen(look::tone(0x1e3287));
         p->drawText(o.rect.adjusted(3, 0, 0, 0), Qt::AlignVCenter, t);
         const int a = x.column() ? o.rect.left() : o.rect.left() + 9 + p->fontMetrics().horizontalAdvance(t);
-        p->fillRect(QRect(QPoint(a, o.rect.center().y() + 1), QPoint(o.rect.right() - (x.column() ? 4 : 0), o.rect.center().y() + 1)), QColor(0xdadada));
+        p->fillRect(QRect(QPoint(a, o.rect.center().y() + 1), QPoint(o.rect.right() - (x.column() ? 4 : 0), o.rect.center().y() + 1)), look::tone(0xdadada));
     }
 };
 
@@ -969,7 +969,7 @@ void properties(const QList<QUrl> &urls, QWidget *w) {
     auto line = [&] {
         auto *f = new QFrame;
         f->setFrameShape(QFrame::HLine);
-        f->setStyleSheet(QStringLiteral("color:#d0d0d0"));
+        look::css(f, QStringLiteral("color:#d0d0d0"));
         g->addWidget(f, row++, 0, 1, 2);
     };
     auto add = [&](const QString &k, const QString &x) {

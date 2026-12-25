@@ -65,7 +65,7 @@ private:
         QPainterPath tail;
         tail.addPolygon(QPolygonF{{at, b - 1}, {at + 18, b + Stem - .5}, {at + 18, b - 1}, {at, b - 1}});
         s = s.united(tail);
-        p.setPen(QColor(0x636363));
+        p.setPen(look::tone(0x636363));
         p.setBrush(look::vertical(QRectF(0, 0, w, b), {{0, 0xffffffff}, {1, 0xffe4e5f0}}));
         p.drawPath(s);
         int x = 12;
@@ -77,21 +77,21 @@ private:
             x += 22;
         }
         p.setFont(look::font(9, QFont::Bold));
-        p.setPen(QColor(0x003399));
+        p.setPen(look::tone(0x003399));
         p.drawText(QRect(x, 11, width() - x - 28, 20), Qt::AlignVCenter, p.fontMetrics().elidedText(now.title, Qt::ElideRight, width() - x - 28));
         p.setFont(look::font());
-        p.setPen(QColor(0x4c4c4c));
+        p.setPen(look::tone(0x4c4c4c));
         p.drawText(QRect(x, 34, width() - x - 12, height()), Qt::TextWordWrap, now.body);
         for (const auto &[rect, key] : std::as_const(buttons)) {
             QFont f = look::font();
             f.setUnderline(rect.contains(mouse));
             p.setFont(f);
-            p.setPen(QColor(0x0066cc));
+            p.setPen(look::tone(0x0066cc));
             p.drawText(rect, Qt::AlignVCenter, now.actions[now.actions.indexOf(key) + 1]);
         }
         const QRect c = cross();
         if (c.contains(mouse)) look::panel(&p, c, 2, look::halves(c, 0xfff0a090, 0xffd86850, 0xffc03018, 0xffe86040), 0xff802010);
-        p.setPen(QPen(c.contains(mouse) ? Qt::white : QColor(0x8c8c94), 1.5));
+        p.setPen(QPen(c.contains(mouse) ? Qt::white : look::tone(0x8c8c94), 1.5));
         const QPointF m = QRectF(c).center();
         p.drawLine(m + QPointF(-2.8, -2.8), m + QPointF(2.8, 2.8));
         p.drawLine(m + QPointF(2.8, -2.8), m + QPointF(-2.8, 2.8));

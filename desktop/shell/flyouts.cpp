@@ -1,13 +1,16 @@
 #include "shell.h"
 
-static const QColor Link(0x0066cc), Faint(0x6d6d6d), Heading(0x003399);
+#define Link look::tone(0x0066cc)
+#define Faint look::tone(0x6d6d6d)
+#define Heading look::tone(0x003399)
 
 Flyout::Flyout(QSize content, const QString &l, std::function<void()> go) : link(l) {
     setFixedSize(content.width() + 2 * Edge, content.height() + 2 * Edge + (l.isEmpty() ? 0 : Foot));
     setWindowTitle(QStringLiteral("Flyout"));
     dock(this, Layer::LayerTop, {Layer::AnchorBottom | Layer::AnchorLeft}, 0, Layer::KeyboardInteractivityOnDemand);
     if (!l.isEmpty()) {
-        auto *b = new QLabel(QStringLiteral("<a href='#' style='color:#0066cc;text-decoration:none'>%1</a>").arg(l), this);
+        auto *b = new QLabel(this);
+        look::rich(b, QStringLiteral("<a href='#' style='color:#0066cc;text-decoration:none'>%1</a>").arg(l));
         b->setAlignment(Qt::AlignCenter);
         b->setFont(look::font());
         b->setGeometry(foot());
@@ -40,11 +43,11 @@ void Flyout::paintEvent(QPaintEvent *) {
     frame(&p, rect());
     const QRect b = body();
     p.fillRect(b.adjusted(-1, -1, 1, 1), QColor(30, 36, 46, 130));
-    p.fillRect(b, Qt::white);
+    p.fillRect(b, look::tone(0xffffff));
     if (!link.isEmpty()) {
-        p.fillRect(foot(), QColor(0xf1f5fb));
-        p.fillRect(foot().left(), foot().top(), foot().width(), 1, QColor(0xccd9ea));
-        p.fillRect(foot().left(), foot().top() + 1, foot().width(), 1, QColor(0xd9e3f1));
+        p.fillRect(foot(), look::tone(0xf1f5fb));
+        p.fillRect(foot().left(), foot().top(), foot().width(), 1, look::tone(0xccd9ea));
+        p.fillRect(foot().left(), foot().top() + 1, foot().width(), 1, look::tone(0xd9e3f1));
     }
     p.setFont(look::font());
     draw(&p);
@@ -72,7 +75,7 @@ protected:
         p->drawText(QRect(b.left(), b.top() + 12, b.width(), 20), Qt::AlignCenter, loc.toString(now.date(), QLocale::LongFormat));
         look::month(p, b.topLeft() + QPoint(20, 46), month, now.date(), mapFromGlobal(QCursor::pos()));
         look::clock(p, {b.left() + 262.0, b.top() + 104.0}, 60, now.time());
-        p->setPen(Qt::black);
+        p->setPen(look::tone(0));
         p->drawText(QRect(b.left() + 190, b.top() + 176, 144, 18), Qt::AlignCenter, loc.toString(now.time(), loc.timeFormat(QLocale::LongFormat).remove(u't').trimmed()));
     }
 
@@ -111,18 +114,18 @@ protected:
             auto half = [&](qreal at) { return 8 - 5 * (at - top) / h; };
             return QPolygonF{{cx - half(from), from}, {cx + half(from), from}, {cx + 3, top + h}, {cx - 3, top + h}};
         };
-        p.setPen(QColor(0xc4c9ce));
-        p.setBrush(QColor(0xf1f3f5));
+        p.setPen(look::tone(0xc4c9ce));
+        p.setBrush(look::tone(0xf1f3f5));
         p.drawPolygon(wedge(top));
         QLinearGradient g(cx - 8, 0, cx + 8, 0);
         const bool on = isEnabled();
-        g.setColorAt(0, QColor(on ? 0x8fd24a : 0xd5d5d5)), g.setColorAt(1, QColor(on ? 0x4f9e1c : 0xbcbcbc));
+        g.setColorAt(0, look::tone(on ? 0x8fd24a : 0xd5d5d5)), g.setColorAt(1, look::tone(on ? 0x4f9e1c : 0xbcbcbc));
         p.setPen(Qt::NoPen);
         p.setBrush(g);
         p.drawPolygon(wedge(y));
         const QRectF t(cx - 10.5, y - 5.5, 21, 11);
         const bool hot = underMouse();
-        p.setPen(QColor::fromRgb(!on ? 0xffadb2b5 : hot ? 0xff3c7fb1 : 0xff707070));
+        p.setPen(look::tone(!on ? 0xffadb2b5 : hot ? 0xff3c7fb1 : 0xff707070));
         p.setBrush(hot ? look::halves(t, 0xffeaf6fd, 0xffd9f0fc, 0xffbee6fd, 0xffa7d9f5) : look::halves(t, 0xfff2f2f2, 0xffebebeb, 0xffdddddd, 0xffcfcfcf));
         p.drawRoundedRect(t, 2, 2);
     }
@@ -146,7 +149,7 @@ protected:
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
         if (underMouse()) look::item(&p, rect(), false, true);
-        glyph::speaker(&p, QRect((width() - 16) / 2, (height() - 16) / 2, 16, 16), volume, muted, QColor(0x2f6fb3));
+        glyph::speaker(&p, QRect((width() - 16) / 2, (height() - 16) / 2, 16, 16), volume, muted, look::tone(0x2f6fb3));
     }
 };
 
@@ -257,7 +260,7 @@ protected:
     void draw(QPainter *p) override {
         const auto *n = Network::self();
         const QRect b = body();
-        p->setPen(Qt::black);
+        p->setPen(look::tone(0));
         const bool on = n->kind != Network::Offline;
         p->drawText(b.left() + 12, b.top() + 22, on ? Bar::tr("Currently connected to:") : Bar::tr("Not connected"));
         p->drawPixmap(b.left() + 14, b.top() + 32, look::pixmap(look::icon(on ? QStringLiteral("network-wired") : QStringLiteral("network-disconnect")), 32, this));
@@ -268,19 +271,19 @@ protected:
             p->drawText(b.left() + 56, b.top() + 61, n->kind == Network::Limited ? Bar::tr("No Internet access") : Bar::tr("Internet access"));
         } else p->drawText(b.left() + 56, b.top() + 53, n->spots.isEmpty() ? Bar::tr("No connections are available") : Bar::tr("Connections are available"));
         if (n->spots.isEmpty()) return;
-        p->fillRect(b.left(), b.top() + 76, b.width(), 1, QColor(0xd6e5f5));
+        p->fillRect(b.left(), b.top() + 76, b.width(), 1, look::tone(0xd6e5f5));
         p->setPen(Heading);
         p->drawText(b.left() + 12, b.top() + 94, Bar::tr("Wireless Network Connection"));
         for (int i = 0; i < std::min<int>(9, n->spots.size()); ++i) {
             const auto &s = n->spots[i];
             const QRect r = row(i);
             look::item(p, r, false, i == hot);
-            p->setPen(Qt::black);
+            p->setPen(look::tone(0));
             if (s.active) p->setFont(look::font(9, QFont::Bold));
             p->drawText(r.adjusted(8, 0, -110, 0), Qt::AlignVCenter, p->fontMetrics().elidedText(s.ssid, Qt::ElideRight, r.width() - 118));
             p->setFont(look::font());
             if (s.active) p->drawText(r.adjusted(0, 0, -32, 0), Qt::AlignVCenter | Qt::AlignRight, Bar::tr("Connected"));
-            glyph::bars(p, {r.right() - 24, r.center().y() - 7, 16, 16}, s.strength, QColor(0x3f9a28), QColor(0xc9d2c5));
+            glyph::bars(p, {r.right() - 24, r.center().y() - 7, 16, 16}, s.strength, look::tone(0x3f9a28), look::tone(0xc9d2c5));
             if (!s.secure) p->drawPixmap(r.right() - 16, r.center().y() - 2, look::pixmap(look::icon(QStringLiteral("dialog-warning")), 10, this));
         }
     }
@@ -315,7 +318,7 @@ protected:
         auto *l = new QGridLayout(d);
         auto *head = new QLabel(Bar::tr("Type the network security key"));
         head->setFont(look::font(12));
-        head->setStyleSheet(QStringLiteral("color:#003399"));
+        look::css(head, QStringLiteral("color:#003399"));
         auto *key = new QLineEdit;
         key->setEchoMode(QLineEdit::Password);
         auto *conceal = new QCheckBox(Bar::tr("Hide characters"));
@@ -332,7 +335,7 @@ protected:
         l->addWidget(conceal, 2, 1);
         if (wrong) {
             auto *bad = new QLabel(Bar::tr("The network security key isn't correct."));
-            bad->setStyleSheet(QStringLiteral("color:#c00000"));
+            look::css(bad, QStringLiteral("color:#c00000"));
             l->addWidget(bad, 3, 1);
         }
         l->setRowStretch(4, 1);
@@ -367,9 +370,9 @@ protected:
     void draw(QPainter *p) override {
         const QRect b = body();
         p->drawPixmap(b.left() + 16, b.top() + 14, look::pixmap(look::icon(QStringLiteral("battery")), 32, this));
-        p->setPen(Qt::black);
+        p->setPen(look::tone(0));
         p->drawText(QRect(b.left() + 56, b.top() + 12, b.width() - 66, 38), Qt::AlignVCenter | Qt::TextWordWrap, Power::self()->text());
-        p->fillRect(b.left() + 14, b.top() + 60, b.width() - 28, 1, QColor(0xd6e5f5));
+        p->fillRect(b.left() + 14, b.top() + 60, b.width() - 28, 1, look::tone(0xd6e5f5));
         p->setPen(Faint);
         p->drawText(b.left() + 20, b.top() + 82, Bar::tr("Select a power plan:"));
     }
@@ -391,7 +394,7 @@ protected:
         const QRect b = body();
         const int urgent = int(std::ranges::count_if(log, &Note::urgent));
         p->setFont(look::font(9, QFont::Bold));
-        p->setPen(Qt::black);
+        p->setPen(look::tone(0));
         p->drawText(b.left() + 14, b.top() + 22, log.isEmpty() ? Bar::tr("No current issues detected") : urgent ? Bar::tr("%1 important messages").arg(urgent) : Bar::tr("No important messages"));
         p->setFont(look::font());
         p->setPen(Faint);

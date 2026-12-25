@@ -194,6 +194,9 @@ private Q_SLOTS:
     void update();
 };
 
+inline QColor veil(bool lit) { return look::dark() ? QColor(26, 28, 32, lit ? 255 : 208) : QColor(255, 255, 255, lit ? 255 : 208); }
+void applyDark(bool on);
+
 namespace glyph {
 void speaker(QPainter *p, const QRect &r, int volume, bool muted, QColor ink = Qt::white);
 void network(QPainter *p, const QRect &r, Network::Kind kind, int strength);

@@ -50,7 +50,7 @@ protected:
         void paintEvent(QPaintEvent *) override {
             QPainter p(this);
             for (int k = 1; k < 5; ++k) p.fillRect(k + 1, k + 1, 52, 52, QColor(0, 0, 0, 26));
-            p.fillRect(0, 0, 52, 52, QColor(0x3c7fb1)), p.fillRect(1, 1, 50, 50, Qt::white);
+            p.fillRect(0, 0, 52, 52, look::tone(0x3c7fb1)), p.fillRect(1, 1, 50, 50, look::tone(0xffffff));
             QFont f = g->font;
             f.setPixelSize(32), p.setFont(f);
             if (g->now < g->all.size()) p.drawText(QRect(1, 1, 50, 50), Qt::AlignCenter, text(g->all[g->now]));
@@ -71,10 +71,10 @@ protected:
         const int from = verticalScrollBar()->value() * Cols;
         for (int i = from; i < std::min(int(all.size()), from + Rows * Cols); ++i) {
             const QRect c = cell(i);
-            if (i == now) p.fillRect(c, hasFocus() ? QColor(0x3399ff) : QColor(0xd8d8d8));
-            p.setPen(i == now && hasFocus() ? Qt::white : Qt::black), p.drawText(c.adjusted(1, 0, 0, 0), Qt::AlignCenter, text(all[i]));
+            if (i == now) p.fillRect(c, hasFocus() ? look::tone(0x3399ff) : look::tone(0xd8d8d8));
+            p.setPen(i == now && hasFocus() ? QColor(Qt::white) : look::tone(0)), p.drawText(c.adjusted(1, 0, 0, 0), Qt::AlignCenter, text(all[i]));
         }
-        p.setPen(QColor(0xc8ccd2));
+        p.setPen(look::tone(0xc8ccd2));
         for (int x = 0; x <= Cols; ++x) p.drawLine(x * W, 0, x * W, Rows * H);
         for (int y = 0; y <= Rows; ++y) p.drawLine(0, y * H, Cols * W, y * H);
     }

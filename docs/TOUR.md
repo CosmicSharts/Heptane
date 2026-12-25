@@ -57,6 +57,15 @@ The person, files and music in them are made up. Click a picture to see it full 
 <td width="50%"><a href="../images/search.jpg"><img src="../images/search.jpg" alt="Search results, with the words marked"></a><br><sub>Search results, with the words marked</sub></td>
 </tr></table>
 
+## Dark mode
+
+One check box, in Personalize > Window Color. Open windows change at once, and so do Firefox, LibreOffice and the Craft programs.
+
+<table><tr>
+<td width="50%"><a href="../images/dark-mode.jpg"><img src="../images/dark-mode.jpg" alt="The desktop in dark mode"></a><br><sub>The desktop in dark mode</sub></td>
+<td width="50%"><a href="../images/dark-mode-switch.jpg"><img src="../images/dark-mode-switch.jpg" alt="The Dark mode check box in Window Color"></a><br><sub>Where to turn it on</sub></td>
+</tr></table>
+
 ## Themes and gadgets
 
 <table><tr>

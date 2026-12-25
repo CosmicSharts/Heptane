@@ -32,16 +32,19 @@ void field(QPainter *p, const QRect &r, bool enabled, bool focus, bool hot) {
     const QRgb top = !enabled ? 0xffafafaf : focus ? 0xff3d7bad : hot ? 0xff5794bf : 0xffabadb3;
     const QRgb side = !enabled ? 0xffd9d9d9 : focus ? 0xffa4c9e3 : hot ? 0xffb7d5ea : 0xffe2e3ea;
     const QRgb base = !enabled ? 0xffe6e6e6 : focus ? 0xffb7d9ed : hot ? 0xffc7e2f1 : 0xffe3e9ef;
-    p->fillRect(r.left(), r.top(), 1, r.height(), QColor::fromRgb(side));
-    p->fillRect(r.right(), r.top(), 1, r.height(), QColor::fromRgb(side));
-    p->fillRect(r.left(), r.bottom(), r.width(), 1, QColor::fromRgb(base));
-    p->fillRect(r.left(), r.top(), r.width(), 1, QColor::fromRgb(top));
+    p->fillRect(r.left(), r.top(), 1, r.height(), tone(side));
+    p->fillRect(r.right(), r.top(), 1, r.height(), tone(side));
+    p->fillRect(r.left(), r.bottom(), r.width(), 1, tone(base));
+    p->fillRect(r.left(), r.top(), r.width(), 1, tone(top));
 }
+
+int lightness(QRgb c) { return QColor(c).lightness(); }
 
 void thumb(QPainter *p, const QRect &r, bool horizontal, State s) {
     const QRectF axis = horizontal ? QRectF(r) : QRectF(r.left(), r.top(), r.width(), r.height());
     QLinearGradient g(axis.topLeft(), horizontal ? axis.bottomLeft() : axis.topRight());
     auto set = [&](QRgb a, QRgb b, QRgb c, QRgb d) {
+        if (look::dark() && lightness(c) > 165) std::swap(a, d), std::swap(b, c), a = dusk(a), b = dusk(b), c = dusk(c), d = dusk(d);
         g.setColorAt(0, a), g.setColorAt(.499, b), g.setColorAt(.5, c), g.setColorAt(1, d);
     };
     QRgb edge = 0xff979797;
@@ -54,11 +57,11 @@ void thumb(QPainter *p, const QRect &r, bool horizontal, State s) {
     for (int i = -1; i <= 1; ++i) {
         const QRgb dark = s == Normal ? 0xff8a8d92 : 0xff3c6f98;
         if (horizontal) {
-            p->fillRect(c.x() + i * 3, c.y() - 3, 1, 8, QColor::fromRgb(dark));
-            p->fillRect(c.x() + i * 3 + 1, c.y() - 3, 1, 8, Qt::white);
+            p->fillRect(c.x() + i * 3, c.y() - 3, 1, 8, tone(dark));
+            p->fillRect(c.x() + i * 3 + 1, c.y() - 3, 1, 8, look::dark() ? QColor(255, 255, 255, 30) : QColor(Qt::white));
         } else {
-            p->fillRect(c.x() - 3, c.y() + i * 3, 8, 1, QColor::fromRgb(dark));
-            p->fillRect(c.x() - 3, c.y() + i * 3 + 1, 8, 1, Qt::white);
+            p->fillRect(c.x() - 3, c.y() + i * 3, 8, 1, tone(dark));
+            p->fillRect(c.x() - 3, c.y() + i * 3 + 1, 8, 1, look::dark() ? QColor(255, 255, 255, 30) : QColor(Qt::white));
         }
     }
 }
@@ -79,28 +82,28 @@ void mark(QPainter *p, const QRect &r, QStyle::State state, bool round, bool hot
     p->setRenderHint(QPainter::Antialiasing);
     auto shape = [&](const QRectF &b, const QBrush &f, QRgb pen) {
         p->setBrush(f);
-        p->setPen(QColor::fromRgb(pen));
+        p->setPen(tone(pen));
         round ? p->drawEllipse(b) : p->drawRect(b);
     };
     const QRectF outer = QRectF(r).adjusted(.5, .5, -.5, -.5), inner = outer.adjusted(2, 2, -2, -2);
     QLinearGradient g(inner.topLeft(), inner.bottomRight());
-    g.setColorAt(0, QColor::fromRgb(!on ? 0xfff6f6f6 : down ? 0xff9ed0f0 : hot ? 0xffb8dff8 : 0xffcbcfd5));
-    g.setColorAt(1, QColor::fromRgb(!on ? 0xfffafafa : down ? 0xffd9effa : hot ? 0xffeaf7fe : 0xfff6f6f6));
-    shape(outer, QColor::fromRgb(!on ? 0xfff6f6f6 : down ? 0xffc2e4f6 : hot ? 0xffdef9fa : 0xfff4f4f4),
+    g.setColorAt(0, tone(!on ? 0xfff6f6f6 : down ? 0xff9ed0f0 : hot ? 0xffb8dff8 : 0xffcbcfd5));
+    g.setColorAt(1, tone(!on ? 0xfffafafa : down ? 0xffd9effa : hot ? 0xffeaf7fe : 0xfff6f6f6));
+    shape(outer, tone(!on ? 0xfff6f6f6 : down ? 0xffc2e4f6 : hot ? 0xffdef9fa : 0xfff4f4f4),
           !on ? 0xffb1b1b1 : down ? 0xff2c628b : hot ? 0xff3c7fb1 : 0xff8e8f8f);
     shape(inner, g, !on ? 0xffd5d6d8 : down ? 0xff5eb6f7 : hot ? 0xff79c6f9 : 0xffaeb3b9);
     if (state & QStyle::State_On) {
-        const QColor ink = on ? QColor(0x31347c) : QColor(0xa0a3ab);
+        const QColor ink = on ? tone(0x31347c) : tone(0xa0a3ab);
         if (round) {
             QRadialGradient dot(r.center() - QPointF(1, 1), 4);
-            dot.setColorAt(0, on ? QColor(0x7fdcf5) : QColor(0xd0d4d8));
-            dot.setColorAt(1, on ? QColor(0x123c6b) : QColor(0x9a9fa6));
+            dot.setColorAt(0, on ? tone(0x7fdcf5) : tone(0xd0d4d8));
+            dot.setColorAt(1, on ? tone(0x123c6b) : tone(0x9a9fa6));
             p->setPen(Qt::NoPen);
             p->setBrush(dot);
             p->drawEllipse(QRectF(r).adjusted(3.5, 3.5, -3.5, -3.5));
         } else tick(p, QRectF(r).adjusted(1.5, 1, -1, -1.5), ink, 2);
     } else if (state & QStyle::State_NoChange) {
-        p->fillRect(inner.adjusted(1.5, 1.5, -1.5, -1.5), on ? QColor(0x3aa0c8) : QColor(0xb4bac0));
+        p->fillRect(inner.adjusted(1.5, 1.5, -1.5, -1.5), on ? tone(0x3aa0c8) : tone(0xb4bac0));
     }
     p->restore();
 }
@@ -114,9 +117,9 @@ public:
             const auto *b = w->findChild<QDialogButtonBox *>();
             const int y = b && b->isVisible() ? b->geometry().bottom() - b->layout()->contentsRect().height() - 10 : w->height();
             QPainter p(w);
-            p.fillRect(0, 0, w->width(), y, Qt::white);
-            p.fillRect(0, y, w->width(), w->height() - y, QColor(0xf0f0f0));
-            p.fillRect(0, y, w->width(), 1, QColor(0xdfdfdf));
+            p.fillRect(0, 0, w->width(), y, tone(0xffffff));
+            p.fillRect(0, y, w->width(), w->height() - y, tone(0xf0f0f0));
+            p.fillRect(0, y, w->width(), 1, tone(0xdfdfdf));
         }
         return false;
     }
@@ -303,10 +306,10 @@ public:
         case SH_UnderlineShortcut: return Cues::on || (o && o->state & State_KeyboardFocusChange);
         case SH_ScrollBar_LeftClickAbsolutePosition: return 0;
         case SH_Slider_AbsoluteSetButtons: return 0;
-        case SH_GroupBox_TextLabelColor: return int(0xff000000);
+        case SH_GroupBox_TextLabelColor: return int(tone(0).rgb());
         case SH_MessageBox_CenterButtons: return 0;
         case SH_TabBar_Alignment: return Qt::AlignLeft;
-        case SH_Table_GridLineColor: return int(0xffe3e3e3);
+        case SH_Table_GridLineColor: return int(tone(0xe3e3e3).rgb());
         case SH_BlinkCursorWhenTextSelected: return 1;
         default: return QProxyStyle::styleHint(h, o, w, r);
         }
@@ -411,7 +414,7 @@ public:
         case PE_FrameFocusRect:
             if (w && o->state & State_KeyboardFocusChange && !qobject_cast<const QAbstractItemView *>(w)) {
                 p->save();
-                p->setPen(QPen(Qt::black, 1, Qt::DotLine));
+                p->setPen(QPen(tone(0), 1, Qt::DotLine));
                 p->drawRect(r.adjusted(0, 0, -1, -1));
                 p->restore();
             }
@@ -421,7 +424,7 @@ public:
             return;
         case PE_PanelLineEdit:
             if (auto *f = qstyleoption_cast<const QStyleOptionFrame *>(o)) {
-                p->fillRect(r, on ? o->palette.brush(QPalette::Base) : QBrush(QColor(0xf0f0f0)));
+                p->fillRect(r, on ? o->palette.brush(QPalette::Base) : QBrush(tone(0xf0f0f0)));
                 if (f->lineWidth > 0) drawPrimitive(PE_FrameLineEdit, o, p, w);
             }
             return;
@@ -432,16 +435,16 @@ public:
         case PE_FrameWindow: case PE_FrameDockWidget: return;
         case PE_FrameGroupBox: return panel(p, r, 3.5, Qt::NoBrush, 0xffd5dfe5, 0x80ffffff);
         case PE_FrameTabWidget:
-            p->fillRect(r, Qt::white);
-            p->setPen(QColor(0x898c95));
+            p->fillRect(r, tone(0xffffff));
+            p->setPen(look::dark() ? QColor(0x55595f) : QColor(0x898c95));
             p->drawRect(r.adjusted(0, 0, -1, -1));
             return;
         case PE_FrameTabBarBase: return;
         case PE_PanelMenu: case PE_FrameMenu:
-            if (e == PE_PanelMenu) p->fillRect(r, QColor(0xf0f0f0));
-            p->setPen(QColor(0x979797));
+            if (e == PE_PanelMenu) p->fillRect(r, tone(0xf0f0f0));
+            p->setPen(tone(0x979797));
             p->drawRect(r.adjusted(0, 0, -1, -1));
-            p->setPen(QColor(0xf5f5f5));
+            p->setPen(tone(0xf5f5f5));
             p->drawRect(r.adjusted(1, 1, -2, -2));
             return;
         case PE_PanelMenuBar: return;
@@ -452,8 +455,8 @@ public:
             p->restore();
             return panel(p, r, 2.5, vertical(r, {{0, 0xffffffff}, {1, 0xffe4e5f0}}), 0xff767676);
         case PE_PanelStatusBar:
-            p->fillRect(r, QColor(0xf0f0f0));
-            p->fillRect(r.left(), r.top(), r.width(), 1, QColor(0xd7d7d7));
+            p->fillRect(r, tone(0xf0f0f0));
+            p->fillRect(r.left(), r.top(), r.width(), 1, tone(0xd7d7d7));
             return;
         case PE_FrameStatusBarItem: return;
         case PE_IndicatorBranch: return branch(o, p);
@@ -466,7 +469,7 @@ public:
             if (!v) return;
             if (v->backgroundBrush.style() != Qt::NoBrush) p->fillRect(r, v->backgroundBrush);
             if (isComboPopup(w ? w->window() : nullptr)) {
-                if (v->state & (State_Selected | State_MouseOver)) p->fillRect(r, QColor(0x3399ff));
+                if (v->state & (State_Selected | State_MouseOver)) p->fillRect(r, tone(0x3399ff));
                 return;
             }
             QRect b = r;
@@ -485,13 +488,13 @@ public:
         case PE_IndicatorArrowRight: return arrow(p, QRectF(r).center(), 7, Qt::RightArrow, ink(on));
         case PE_IndicatorHeaderArrow:
             if (auto *h = qstyleoption_cast<const QStyleOptionHeader *>(o))
-                arrow(p, {r.center().x() + .5, r.top() + 3.0}, 7, h->sortIndicator & QStyleOptionHeader::SortUp ? Qt::DownArrow : Qt::UpArrow, QColor(0x5c87a8));
+                arrow(p, {r.center().x() + .5, r.top() + 3.0}, 7, h->sortIndicator & QStyleOptionHeader::SortUp ? Qt::DownArrow : Qt::UpArrow, tone(0x5c87a8));
             return;
         case PE_IndicatorToolBarSeparator:
             if (o->state & State_Horizontal) {
-                p->fillRect(r.center().x(), r.top() + 3, 1, r.height() - 6, QColor(0xb4c0d0));
-                p->fillRect(r.center().x() + 1, r.top() + 3, 1, r.height() - 6, Qt::white);
-            } else p->fillRect(r.left() + 3, r.center().y(), r.width() - 6, 1, QColor(0xb4c0d0));
+                p->fillRect(r.center().x(), r.top() + 3, 1, r.height() - 6, tone(0xb4c0d0));
+                p->fillRect(r.center().x() + 1, r.top() + 3, 1, r.height() - 6, tone(0xffffff));
+            } else p->fillRect(r.left() + 3, r.center().y(), r.width() - 6, 1, tone(0xb4c0d0));
             return;
         case PE_IndicatorToolBarHandle: return;
         default: QProxyStyle::drawPrimitive(e, o, p, w);
@@ -510,7 +513,7 @@ public:
             return;
         case CE_MenuBarEmptyArea: case CE_MenuBarItem: {
             p->fillRect(r, halves(QRectF(r.x(), 0, r.width(), w ? w->height() : r.height()), 0xffffffff, 0xffe5eaf5, 0xffd4dbed, 0xffe1e6f6));
-            if (w) p->fillRect(r.left(), w->height() - 1, r.width(), 1, QColor(0xb6bccc));
+            if (w) p->fillRect(r.left(), w->height() - 1, r.width(), 1, tone(0xb6bccc));
             auto *m = qstyleoption_cast<const QStyleOptionMenuItem *>(o);
             if (e == CE_MenuBarEmptyArea || !m) return;
             if (on && o->state & State_Selected) {
@@ -543,11 +546,11 @@ public:
             if (f > 0 || o->state & State_Sunken) {
                 const bool down = o->state & State_Sunken;
                 p->fillRect(r, down ? halves(r, 0xffbce4f9, 0xffbce4f9, 0xff8dd6f7, 0xff8ad1f5) : halves(r, 0xffe3f7ff, 0xffe3f7ff, 0xffbdedff, 0xffb7e7fb));
-                p->setPen(QColor(down ? 0x7a9eb1 : 0x69bbe3));
+                p->setPen(tone(down ? 0x7a9eb1 : 0x69bbe3));
                 p->drawRect(r.adjusted(-1, -1, -1, -1));
             } else {
                 if (e == CE_HeaderSection) p->fillRect(r.right(), r.top(), 1, r.height(), vertical(r, {{0, 0xfff2f2f2}, {1, 0xffdfe0e4}}));
-                p->fillRect(r.left(), r.bottom(), r.width(), 1, QColor(0xd5d5d5));
+                p->fillRect(r.left(), r.bottom(), r.width(), 1, tone(0xd5d5d5));
             }
             return;
         }
@@ -557,7 +560,7 @@ public:
         case CE_Splitter: return;
         case CE_SizeGrip:
             for (int i = 0; i < 3; ++i)
-                for (int j = 0; j <= i; ++j) p->fillRect(r.right() - 3 - j * 4, r.bottom() - 11 + i * 4, 2, 2, QColor(0xbfbfbf));
+                for (int j = 0; j <= i; ++j) p->fillRect(r.right() - 3 - j * 4, r.bottom() - 11 + i * 4, 2, 2, tone(0xbfbfbf));
             return;
         case CE_ItemViewItem:
             if (auto *v = qstyleoption_cast<const QStyleOptionViewItem *>(o)) {
@@ -571,9 +574,9 @@ public:
             return;
         case CE_ShapedFrame:
             if (auto *f = qstyleoption_cast<const QStyleOptionFrame *>(o)) {
-                if (f->frameShape == QFrame::HLine) return p->fillRect(r.left(), r.center().y(), r.width(), 1, QColor(0xd5dfe5));
-                if (f->frameShape == QFrame::VLine) return p->fillRect(r.center().x(), r.top(), 1, r.height(), QColor(0xd5dfe5));
-                if (isComboPopup(w)) { p->setPen(Qt::black); p->drawRect(r.adjusted(0, 0, -1, -1)); return; }
+                if (f->frameShape == QFrame::HLine) return p->fillRect(r.left(), r.center().y(), r.width(), 1, tone(0xd5dfe5));
+                if (f->frameShape == QFrame::VLine) return p->fillRect(r.center().x(), r.top(), 1, r.height(), tone(0xd5dfe5));
+                if (isComboPopup(w)) { p->setPen(tone(0)); p->drawRect(r.adjusted(0, 0, -1, -1)); return; }
                 if (f->frameShape == QFrame::StyledPanel || f->frameShape == QFrame::Box || f->frameShape == QFrame::Panel || f->frameShape == QFrame::WinPanel)
                     return field(p, r, on, false, false);
             }
@@ -639,7 +642,7 @@ private:
     Shadows shadows;
     Boxes boxes;
 
-    static QColor ink(bool on) { return on ? QColor(0x202020) : QColor(0x9a9a9a); }
+    static QColor ink(bool on) { return on ? tone(0x202020) : tone(0x9a9a9a); }
 
     static qreal fade(const QWidget *w, int part, bool on) {
         return w ? Fade::value(w, part, on, const_cast<QWidget *>(w)) : on;
@@ -662,12 +665,12 @@ private:
         p->save();
         p->setRenderHint(QPainter::Antialiasing);
         if (open) {
-            p->setPen(QPen(QColor(hot ? 0x1cc4f7 : 0x262626), 1));
-            p->setBrush(QColor(hot ? 0x82dffb : 0x595959));
+            p->setPen(QPen(tone(hot ? 0x1cc4f7 : 0x262626), 1));
+            p->setBrush(tone(hot ? 0x82dffb : 0x595959));
             p->drawPolygon(QPolygonF{{c.x() - 2.5, c.y() + 2.5}, {c.x() + 2.5, c.y() + 2.5}, {c.x() + 2.5, c.y() - 2.5}});
         } else {
-            p->setPen(QPen(QColor(hot ? 0x1cc4f7 : 0xa6a6a6), 1));
-            p->setBrush(hot ? QColor(0xccedfa) : QColor(Qt::white));
+            p->setPen(QPen(tone(hot ? 0x1cc4f7 : 0xa6a6a6), 1));
+            p->setBrush(hot ? tone(0xccedfa) : tone(0xffffff));
             p->drawPolygon(QPolygonF{{c.x() - 2, c.y() - 4}, {c.x() + 2, c.y()}, {c.x() - 2, c.y() + 4}});
         }
         p->restore();
@@ -683,40 +686,40 @@ private:
         const QRect r = o->rect;
         const int gutter = r.left() + 27;
         if (e == CE_MenuItem) {
-            p->fillRect(gutter, r.top(), 1, r.height(), QColor(0xe2e3e3));
-            p->fillRect(gutter + 1, r.top(), 1, r.height(), Qt::white);
+            p->fillRect(gutter, r.top(), 1, r.height(), tone(0xe2e3e3));
+            p->fillRect(gutter + 1, r.top(), 1, r.height(), tone(0xffffff));
         }
         auto *m = qstyleoption_cast<const QStyleOptionMenuItem *>(o);
         if (!m || e != CE_MenuItem) return;
         if (m->menuItemType == QStyleOptionMenuItem::Separator && !m->text.isEmpty()) {
-            p->fillRect(r.adjusted(0, 0, 0, -1), QColor(0xeef1f6));
-            p->fillRect(r.left(), r.bottom(), r.width(), 1, QColor(0xc9d0da));
+            p->fillRect(r.adjusted(0, 0, 0, -1), tone(0xeef1f6));
+            p->fillRect(r.left(), r.bottom(), r.width(), 1, tone(0xc9d0da));
             QFont f = m->font;
             f.setBold(true);
             p->setFont(f);
-            p->setPen(QColor(0x1e395b));
+            p->setPen(tone(0x1e395b));
             p->drawText(r.adjusted(8, 0, -8, -1), Qt::AlignVCenter | Qt::TextSingleLine | Qt::TextHideMnemonic, m->text);
             return;
         }
         if (m->menuItemType == QStyleOptionMenuItem::Separator) {
-            p->fillRect(gutter + 2, r.top() + 3, r.right() - gutter - 2, 1, QColor(0xe0e0e0));
-            p->fillRect(gutter + 2, r.top() + 4, r.right() - gutter - 2, 1, Qt::white);
+            p->fillRect(gutter + 2, r.top() + 3, r.right() - gutter - 2, 1, tone(0xe0e0e0));
+            p->fillRect(gutter + 2, r.top() + 4, r.right() - gutter - 2, 1, tone(0xffffff));
             return;
         }
         const bool on = m->state & State_Enabled;
         if (m->state & State_Selected) menuItem(p, r.adjusted(1, 0, -1, 0), on);
         const QRect box(r.left() + 3, r.top() + (r.height() - 22) / 2, 22, 22);
         if (m->checkType != QStyleOptionMenuItem::NotCheckable && m->checked) {
-            panel(p, box, 2.5, QColor(0xe6eff4), 0xffb8d6e8, 0);
+            panel(p, box, 2.5, tone(0xe6eff4), 0xffb8d6e8, 0);
             if (m->icon.isNull()) {
                 if (m->checkType == QStyleOptionMenuItem::Exclusive) {
                     p->save();
                     p->setRenderHint(QPainter::Antialiasing);
                     p->setPen(Qt::NoPen);
-                    p->setBrush(QColor(0x0c12a1));
+                    p->setBrush(tone(0x0c12a1));
                     p->drawEllipse(QRectF(box).center() + QPointF(0, 0), 3, 3);
                     p->restore();
-                } else tick(p, QRectF(box).adjusted(5, 5, -5, -5), QColor(0x0c12a1), 2);
+                } else tick(p, QRectF(box).adjusted(5, 5, -5, -5), tone(0x0c12a1), 2);
             }
         }
         if (!m->icon.isNull()) {
@@ -726,7 +729,7 @@ private:
         const QStringList parts = m->text.split(u'\t');
         p->setFont(heavy(m));
         const int flags = Qt::AlignVCenter | Qt::TextSingleLine | Qt::TextShowMnemonic | (styleHint(SH_UnderlineShortcut, o, w, nullptr) ? 0 : int(Qt::TextHideMnemonic));
-        const QColor c = on ? QColor(Qt::black) : QColor(0x6d6d6d);
+        const QColor c = on ? tone(0) : tone(0x6d6d6d);
         p->setPen(c);
         p->drawText(r.adjusted(34, 0, -18, 0), flags, parts[0]);
         if (parts.size() > 1) p->drawText(r.adjusted(34, 0, -18, 0), Qt::AlignVCenter | Qt::AlignRight | Qt::TextSingleLine, parts[1]);
@@ -796,8 +799,8 @@ private:
         const bool first = t->position == QStyleOptionTab::Beginning || t->position == QStyleOptionTab::OnlyOneTab;
         if (sel) r.adjust(first ? 0 : -2, 0, 2, 0);
         else r.adjust(0, 2, 0, -1);
-        const QBrush fill = sel ? QBrush(Qt::white) : !on ? QBrush(QColor(0xf4f4f4)) : QBrush(hot ? halves(r, 0xffeaf6fd, 0xffd9f0fc, 0xffbee6fd, 0xffa7d9f5) : halves(r, 0xfff2f2f2, 0xffebebeb, 0xffdddddd, 0xffcfcfcf));
-        p->setPen(QColor::fromRgb(hot && !sel ? 0x3c7fb1 : 0x898c95));
+        const QBrush fill = sel ? QBrush(tone(0xffffff)) : !on ? QBrush(tone(0xf4f4f4)) : QBrush(hot ? halves(r, 0xffeaf6fd, 0xffd9f0fc, 0xffbee6fd, 0xffa7d9f5) : halves(r, 0xfff2f2f2, 0xffebebeb, 0xffdddddd, 0xffcfcfcf));
+        p->setPen(hot && !sel ? QColor(0x3c7fb1) : look::dark() ? QColor(0x55595f) : QColor(0x898c95));
         p->setBrush(fill);
         const QRectF f = QRectF(r).adjusted(.5, .5, -.5, sel ? 1.5 : .5);
         p->drawPolyline(QPolygonF{f.bottomLeft(), f.topLeft(), f.topRight(), f.bottomRight()});
@@ -809,7 +812,7 @@ private:
         const bool h = o->orientation == Qt::Horizontal, on = o->state & State_Enabled && o->maximum > o->minimum;
         const QRect r = o->rect;
         QLinearGradient g(r.topLeft(), h ? r.bottomLeft() : r.topRight());
-        g.setColorAt(0, QColor(0xe3e3e3)), g.setColorAt(.3, QColor(0xeeeeee)), g.setColorAt(1, QColor(0xf2f2f2));
+        g.setColorAt(0, tone(0xe3e3e3)), g.setColorAt(.3, tone(0xeeeeee)), g.setColorAt(1, tone(0xf2f2f2));
         p->fillRect(r, g);
         const bool over = o->state & State_MouseOver;
         for (auto sc : {SC_ScrollBarSubLine, SC_ScrollBarAddLine}) {
@@ -817,7 +820,7 @@ private:
             const bool active = o->activeSubControls & sc, down = active && o->state & State_Sunken;
             if (on && over) thumbBox(p, b, h, down ? Pressed : active ? Hot : Normal);
             const auto dir = sc == SC_ScrollBarSubLine ? (h ? Qt::LeftArrow : Qt::UpArrow) : (h ? Qt::RightArrow : Qt::DownArrow);
-            arrow(p, QRectF(b).center(), 7, dir, on ? QColor(0x4a5057) : QColor(0xb9bdc2));
+            arrow(p, QRectF(b).center(), 7, dir, on ? tone(0x4a5057) : tone(0xb9bdc2));
         }
         if (!on) return;
         const QRect s = subControlRect(CC_ScrollBar, o, SC_ScrollBarSlider, w);
@@ -841,7 +844,7 @@ private:
                 else crossfade(p, o->rect, fade(w, 0, hot), [&](QPainter *q, bool h) { button(q, o->rect, h ? Hot : Normal); });
             }
         } else {
-            p->fillRect(o->rect, on ? o->palette.brush(QPalette::Base) : QBrush(QColor(0xf0f0f0)));
+            p->fillRect(o->rect, on ? o->palette.brush(QPalette::Base) : QBrush(tone(0xf0f0f0)));
             field(p, o->rect, on, o->state & State_HasFocus, hot);
             if (on && (hot || open)) button(p, a, open ? Pressed : Hot);
         }
@@ -850,7 +853,7 @@ private:
 
     void spin(const QStyleOptionSpinBox *o, QPainter *p, const QWidget *w) const {
         const bool on = o->state & State_Enabled;
-        p->fillRect(o->rect, on ? o->palette.brush(QPalette::Base) : QBrush(QColor(0xf0f0f0)));
+        p->fillRect(o->rect, on ? o->palette.brush(QPalette::Base) : QBrush(tone(0xf0f0f0)));
         if (o->frame) field(p, o->rect, on, o->state & State_HasFocus, on && o->state & State_MouseOver);
         if (o->buttonSymbols == QAbstractSpinBox::NoButtons) return;
         for (auto sc : {SC_SpinBoxUp, SC_SpinBoxDown}) {
@@ -866,13 +869,13 @@ private:
         const bool h = o->orientation == Qt::Horizontal, on = o->state & State_Enabled;
         const QRect r = o->rect, s = subControlRect(CC_Slider, o, SC_SliderHandle, w);
         const QRect g = h ? QRect(r.left() + 2, s.center().y() - 2, r.width() - 4, 4) : QRect(s.center().x() - 2, r.top() + 2, 4, r.height() - 4);
-        panel(p, g, 1, QColor(0xe7eaea), 0xffb0b0b0);
+        panel(p, g, 1, tone(0xe7eaea), 0xffb0b0b0);
         if (o->tickPosition != QSlider::NoTicks) {
             const int step = std::max(1, o->tickInterval ? o->tickInterval : o->pageStep), span = (h ? r.width() : r.height()) - 11;
             for (qint64 v = o->minimum; v <= o->maximum; v += step) {
                 const int at = sliderPositionFromValue(o->minimum, o->maximum, int(v), span, o->upsideDown) + 5;
-                if (h) p->fillRect(r.left() + at, s.bottom() + 3, 1, 4, QColor(0xb0b0b0));
-                else p->fillRect(s.right() + 3, r.top() + at, 4, 1, QColor(0xb0b0b0));
+                if (h) p->fillRect(r.left() + at, s.bottom() + 3, 1, 4, tone(0xb0b0b0));
+                else p->fillRect(s.right() + 3, r.top() + at, 4, 1, tone(0xb0b0b0));
             }
         }
         const bool active = o->activeSubControls & SC_SliderHandle && on, down = active && o->state & State_Sunken;
@@ -883,8 +886,8 @@ private:
         else t.addPolygon(QPolygonF{f.topLeft(), {f.right() - 5, f.top()}, {f.right(), f.center().y()}, {f.right() - 5, f.bottom()}, f.bottomLeft(), f.topLeft()});
         p->save();
         p->setRenderHint(QPainter::Antialiasing);
-        p->setPen(QColor::fromRgb(!on ? 0xffadb2b5 : down ? 0xff2c628b : active ? 0xff3c7fb1 : 0xff707070));
-        p->setBrush(!on ? QBrush(QColor(0xf4f4f4)) : down ? halves(s, 0xffe5f4fc, 0xffc4e5f6, 0xff98d1ef, 0xff68b3db)
+        p->setPen(tone(!on ? 0xffadb2b5 : down ? 0xff2c628b : active ? 0xff3c7fb1 : 0xff707070));
+        p->setBrush(!on ? QBrush(tone(0xf4f4f4)) : down ? halves(s, 0xffe5f4fc, 0xffc4e5f6, 0xff98d1ef, 0xff68b3db)
                     : active ? halves(s, 0xffeaf6fd, 0xffd9f0fc, 0xffbee6fd, 0xffa7d9f5) : halves(s, 0xfff2f2f2, 0xffebebeb, 0xffdddddd, 0xffcfcfcf));
         p->drawPath(t);
         p->restore();

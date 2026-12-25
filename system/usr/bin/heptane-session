@@ -7,6 +7,8 @@ start() {
   dbus-update-activation-environment --systemd $(compgen -e | grep -vxE '_|SHLVL|PWD|OLDPWD')
   systemctl --user start --wait heptane-shell.service
 }
+mine=${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css
+[ "$(md5sum < "$mine" 2> /dev/null)" = 'b035215a0ca4604d194906a3f2a67199  -' ] && cp /etc/skel/.config/gtk-4.0/gtk.css "$mine"
 render
 start || if ((SECONDS < 20)); then basic; start; fi
 clear

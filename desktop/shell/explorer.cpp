@@ -13,11 +13,12 @@
 #include <KWindowEffects>
 #include <QtConcurrent>
 
-static const QColor Ink(0x1e395b), Quiet(0x6d6d6d);
+#define Ink look::tone(0x1e395b)
+#define Quiet look::tone(0x6d6d6d)
 
 static void triangle(QPainter *p, QPointF c, bool open, bool hot) {
-    p->setPen(QPen(QColor(hot ? 0x27c7f7 : open ? 0x262626 : 0x989898), 1));
-    p->setBrush(open ? QBrush(QColor(hot ? 0x82dffb : 0x595959)) : QBrush(Qt::white));
+    p->setPen(QPen(look::tone(hot ? 0x27c7f7 : open ? 0x262626 : 0x989898), 1));
+    p->setBrush(open ? QBrush(look::tone(hot ? 0x82dffb : 0x595959)) : QBrush(look::tone(0xffffff)));
     if (open) p->drawPolygon(QPolygonF{{c.x() + 2.5, c.y() - 3.5}, {c.x() + 2.5, c.y() + 2.5}, {c.x() - 3.5, c.y() + 2.5}});
     else p->drawPolygon(QPolygonF{{c.x() - 2, c.y() - 4}, {c.x() + 2.4, c.y()}, {c.x() - 2, c.y() + 4}});
 }
@@ -32,10 +33,10 @@ static void heading(QPainter *p, const QRect &r, const QString &t, bool open, bo
     triangle(p, {r.left() + 10.0, r.center().y() + 1.5}, open, over && mouse.x() < r.left() + Fold);
     p->setRenderHint(QPainter::Antialiasing, false);
     p->setFont(look::font(9));
-    p->setPen(QColor(0x1e3287));
+    p->setPen(look::tone(0x1e3287));
     p->drawText(r.adjusted(Fold, 0, 0, 0), Qt::AlignVCenter, t);
     const int x = r.left() + Fold + p->fontMetrics().horizontalAdvance(t) + 9;
-    p->fillRect(x, r.center().y() + 1, r.right() - 4 - x, 1, QColor(0xdadada));
+    p->fillRect(x, r.center().y() + 1, r.right() - 4 - x, 1, look::tone(0xdadada));
     p->restore();
 }
 
@@ -88,7 +89,7 @@ int Tiles::topAt(QPoint p) const {
 
 void Tiles::paintEvent(QPaintEvent *e) {
     QPainter p(viewport());
-    p.fillRect(e->rect(), back);
+    p.fillRect(e->rect(), look::tone(0xffffff));
     p.translate(0, -verticalScrollBar()->value());
     p.setRenderHint(QPainter::Antialiasing);
     for (int i = 0; i < heads.size(); ++i) heading(&p, heads[i].r, QStringLiteral("%1 (%2)").arg(heads[i].title).arg(heads[i].count), !shut.contains(heads[i].title), i == hotTop, false, isActiveWindow(), viewport()->mapFromGlobal(QCursor::pos()));
@@ -98,7 +99,7 @@ void Tiles::paintEvent(QPaintEvent *e) {
         look::item(&p, r, i == now, i == hot, isActiveWindow());
         if (captions) {
             p.drawPixmap(r.center().x() - icon / 2, r.top() + 6, look::pixmap(t.icon, icon, this));
-            p.setPen(Qt::black);
+            p.setPen(look::tone(0));
             p.drawText(r.adjusted(3, icon + 10, -3, -2), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, t.title);
             continue;
         }
@@ -111,11 +112,11 @@ void Tiles::paintEvent(QPaintEvent *e) {
             p.drawText(QRect(b.left(), y, b.width(), 15), Qt::AlignVCenter, p.fontMetrics().elidedText(s, Qt::ElideRight, b.width()));
             y += 15;
         };
-        line(t.title, Qt::black);
+        line(t.title, look::tone(0));
         if (t.used >= 0) {
             const QRect g(b.left(), y + 1, std::min(b.width() - 6, 180), 14);
             p.setRenderHint(QPainter::Antialiasing, false);
-            p.fillRect(g, QColor(0xb2b2b2));
+            p.fillRect(g, look::tone(0xb2b2b2));
             p.fillRect(g.adjusted(1, 1, -1, -1), look::vertical(g, {{0, 0xfff3f3f3}, {.5, 0xffdedede}, {.51, 0xffcfcfcf}, {1, 0xffe6e6e6}}));
             QRect f = g.adjusted(1, 1, -1, -1);
             f.setWidth(int(f.width() * t.used));
@@ -214,9 +215,9 @@ protected:
         else if (f > 0) p.setOpacity(f), look::barButton(&p, rect(), look::Hot), p.setOpacity(1);
         int x = 8;
         if (!icon().isNull()) p.drawPixmap(x, (height() - 16) / 2, look::pixmap(icon(), 16, this)), x += 22;
-        p.setPen(isEnabled() ? Ink : QColor(0xa0a8b4));
+        p.setPen(isEnabled() ? Ink : look::tone(0xa0a8b4));
         p.drawText(QRect(x, 0, width(), height()), Qt::AlignVCenter, text());
-        if (drops) look::arrow(&p, {width() - 11.0, height() / 2.0 + .5}, 7, Qt::DownArrow, isEnabled() ? Ink : QColor(0xa0a8b4));
+        if (drops) look::arrow(&p, {width() - 11.0, height() / 2.0 + .5}, 7, Qt::DownArrow, isEnabled() ? Ink : look::tone(0xa0a8b4));
     }
 };
 
@@ -270,7 +271,7 @@ public:
         edit = new QLineEdit(this);
         edit->setFrame(false);
         edit->setFont(look::font());
-        edit->setStyleSheet(QStringLiteral("QLineEdit{border:0;background:white;padding:0 2px}"));
+        look::css(edit, QStringLiteral("QLineEdit{border:0;background:white;padding:0 2px}"));
         edit->hide();
         connect(edit, &QLineEdit::returnPressed, this, [this] {
             const QUrl u = files::parse(edit->text(), url);
@@ -332,7 +333,7 @@ protected:
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
         const bool lit = underMouse() || edit->isVisible();
-        p.fillRect(rect(), QColor(255, 255, 255, lit ? 255 : 208));
+        p.fillRect(rect(), veil(lit));
         if (progress >= 0) {
             QRect g(1, 1, int((width() - 2) * std::min(progress, 1.0)), height() - 2);
             p.fillRect(g, look::vertical(g, {{0, 0xffc8f4c8}, {.5, 0xff8ce28c}, {.51, 0xff66d466}, {1, 0xffa6eca6}}));
@@ -350,14 +351,14 @@ protected:
                 const QRect r = z.r.adjusted(0, 0, 0, 0);
                 const bool main = i == hot || i == menuAt;
                 p.fillRect(r, main ? look::halves(r, 0xffeaf6fd, 0xffd7effc, 0xffbde6fd, 0xffa6d9f4) : look::halves(r, 0xfff2f2f2, 0xffebebeb, 0xffdddddd, 0xffcfcfcf));
-                p.setPen(QColor(main ? 0x3c7fb1 : 0x8e8f8f));
+                p.setPen(look::tone(main ? 0x3c7fb1 : 0x8e8f8f));
                 p.drawRect(r.adjusted(0, -1, -1, 0));
             }
             if (z.crumb == Reload) {
-                p.fillRect(z.r.left() - 1, 1, 1, height() - 2, QColor(0xb6c4d4));
+                p.fillRect(z.r.left() - 1, 1, 1, height() - 2, look::tone(0xb6c4d4));
                 p.drawPixmap(z.r.center() - QPoint(7, 7), look::pixmap(look::icon(QStringLiteral("view-refresh")), 16, this));
-            } else if (z.arrow) look::arrow(&p, QRectF(z.r).center(), z.crumb == History ? 7 : 6, z.crumb == History || i == menuAt ? Qt::DownArrow : Qt::RightArrow, Qt::black);
-            else p.setPen(Qt::black), p.drawText(z.r.adjusted(5, 0, -4, 0), Qt::AlignVCenter, p.fontMetrics().elidedText(files::label(crumbs[z.crumb]), Qt::ElideRight, z.r.width() - 8));
+            } else if (z.arrow) look::arrow(&p, QRectF(z.r).center(), z.crumb == History ? 7 : 6, z.crumb == History || i == menuAt ? Qt::DownArrow : Qt::RightArrow, look::tone(0));
+            else p.setPen(look::tone(0)), p.drawText(z.r.adjusted(5, 0, -4, 0), Qt::AlignVCenter, p.fontMetrics().elidedText(files::label(crumbs[z.crumb]), Qt::ElideRight, z.r.width() - 8));
         }
     }
     void mouseMoveEvent(QMouseEvent *e) override {
@@ -645,7 +646,7 @@ protected:
             p->restore();
         }
         p->drawPixmap(left + 14, r.center().y() - 7, look::pixmap(x.data(Qt::DecorationRole).value<QIcon>(), 16, this));
-        p->setPen(root ? QColor(Ink) : QColor(Qt::black));
+        p->setPen(root ? QColor(Ink) : look::tone(0));
         p->setFont(font());
         p->drawText(QRect(left + 35, r.top(), r.right() - left - 37, r.height()), Qt::AlignVCenter, p->fontMetrics().elidedText(x.data().toString(), Qt::ElideRight, r.right() - left - 38));
     }
@@ -735,7 +736,7 @@ public:
         const bool selected = o.state & QStyle::State_Selected, hot = o.state & QStyle::State_MouseOver, lively = v && v->window()->isActiveWindow();
         p->save();
         p->setFont(look::font());
-        p->setPen(x.column() && mode == Explorer::Details ? Quiet : QColor(Qt::black));
+        p->setPen(x.column() && mode == Explorer::Details ? Quiet : look::tone(0));
         if (mode == Explorer::Details) {
             QRect r = o.rect.adjusted(6, 0, -4, 0);
             if (x.column() == KDirModel::Name) {
@@ -758,7 +759,7 @@ public:
         }
         const int s = iconSize(mode);
         const QRect r = o.rect.adjusted(1, 1, -1, -1);
-        if (mode == Explorer::Content) p->fillRect(r.left() + 3, o.rect.bottom(), r.width() - 6, 1, QColor(0xe5e5e5));
+        if (mode == Explorer::Content) p->fillRect(r.left() + 3, o.rect.bottom(), r.width() - 6, 1, look::tone(0xe5e5e5));
         look::item(p, r, selected, hot, lively);
         if (ticks && (selected || hot)) tick(p, box(o.rect), selected, v);
         underline(p, hot);
@@ -796,13 +797,13 @@ public:
                 p->drawText(QRect(t.left() + left, y, width ? width : half, 15), Qt::AlignVCenter, p->fontMetrics().elidedText(str, Qt::ElideRight, width ? width : half));
             };
             mark(p, find, p->fontMetrics().elidedText(name(x), Qt::ElideRight, half), t.left(), y);
-            line(name(x), Qt::black);
+            line(name(x), look::tone(0));
             if (wide) line(tr("Date modified: %1").arg(brief(f.time(KFileItem::ModificationTime))), Quiet, half + 10, t.width() - half - 10);
             y += 15;
             line(where.isEmpty() ? files::type(f) : where, Quiet);
             if (wide && !f.isDir()) line(tr("Size: %1").arg(files::bytes(qint64(f.size()))), Quiet, half + 10, t.width() - half - 10);
             y += 15;
-            if (!text.isEmpty()) mark(p, find, p->fontMetrics().elidedText(text, Qt::ElideRight, half), t.left(), y), line(text, QColor(0x3c3c3c));
+            if (!text.isEmpty()) mark(p, find, p->fontMetrics().elidedText(text, Qt::ElideRight, half), t.left(), y), line(text, look::tone(0x3c3c3c));
             else if (three) line(files::bytes(qint64(f.size())), Quiet);
         }
         p->restore();
@@ -821,7 +822,7 @@ public:
     static void mark(QPainter *p, const QStringList &find, const QString &s, int x, int y) {
         const auto fm = p->fontMetrics();
         for (const auto &w : find)
-            for (qsizetype i = s.indexOf(w, 0, Qt::CaseInsensitive); i >= 0; i = s.indexOf(w, i + w.size(), Qt::CaseInsensitive)) p->fillRect(x + fm.horizontalAdvance(s, i), y, fm.horizontalAdvance(s, i + w.size()) - fm.horizontalAdvance(s, i), 15, QColor(0xffee80));
+            for (qsizetype i = s.indexOf(w, 0, Qt::CaseInsensitive); i >= 0; i = s.indexOf(w, i + w.size(), Qt::CaseInsensitive)) p->fillRect(x + fm.horizontalAdvance(s, i), y, fm.horizontalAdvance(s, i + w.size()) - fm.horizontalAdvance(s, i), 15, look::tone(0xffee80));
     }
     static void tail(QPainter *p, const QRect &r, const QModelIndex &x, int part, const QWidget *w) {
         if (x.column()) return;
@@ -832,7 +833,7 @@ public:
         QFont f = look::font();
         for (const auto &a : m->again(row, part, QFontMetrics(f))) {
             f.setUnderline(a.id && a.id == m->hot), p->setFont(f);
-            p->setPen(QColor(!a.id ? 0x6d6d6d : a.id == m->hot ? 0x3399ff : 0x0066cc));
+            p->setPen(look::tone(!a.id ? 0x6d6d6d : a.id == m->hot ? 0x3399ff : 0x0066cc));
             const int s = a.id ? r.height() > 30 ? 24 : 16 : 0;
             if (s) p->drawPixmap(a.r.left(), a.r.center().y() - s / 2 + 1, look::pixmap(look::icon(a.icon), s, w));
             p->drawText(a.r.adjusted(s ? s + 5 : 0, 0, 0, 0), Qt::AlignVCenter, a.text);
@@ -861,7 +862,7 @@ public:
         e->setFrame(false);
         e->setFont(look::font());
         if (mode <= Explorer::Medium) e->setAlignment(Qt::AlignCenter);
-        e->setStyleSheet(QStringLiteral("QLineEdit{background:white;border:1px solid black;padding:0}"));
+        look::css(e, QStringLiteral("QLineEdit{background:white;border:1px solid black;padding:0}"));
         return e;
     }
     void setEditorData(QWidget *w, const QModelIndex &x) const override {
@@ -897,7 +898,7 @@ private:
             const QRectF in = to.adjusted(b + 1, b + 1, -b - 2, -b - 2), out = in.adjusted(-b, -b, b, b);
             for (int k = 3; k; --k) p->fillRect(out.adjusted(-.5, 0, k * .7, k), QColor(0, 0, 0, 16));
             p->fillRect(out, Qt::white);
-            p->setPen(QColor(0, 0, 0, 70)), p->setBrush(Qt::NoBrush), p->drawRect(out.adjusted(-.5, -.5, .5, .5)), p->setPen(Qt::black);
+            p->setPen(QColor(0, 0, 0, 70)), p->setBrush(Qt::NoBrush), p->drawRect(out.adjusted(-.5, -.5, .5, .5)), p->setPen(look::tone(0));
             p->setRenderHint(QPainter::SmoothPixmapTransform);
             p->drawPixmap(in, m, QRectF(m.rect()));
             if (stamp) {
@@ -927,7 +928,7 @@ protected:
     void drawRow(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &x) const override {
         if (x.data(Hits::Tail).toInt() || x.data(Shelf::Head).toInt()) return itemDelegate()->paint(p, o, x.siblingAtColumn(0));
         const int c = header()->sortIndicatorSection();
-        if (c >= 0) p->fillRect(header()->sectionViewportPosition(c), o.rect.top(), header()->sectionSize(c), o.rect.height(), QColor(0xf7f8fa));
+        if (c >= 0) p->fillRect(header()->sectionViewportPosition(c), o.rect.top(), header()->sectionSize(c), o.rect.height(), look::tone(0xf7f8fa));
         const bool over = underMouse() && o.rect.contains(viewport()->mapFromGlobal(QCursor::pos()));
         look::item(p, QRect(1, o.rect.top(), std::min(viewport()->width(), header()->length()) - 2, o.rect.height()), selectionModel()->isSelected(x.siblingAtColumn(0)), over, isActiveWindow());
         QTreeView::drawRow(p, o, x);
@@ -964,15 +965,15 @@ protected:
     int row(QPoint q) const { return q.y() < from || q.y() >= from + shown * 20 ? -1 : (q.y() - from) / 20 + bar->value(); }
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
-        p.fillRect(rect(), Qt::white);
-        p.setPen(QColor(0x979797)), p.drawRect(rect().adjusted(0, 0, -1, -1));
+        p.fillRect(rect(), look::tone(0xffffff));
+        p.setPen(look::tone(0x979797)), p.drawRect(rect().adjusted(0, 0, -1, -1));
         p.setFont(look::font());
         auto line = [&](int y, bool ticked, bool hot, const QString &t, const QIcon &icon) {
             QStyleOptionButton b;
             b.rect = {9, y + 3, 13, 13}, b.state = QStyle::State_Enabled | (ticked ? QStyle::State_On : QStyle::State_Off) | (hot ? QStyle::State_MouseOver : QStyle::State_None);
             style()->drawPrimitive(QStyle::PE_IndicatorCheckBox, &b, &p);
             if (!icon.isNull()) p.drawPixmap(28, y + 2, look::pixmap(icon, 16, this));
-            p.setPen(Qt::black);
+            p.setPen(look::tone(0));
             p.drawText(QRect(icon.isNull() ? 28 : 49, y, width(), 20), Qt::AlignVCenter, t);
         };
         const QPoint q = mapFromGlobal(QCursor::pos());
@@ -1026,12 +1027,12 @@ protected:
         if (over) {
             const bool hot = c == open || b.contains(q);
             p->fillRect(b.adjusted(1, 0, 0, 0), c == open ? look::halves(b, 0xffbce4f9, 0xffbce4f9, 0xff8dd6f7, 0xff8ad1f5) : hot ? look::halves(b, 0xffd4f2ff, 0xffd4f2ff, 0xff9fe2ff, 0xff9adfff) : look::halves(b, 0xffe3f7ff, 0xffe3f7ff, 0xffbdedff, 0xffb7e7fb));
-            p->fillRect(b.left(), 0, 1, b.height(), QColor(c == open ? 0x7a9eb1 : 0x69bbe3));
+            p->fillRect(b.left(), 0, 1, b.height(), look::tone(c == open ? 0x7a9eb1 : 0x69bbe3));
         }
         p->save();
         p->setRenderHint(QPainter::Antialiasing);
-        if (on) p->setPen(QPen(QColor(0x1f4d9c), 1.7)), p->setBrush(Qt::NoBrush), p->drawPolyline(QPolygonF{{b.center().x() - 3.5, b.center().y() + .5}, {b.center().x() - .5, b.center().y() + 3.5}, {b.center().x() + 4.5, b.center().y() - 3.5}});
-        else look::arrow(p, {b.center().x() + 1.0, b.center().y() + 1.0}, 7, Qt::DownArrow, Qt::black);
+        if (on) p->setPen(QPen(look::tone(0x1f4d9c), 1.7)), p->setBrush(Qt::NoBrush), p->drawPolyline(QPolygonF{{b.center().x() - 3.5, b.center().y() + .5}, {b.center().x() - .5, b.center().y() + 3.5}, {b.center().x() + 4.5, b.center().y() - 3.5}});
+        else look::arrow(p, {b.center().x() + 1.0, b.center().y() + 1.0}, 7, Qt::DownArrow, look::tone(0));
         p->restore();
     }
     void mousePressEvent(QMouseEvent *e) override {
@@ -1258,26 +1259,26 @@ protected:
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
         p.fillRect(rect(), look::vertical(rect(), {{0, 0xfff1f5fb}, {1, 0xffe3ecf7}}));
-        p.fillRect(0, 0, width(), 1, QColor(0xccd9ea));
-        p.fillRect(0, 1, width(), 1, Qt::white);
+        p.fillRect(0, 0, width(), 1, look::tone(0xccd9ea));
+        p.fillRect(0, 1, width(), 1, look::tone(0xffffff));
         const QSizeF s = picture.deviceIndependentSize();
         p.drawPixmap(QPointF(12 + (48 - s.width()) / 2, (height() - s.height()) / 2), picture);
         p.setFont(look::font());
         const int rows = std::max(1, (height() - 14) / 18);
         int x = 74, y = 10, i = 0;
         const int first = std::clamp(std::max(p.fontMetrics().horizontalAdvance(title), p.fontMetrics().horizontalAdvance(kind)) + 2, 120, 260);
-        p.setPen(Qt::black);
+        p.setPen(look::tone(0));
         p.drawText(QRect(x, y, first, 18), Qt::AlignVCenter, p.fontMetrics().elidedText(title, Qt::ElideRight, first));
-        p.setPen(QColor(0x5a6779));
+        p.setPen(look::tone(0x5a6779));
         p.drawText(QRect(x, y + 18, first, 18), Qt::AlignVCenter, p.fontMetrics().elidedText(kind, Qt::ElideRight, first));
         x += first + 20;
         while (i < facts.size() && x < width()) {
             int a = 0, b = 0;
             for (int k = 0; k < rows && i + k < facts.size(); ++k) a = std::max(a, p.fontMetrics().horizontalAdvance(facts[i + k].first)), b = std::max(b, p.fontMetrics().horizontalAdvance(facts[i + k].second));
             for (int k = 0; k < rows && i < facts.size(); ++k, ++i) {
-                p.setPen(QColor(0x5a6779));
+                p.setPen(look::tone(0x5a6779));
                 p.drawText(QRect(x, y + k * 18, a, 18), Qt::AlignVCenter | Qt::AlignRight, facts[i].first);
-                p.setPen(Qt::black);
+                p.setPen(look::tone(0));
                 p.drawText(QRect(x + a + 5, y + k * 18, b + 4, 18), Qt::AlignVCenter, facts[i].second);
             }
             x += a + b + 30;
@@ -1347,14 +1348,14 @@ Explorer::Explorer(const QUrl &start) {
     auto *ll = new QVBoxLayout;
     ll->setSpacing(1);
     auto *by = new QLabel(tr("Arrange by:"));
-    by->setStyleSheet(QStringLiteral("color:#1e395b"));
+    look::css(by, QStringLiteral("color:#1e395b"));
     arrangeButton = new BarButton(library);
     arrangeButton->opens([this](QMenu *m) { arrangeMenu(m); });
     lh->addLayout(ll), lh->addStretch(1), lh->addWidget(by, 0, Qt::AlignBottom), lh->addWidget(arrangeButton, 0, Qt::AlignBottom);
     by->setFixedHeight(25), by->setAlignment(Qt::AlignVCenter);
     libraryName = new QLabel;
     libraryName->setFont(look::font(12));
-    libraryName->setStyleSheet(QStringLiteral("color:#003399"));
+    look::css(libraryName, QStringLiteral("color:#003399"));
     libraryNote = new QLabel;
     ll->addWidget(libraryName), ll->addWidget(libraryNote);
     lp->addWidget(library);
@@ -1407,7 +1408,7 @@ Explorer::Explorer(const QUrl &start) {
 
     empty = new QLabel(tr("This folder is empty."), listPage);
     empty->setAlignment(Qt::AlignHCenter);
-    empty->setStyleSheet(QStringLiteral("color:#6d6d6d"));
+    look::css(empty, QStringLiteral("color:#6d6d6d"));
     empty->setAttribute(Qt::WA_TransparentForMouseEvents);
     empty->hide();
     stack->addWidget(listPage);
@@ -1885,7 +1886,7 @@ void Explorer::place(const QUrl &u, bool focus) {
     if (flat()) results->clear(), results->in = u;
     shelf->over(flat() ? static_cast<QAbstractItemModel *>(results) : sorted);
     libraryName->setText(tr("%1 library").arg(lib));
-    libraryNote->setText(tr("Includes: <span style='color:#0066cc'>1 location</span>"));
+    look::rich(libraryNote, tr("Includes: <span style='color:#0066cc'>1 location</span>"));
     lister->setShowHiddenFiles(settings("Explorer").readEntry("Hidden", false));
     const bool top = p == u"/";
     lister->setAutoUpdate(!top);
@@ -2138,10 +2139,10 @@ protected:
         for (int i = 0; i < 8; ++i) {
             if (i == hot) look::menuItem(&p, row(i));
             p.drawPixmap(row(i).left() + 5, row(i).top() + 4, look::pixmap(look::icon(QLatin1String(icons[i])), 16, this));
-            p.setPen(Qt::black);
+            p.setPen(look::tone(0));
             p.drawText(row(i).adjusted(28, 0, 0, 0), Qt::AlignVCenter, Explorer::tr(names[i]));
         }
-        look::panel(&p, QRectF(13, 14, 5, height() - 28), 2, QColor(0xe7eaea), 0xffb8bcc0);
+        look::panel(&p, QRectF(13, 14, 5, height() - 28), 2, look::tone(0xe7eaea), 0xffb8bcc0);
         const QRectF t(7, row(at).center().y() - 5, 17, 11);
         look::panel(&p, t, 2.5, look::halves(t, 0xfff2f2f2, 0xffebebeb, 0xffdddddd, 0xffcfcfcf), hot >= 0 || dragging ? 0xff3c7fb1 : 0xff707070, 0xfffcfcfc);
     }
@@ -2592,7 +2593,7 @@ void Explorer::paintEvent(QPaintEvent *) {
     if (!g.transparent) p.fillRect(s, g.flat(isActiveWindow() ? 0 : .09));
     else if (!isActiveWindow()) p.fillRect(s, QColor(255, 255, 255, 46));
     p.fillRect(0, StripHeight - 1, width(), 1, QColor(22, 28, 38, 130));
-    p.fillRect(QRect(0, StripHeight, width(), height()), QColor(0xf0f0f0));
+    p.fillRect(QRect(0, StripHeight, width(), height()), look::tone(0xf0f0f0));
 }
 
 void Explorer::showEvent(QShowEvent *e) {

@@ -465,7 +465,7 @@ QDate Calendar::day(QPoint q) const {
 
 void Calendar::paint(QPainter *p, QPoint mouse) const {
     p->setFont(look::font());
-    if (first.isValid()) for (int i = 0; i < 42; ++i) if (const QDate d = begin().addDays(i); d >= std::min(first, last) && d <= std::max(first, last)) p->fillRect(cell(i), QColor(0xcce8ff));
+    if (first.isValid()) for (int i = 0; i < 42; ++i) if (const QDate d = begin().addDays(i); d >= std::min(first, last) && d <= std::max(first, last)) p->fillRect(cell(i), look::tone(0xcce8ff));
     look::month(p, at, month, QDate::currentDate(), mouse);
 }
 
@@ -566,16 +566,16 @@ protected:
 
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
-        p.fillRect(rect(), Qt::white);
-        p.setPen(QColor(0x979797)), p.drawRect(rect().adjusted(0, 0, -1, -1));
+        p.fillRect(rect(), look::tone(0xffffff));
+        p.setPen(look::tone(0x979797)), p.drawRect(rect().adjusted(0, 0, -1, -1));
         p.setFont(look::font());
         for (int i = 0; i < rows.size(); ++i) {
             const Row &r = rows[i];
-            if (r.kind == Head && i) p.fillRect(8, r.r.top() - 4, width() - 16, 1, QColor(0xd6e5f5));
+            if (r.kind == Head && i) p.fillRect(8, r.r.top() - 4, width() - 16, 1, look::tone(0xd6e5f5));
             if (i == hot && r.kind != Head && r.kind != Link) look::item(&p, r.r.adjusted(2, 0, -2, 0), true, true);
             QFont f = look::font();
             f.setUnderline(r.kind == Link && i == hot), p.setFont(f);
-            p.setPen(QColor(r.kind == Head ? 0x6d6d6d : r.kind == Link ? i == hot ? 0x3399ff : 0x0066cc : 0));
+            p.setPen(look::tone(r.kind == Head ? 0x6d6d6d : r.kind == Link ? i == hot ? 0x3399ff : 0x0066cc : 0));
             p.drawText(r.kind == Link ? r.r : r.r.adjusted(7, 0, -6, 0), Qt::AlignVCenter, p.fontMetrics().elidedText(r.text, Qt::ElideRight, width() - 16));
         }
         if (dated) calendar.paint(&p, mapFromGlobal(QCursor::pos()));
@@ -624,7 +624,7 @@ SearchBox::SearchBox(QWidget *parent) : QLineEdit(parent), hints(new Hints(this)
     setFrame(false);
     setTextMargins(3, 0, 21, 1);
     QPalette p = look::palette();
-    p.setColor(QPalette::Base, Qt::transparent), p.setColor(QPalette::PlaceholderText, QColor(0x6d6d6d));
+    p.setColor(QPalette::Base, Qt::transparent), p.setColor(QPalette::PlaceholderText, look::tone(0x6d6d6d));
     setPalette(p);
     connect(this, &QLineEdit::textChanged, this, [this] {
         dress();
@@ -639,7 +639,7 @@ void SearchBox::dress() {
     if (f != font()) setFont(f);
     QList<QInputMethodEvent::Attribute> l;
     QTextCharFormat blue;
-    blue.setForeground(QColor(0x0033aa));
+    blue.setForeground(look::tone(0x0033aa));
     for (const auto &m : seek::read(text()).marks) l << QInputMethodEvent::Attribute(QInputMethodEvent::TextFormat, m.from - cursorPosition(), m.size, blue);
     QInputMethodEvent e({}, l);
     QCoreApplication::sendEvent(this, &e);
@@ -674,14 +674,14 @@ SearchBox::Edit SearchBox::editing() const {
 void SearchBox::paintEvent(QPaintEvent *e) {
     {
         QPainter p(this);
-        p.fillRect(rect(), QColor(255, 255, 255, underMouse() || hasFocus() ? 255 : 208));
+        p.fillRect(rect(), veil(underMouse() || hasFocus()));
         p.setPen(QColor(0x5a, 0x6c, 0x80, 200)), p.drawRect(rect().adjusted(0, 0, -1, -1));
         const QRect c = cross();
         if (text().isEmpty()) p.drawPixmap(c.center() - QPoint(7, 7), look::pixmap(look::icon(QStringLiteral("edit-find")), 16, this));
         else {
-            if (over) p.fillRect(c.adjusted(0, 1, -1, -1), look::halves(c, 0xffeaf6fd, 0xffd7effc, 0xffbde6fd, 0xffa6d9f4)), p.setPen(QColor(0x3c7fb1)), p.drawRect(c.adjusted(0, 0, -1, -1));
+            if (over) p.fillRect(c.adjusted(0, 1, -1, -1), look::halves(c, 0xffeaf6fd, 0xffd7effc, 0xffbde6fd, 0xffa6d9f4)), p.setPen(look::tone(0x3c7fb1)), p.drawRect(c.adjusted(0, 0, -1, -1));
             p.setRenderHint(QPainter::Antialiasing);
-            p.setPen(QPen(QColor(over ? 0x1f4f82 : 0x4a6a8c), 2, Qt::SolidLine, Qt::RoundCap));
+            p.setPen(QPen(look::tone(over ? 0x1f4f82 : 0x4a6a8c), 2, Qt::SolidLine, Qt::RoundCap));
             const QPointF m = QRectF(c).center();
             p.drawLine(m - QPointF(3.2, 3.2), m + QPointF(3.2, 3.2)), p.drawLine(m - QPointF(3.2, -3.2), m + QPointF(3.2, -3.2));
         }

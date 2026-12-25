@@ -26,7 +26,6 @@ public:
     void set(QList<Group> g);
     const Tile *current() const;
     bool singleClick = false, captions = false;
-    QColor back = Qt::white;
 Q_SIGNALS:
     void selectionChanged();
 

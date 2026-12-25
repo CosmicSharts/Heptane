@@ -148,6 +148,7 @@ protected:
 
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
+        const bool dark = this->dark || look::dark();
         p.fillRect(rect(), look::vertical(rect(), dark ? look::Stops{{0, 0xff2a3440}, {.5, 0xff161d26}, {.51, 0xff0c1118}, {1, 0xff1c2630}} : look::Stops{{0, 0xffeaf2fb}, {.5, 0xffd4e2f3}, {.51, 0xffc4d6ec}, {1, 0xffdde9f7}}));
         p.setRenderHint(QPainter::Antialiasing);
         const QRectF track(0, 4, width(), 4);
@@ -173,7 +174,7 @@ protected:
             look::panel(&p, QRectF(cell(i)).adjusted(1, 0, -1, 0), i == Prev || i == Next ? 12 : 4, look::vertical(cell(i), {{0, 0xffeaf6ff}, {.5, 0xffc2e2fa}, {.51, 0xffa6d4f5}, {1, 0xffd2efff}}), 0xff6f9cc4, 0xb0ffffff);
             p.setOpacity(1);
         }
-        auto shade = [&](int i) { return hot == i || (i == Shuffle && shuffle) || (i == Repeat && repeat) ? QColor(0x1e3f6c) : ink; };
+        auto shade = [&](int i) { return hot == i || (i == Shuffle && shuffle) || (i == Repeat && repeat) ? look::tone(0x1e3f6c) : ink; };
         QPointF c = QRectF(cell(Shuffle)).center();
         auto line = [&](const QColor &k, qreal w = 1.8) { p.setPen(QPen(k, w, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin)), p.setBrush(Qt::NoBrush); };
         auto head = [&](QPointF at, const QColor &k, int dir = 1) { p.setPen(Qt::NoPen), p.setBrush(k), p.drawPolygon(QPolygonF{at + QPointF(4 * dir, 0), at + QPointF(-1 * dir, -3.4), at + QPointF(-1 * dir, 3.4)}); };
@@ -302,7 +303,7 @@ public:
         auto *s = new QSplitter;
         s->setHandleWidth(3), s->setChildrenCollapsible(false);
         nav->setHeaderHidden(true), nav->setFrameShape(QFrame::NoFrame), nav->setIndentation(14), nav->setMinimumWidth(150);
-        nav->setStyleSheet(QStringLiteral("QTreeWidget{background:#fbfdff}"));
+        look::css(nav, QStringLiteral("QTreeWidget{background:#fbfdff}"));
         queue->setHeaderHidden(true), queue->setColumnCount(2), queue->setRootIsDecorated(false), queue->setFrameShape(QFrame::NoFrame), queue->setUniformRowHeights(true), queue->setAllColumnsShowFocus(true), queue->setSelectionMode(QAbstractItemView::ExtendedSelection);
         queue->header()->setStretchLastSection(false), queue->header()->setSectionResizeMode(0, QHeaderView::Stretch), queue->setColumnWidth(1, 48);
         auto *q = new QVBoxLayout(side);
@@ -311,10 +312,11 @@ public:
         row->setContentsMargins(10, 5, 10, 5);
         auto *name = new QLabel(tr("Unsaved list"));
         QFont bold = name->font();
-        bold.setBold(true), name->setFont(bold), name->setStyleSheet(QStringLiteral("color:#1e395b"));
-        auto *clear = new QLabel(QStringLiteral("<a href='c' style='color:#0066cc;text-decoration:none'>%1</a>").arg(tr("Clear list")));
+        bold.setBold(true), name->setFont(bold), look::css(name, QStringLiteral("color:#1e395b"));
+        auto *clear = new QLabel;
+        look::rich(clear, QStringLiteral("<a href='c' style='color:#0066cc;text-decoration:none'>%1</a>").arg(tr("Clear list")));
         row->addWidget(name), row->addStretch(), row->addWidget(clear);
-        total->setAlignment(Qt::AlignCenter), total->setFixedHeight(22), total->setStyleSheet(QStringLiteral("color:#53677f"));
+        total->setAlignment(Qt::AlignCenter), total->setFixedHeight(22), look::css(total, QStringLiteral("color:#53677f"));
         q->addWidget(card), q->addLayout(row), q->addWidget(queue, 1), q->addWidget(total);
         side->setAutoFillBackground(true), side->setBackgroundRole(QPalette::Base);
         connect(clear, &QLabel::linkActivated, this, [this] { empty(); });

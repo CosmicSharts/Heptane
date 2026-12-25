@@ -248,11 +248,11 @@ void Start::paintEvent(QPaintEvent *) {
     else p.fillRect(body.adjusted(2, 2, -2, -2), look::vertical(body, {{0, 0x90304860}, {1, 0xa0182838}}));
 
     const QRect sheet = view == Search ? QRect(White.left(), White.top(), W - 16, White.height()) : White;
-    look::panel(&p, sheet.adjusted(-1, -1, 1, 1), 3, Qt::white, 0x90101820);
+    look::panel(&p, sheet.adjusted(-1, -1, 1, 1), 3, look::tone(0xffffff), 0x90101820);
     p.setRenderHint(QPainter::Antialiasing, false);
     const QRect strip(sheet.left() + 1, sheet.bottom() - 43, sheet.width() - 2, 43);
-    p.fillRect(strip, QColor(0xf3f7fb));
-    p.fillRect(strip.left(), strip.top(), strip.width(), 1, QColor(0xd6e5f5));
+    p.fillRect(strip, look::tone(0xf3f7fb));
+    p.fillRect(strip.left(), strip.top(), strip.width(), 1, look::tone(0xd6e5f5));
     p.setRenderHint(QPainter::Antialiasing);
     p.setFont(look::font());
 
@@ -263,33 +263,33 @@ void Start::paintEvent(QPaintEvent *) {
         if (r.bottom() < list().top() || r.top() > list().bottom()) continue;
         const Row &w = rows[i];
         if (w.header) {
-            p.setPen(QColor(0x1e3287));
+            p.setPen(look::tone(0x1e3287));
             p.drawText(r.adjusted(8, 0, -8, 0), Qt::AlignVCenter, w.text);
             const int x = r.left() + 16 + p.fontMetrics().horizontalAdvance(w.text);
-            p.fillRect(x, r.center().y() + 1, r.right() - x - 6, 1, QColor(0xdce9f7));
+            p.fillRect(x, r.center().y() + 1, r.right() - x - 6, 1, look::tone(0xdce9f7));
             continue;
         }
-        if (view == Search && i == rows.size() - 1) p.fillRect(r.left() + 8, r.top() - 3, r.width() - 16, 1, QColor(0xdce9f7));
-        if (view == Home && w.open) p.fillRect(r.left() + 10, r.top(), r.width() - 20, 1, QColor(0xd6e5f5));
+        if (view == Search && i == rows.size() - 1) p.fillRect(r.left() + 8, r.top() - 3, r.width() - 16, 1, look::tone(0xdce9f7));
+        if (view == Home && w.open) p.fillRect(r.left() + 10, r.top(), r.width() - 20, 1, look::tone(0xd6e5f5));
         if (i == hotRow) look::item(&p, r, view == Search, true);
         const int s = view == Home ? 32 : 16, x = view == Home ? 14 : view == All ? r.left() + 5 + w.depth * 18 : r.left() + 12;
         p.drawPixmap(x, r.center().y() - s / 2 + 1, look::pixmap(w.icon, s, this));
-        p.setPen(Qt::black);
+        p.setPen(look::tone(0));
         const int t = view == Home ? 54 : x + s + 6;
         p.drawText(QRect(t, r.top(), r.right() - t - 4, r.height()), Qt::AlignVCenter, p.fontMetrics().elidedText(w.text, Qt::ElideRight, r.right() - t - 4));
     }
     p.restore();
     if (view == Search && rows.size() < 2) {
-        p.setPen(QColor(0x6d6d6d));
+        p.setPen(look::tone(0x6d6d6d));
         p.drawText(list().adjusted(8, 6, 0, 0), Qt::AlignTop, tr("No items match your search."));
     }
 
     if (view != Search) {
         const QRect a = allRect();
-        p.fillRect(a.left() + 10, a.top() - 4, a.width() - 20, 1, QColor(0xd6e5f5));
+        p.fillRect(a.left() + 10, a.top() - 4, a.width() - 20, 1, look::tone(0xd6e5f5));
         if (hotButton == 1) look::item(&p, a, false, true);
-        look::arrow(&p, {a.left() + 12.0, a.center().y() + .5}, 8, view == All ? Qt::LeftArrow : Qt::RightArrow, Qt::black);
-        p.setPen(Qt::black);
+        look::arrow(&p, {a.left() + 12.0, a.center().y() + .5}, 8, view == All ? Qt::LeftArrow : Qt::RightArrow, look::tone(0));
+        p.setPen(look::tone(0));
         p.drawText(a.adjusted(39, 0, 0, 0), Qt::AlignVCenter, view == All ? tr("Back") : tr("All Programs"));
 
         const QRect tile(W - 107, 6, 64, 64);
@@ -331,9 +331,9 @@ void Start::paintEvent(QPaintEvent *) {
         if (view == Search) look::button(&p, r, hot ? look::Hot : look::Normal);
         else look::glassButton(&p, r, hot ? look::Hot : look::Normal);
     }
-    p.setPen(view == Search ? Qt::black : Qt::white);
+    p.setPen(view == Search ? look::tone(0) : QColor(Qt::white));
     p.drawText(b, Qt::AlignCenter, tr("Shut down"));
-    look::arrow(&p, QRectF(m).center(), 8, Qt::RightArrow, view == Search ? Qt::black : Qt::white);
+    look::arrow(&p, QRectF(m).center(), 8, Qt::RightArrow, view == Search ? look::tone(0) : QColor(Qt::white));
 }
 
 int Start::under(QPoint q) const {

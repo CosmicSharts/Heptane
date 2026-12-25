@@ -39,7 +39,7 @@ const QList<ControlPage> &controlPages() {
         {"users", QT_TRANSLATE_NOOP("Control", "User Accounts"), "system-users", "users", "password picture account name"},
         {"personalize", QT_TRANSLATE_NOOP("Control", "Personalization"), "preferences-desktop-theme", "appearance", "theme look wallpaper glass aero"},
         {"background", QT_TRANSLATE_NOOP("Control", "Desktop Background"), "preferences-desktop-wallpaper", "appearance", "wallpaper picture"},
-        {"color", QT_TRANSLATE_NOOP("Control", "Window Color and Appearance"), "preferences-desktop-color", "appearance", "glass transparency aero colour"},
+        {"color", QT_TRANSLATE_NOOP("Control", "Window Color and Appearance"), "preferences-desktop-color", "appearance", "glass transparency aero colour dark mode night theme"},
         {"display", QT_TRANSLATE_NOOP("Control", "Screen Resolution"), "video-display", "appearance", "monitor display scale orientation refresh"},
         {"taskbar", QT_TRANSLATE_NOOP("Control", "Taskbar and Start Menu"), "user-desktop", "appearance", "taskbar start small icons"},
         {"notifications", QT_TRANSLATE_NOOP("Control", "Notification Area Icons"), "preferences-desktop-notification", "appearance", "tray icons hidden"},
@@ -104,7 +104,7 @@ void admin(const QStringList &args, QWidget *w, std::function<void(int, QString)
 QLabel *title(const QString &t) {
     auto *l = new QLabel(t);
     l->setFont(look::font(12));
-    l->setStyleSheet(QStringLiteral("color:#003399"));
+    look::css(l, QStringLiteral("color:#003399"));
     return l;
 }
 
@@ -117,7 +117,7 @@ QLabel *section(const QString &t) {
         void paintEvent(QPaintEvent *e) override {
             QLabel::paintEvent(e);
             const int x = fontMetrics().horizontalAdvance(text()) + 8;
-            QPainter(this).fillRect(x, height() / 2 + 1, width() - x, 1, QColor(0xd5dfe5));
+            QPainter(this).fillRect(x, height() / 2 + 1, width() - x, 1, look::tone(0xd5dfe5));
         }
     };
     return new Rule(t);
@@ -143,7 +143,7 @@ QLabel *link(const QString &t, std::function<void()> go, const char *color) {
     l->go = std::move(go);
     l->setFont(look::font());
     l->setCursor(Qt::PointingHandCursor);
-    l->setStyleSheet(QStringLiteral("color:%1").arg(QLatin1String(color)));
+    look::css(l, QStringLiteral("color:%1").arg(QLatin1String(color)));
     l->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
     return l;
 }
@@ -157,7 +157,7 @@ Sheet::Sheet(Explorer *w, const QString &head, const QString &intro, const QList
         void paintEvent(QPaintEvent *) override {
             QPainter p(this);
             p.fillRect(rect(), look::vertical(rect(), {{0, 0xfff8fafd}, {1, 0xffeef3fa}}));
-            p.fillRect(width() - 1, 0, 1, height(), QColor(0xd9e3f1));
+            p.fillRect(width() - 1, 0, 1, height(), look::tone(0xd9e3f1));
         }
     };
     auto *left = new Side;
@@ -351,7 +351,7 @@ static QWidget *systemPage(Explorer *w) {
 static QWidget *banner(const QColor &edge, const QIcon &icon, const QString &head, const QString &text, QPushButton *action, QWidget *w) {
     auto *b = new QFrame;
     b->setObjectName(QStringLiteral("banner"));
-    b->setStyleSheet(QStringLiteral("QFrame#banner{border:1px solid #b8c4d0;border-left:16px solid %1;background:white}").arg(edge.name()));
+    look::css(b, QStringLiteral("QFrame#banner{border:1px solid #b8c4d0;border-left:16px solid %1;background:white}").arg(edge.name()));
     auto *h = new QHBoxLayout(b);
     h->setContentsMargins(16, 14, 16, 14);
     h->setSpacing(16);
@@ -536,12 +536,12 @@ static QWidget *networkPage(Explorer *w) {
             for (int i = 0; i < 2; ++i) {
                 const bool ok = i ? net : on;
                 const int x = 72 + i * step, e = step - 60;
-                p.setPen(QPen(QColor(ok ? 0x58b047 : 0xb8b8b8), 3));
+                p.setPen(QPen(look::tone(ok ? 0x58b047 : 0xb8b8b8), 3));
                 p.drawLine(x, 26, x + e, 26);
-                if (!ok) p.setPen(QPen(QColor(0xd2352b), 3)), p.drawLine(x + e / 2 - 6, 20, x + e / 2 + 6, 32), p.drawLine(x + e / 2 + 6, 20, x + e / 2 - 6, 32);
+                if (!ok) p.setPen(QPen(look::tone(0xd2352b), 3)), p.drawLine(x + e / 2 - 6, 20, x + e / 2 + 6, 32), p.drawLine(x + e / 2 + 6, 20, x + e / 2 - 6, 32);
             }
             p.setFont(look::font());
-            p.setPen(Qt::black);
+            p.setPen(look::tone(0));
             for (int i = 0; i < 3; ++i) {
                 p.drawPixmap(16 + i * step, 2, look::pixmap(look::icon(QLatin1String(icons[i])), 48, this));
                 p.drawText(QRect(16 + i * step - 50, 54, 148, 32), Qt::AlignHCenter | Qt::TextWordWrap, labels[i] + (i ? QString() : Control::tr("\n(This computer)")));
@@ -974,9 +974,10 @@ static QWidget *usersPage(Explorer *w) {
         auto *c = new QHBoxLayout;
         auto *pic = new QLabel;
         pic->setPixmap(p);
-        pic->setStyleSheet(QStringLiteral("border:1px solid #9aa7b5;padding:1px"));
+        look::css(pic, QStringLiteral("border:1px solid #9aa7b5;padding:1px"));
         pic->setFixedSize(p.deviceIndependentSize().toSize() + QSize(4, 4));
-        auto *t = new QLabel(QStringLiteral("<b>%1</b><br><span style='color:#6d6d6d'>%2</span>").arg(name.toHtmlEscaped(), kind));
+        auto *t = new QLabel;
+        look::rich(t, QStringLiteral("<b>%1</b><br><span style='color:#6d6d6d'>%2</span>").arg(name.toHtmlEscaped(), kind));
         c->addWidget(pic), c->addSpacing(8), c->addWidget(t, 1);
         return c;
     };
@@ -1065,11 +1066,11 @@ protected:
         else p.drawPixmap(width() / 2 - 16, 6, look::pixmap(icon(), 32, this));
         QFont f = look::font();
         f.setUnderline(underMouse());
-        p.setFont(f), p.setPen(underMouse() ? 0xff3399ff : 0xff0066cc);
+        p.setFont(f), p.setPen(look::tone(underMouse() ? 0x3399ff : 0x0066cc));
         p.drawText(QRect(0, 44, width(), 18), Qt::AlignCenter, text());
-        p.setFont(look::font()), p.setPen(0xff6d6d6d);
+        p.setFont(look::font()), p.setPen(look::tone(0x6d6d6d));
         p.drawText(QRect(0, 61, width(), 18), Qt::AlignCenter, p.fontMetrics().elidedText(says(), Qt::ElideRight, width() - 6));
-        if (hasFocus() && window()->testAttribute(Qt::WA_KeyboardFocusChange)) p.setPen(QPen(Qt::black, 1, Qt::DotLine)), p.setBrush(Qt::NoBrush), p.drawRect(rect().adjusted(0, 0, -1, -1));
+        if (hasFocus() && window()->testAttribute(Qt::WA_KeyboardFocusChange)) p.setPen(QPen(look::tone(0), 1, Qt::DotLine)), p.setBrush(Qt::NoBrush), p.drawRect(rect().adjusted(0, 0, -1, -1));
     }
     void enterEvent(QEnterEvent *) override { update(); }
     void leaveEvent(QEvent *) override { update(); }
@@ -1112,7 +1113,7 @@ static QWidget *personalizePage(Explorer *w) {
                 const QRect win(a.right() - 66, a.bottom() - 40, 60, 34);
                 look::panel(&p, win, 3, c, 0xa0101820, 0xa0ffffff);
                 p.fillRect(win.adjusted(4, 9, -4, -4), Qt::white);
-                p.setPen(Qt::black);
+                p.setPen(look::tone(0));
                 p.drawText(QRect(r.left(), r.bottom() - 26, r.width(), 20), Qt::AlignCenter, all[i].name);
             }
         }
@@ -1265,7 +1266,12 @@ static QWidget *colorPage(Explorer *w) {
         loading = false;
         label(), apply();
     };
-    s->body->addWidget(sw), s->body->addWidget(name), s->body->addWidget(clear);
+    auto *night = new QCheckBox(tr("Dark mode"));
+    static bool wasDark;
+    wasDark = look::wantsDark();
+    night->setChecked(wasDark);
+    QObject::connect(night, &QCheckBox::toggled, s, [](bool on) { applyDark(on); });
+    s->body->addWidget(sw), s->body->addWidget(name), s->body->addWidget(clear), s->body->addWidget(night);
     auto *f = new QFormLayout;
     f->addRow(tr("Color intensity:"), strength);
     s->body->addLayout(f);
@@ -1288,7 +1294,7 @@ static QWidget *colorPage(Explorer *w) {
     for (auto *l : {hue, sat, val}) QObject::connect(l, &QSlider::valueChanged, s, [=] { if (!loading) now->color = QColor::fromHsv(hue->value(), sat->value(), val->value()), label(), apply(); });
     label();
     s->button(tr("Save changes"), [=] { w->go(QUrl(QStringLiteral("control:/personalize"))); });
-    s->button(tr("Cancel"), [=] { applyGlass(before); w->go(QUrl(QStringLiteral("control:/personalize"))); });
+    s->button(tr("Cancel"), [=] { applyGlass(before); if (look::wantsDark() != wasDark) applyDark(wasDark); w->go(QUrl(QStringLiteral("control:/personalize"))); });
     return s;
 }
 
@@ -1318,7 +1324,7 @@ static QWidget *displayPage(Explorer *w) {
             }
             void paintEvent(QPaintEvent *) override {
                 QPainter p(this);
-                look::panel(&p, rect(), 0, QColor(0xf4f7fb), 0xffc8d2dc);
+                look::panel(&p, rect(), 0, look::tone(0xf4f7fb), 0xffc8d2dc);
                 const auto l = rects();
                 for (int i = 0; i < l.size(); ++i) {
                     look::panel(&p, l[i], 3, look::vertical(l[i], {{0, 0xff8fb8e0}, {.5, 0xff4d86c0}, {1, 0xff3a6ea5}}), i == now ? 0xffffa040 : 0xff203850, i == now ? 0xffffd8a0 : 0x80ffffff);
@@ -1446,7 +1452,7 @@ static QWidget *fontsPage(Explorer *w) {
         QFont k(f);
         k.setPixelSize(56);
         q.setFont(k);
-        q.setPen(QColor(0x20303c));
+        q.setPen(look::tone(0x20303c));
         q.drawText(QRect(12, 6, 136, 148), Qt::AlignCenter, QStringLiteral("Abg"));
         q.end();
         l << Tiles::Tile{.title = f, .icon = QIcon(p), .open = [=] {

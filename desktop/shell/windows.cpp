@@ -123,7 +123,7 @@ static QIcon sign(int kind) {
             QPixmap m(QSize(16, 16) * k);
             m.fill(Qt::transparent), m.setDevicePixelRatio(k);
             QPainter p(&m);
-            const QColor c(mode == QIcon::Normal ? 0x000000 : 0x9a9a9a);
+            const QColor c = look::tone(mode == QIcon::Normal ? 0x000000 : 0x9a9a9a);
             auto box = [&](int x, int y, int w, int h) { p.fillRect(x, y, w, 2, c), p.fillRect(x, y, 1, h, c), p.fillRect(x + w - 1, y, 1, h, c), p.fillRect(x, y + h - 1, w, 1, c); };
             if (kind == 1) p.fillRect(4, 10, 7, 2, c);
             else if (kind == 2) box(3, 3, 10, 9);
@@ -139,7 +139,7 @@ static QIcon sign(int kind) {
 }
 
 QMenu *windowMenu(Window *w, bool caption, QWidget *owner) {
-    static const QIcon pics[]{sign(0), sign(1), sign(2), sign(3)};
+    const QIcon pics[]{sign(0), sign(1), sign(2), sign(3)};
     const auto tr = [](const char *s) { return QCoreApplication::translate("Windows", s); };
     auto *m = new QMenu(owner);
     const bool min = w->isMinimized(), max = w->isMaximized(), full = w->isMaximizeable() || w->title().contains(QChar(0x2060));

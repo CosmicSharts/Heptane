@@ -138,7 +138,8 @@ static void settings(QDialog *d) {
     auto *w = new QVBoxLayout(power);
     auto *text = new QLabel(QStringLiteral("Conserve energy or maximize performance by adjusting display brightness and other power settings."));
     text->setWordWrap(true);
-    auto *link = new QLabel(QStringLiteral("<a href='power' style='color:#0066cc;text-decoration:none'>Change power settings</a>"));
+    auto *link = new QLabel;
+    look::rich(link, QStringLiteral("<a href='power' style='color:#0066cc;text-decoration:none'>Change power settings</a>"));
     QObject::connect(link, &QLabel::linkActivated, d, [] { QProcess::startDetached(QStringLiteral("heptane"), {QStringLiteral("control"), QStringLiteral("power")}); });
     w->addWidget(text), w->addWidget(link);
     l->addWidget(power);

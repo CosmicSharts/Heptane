@@ -18,7 +18,20 @@ struct Glass {
 struct Tint { const char *name; QRgb argb; };
 extern const Tint tints[16];
 
-QPalette palette();
+bool dark();
+bool wantsDark();
+QRgb dusk(QRgb c);
+QString dusk(QString sheet);
+QColor tone(QRgb c);
+QColor etch(int alpha);
+void css(QWidget *w, const QString &sheet);
+void rich(QLabel *l, const QString &text);
+struct Day {
+    Day() { ++on; }
+    ~Day() { --on; }
+    static inline thread_local int on = 0;
+};
+QPalette palette(bool dark = wantsDark());
 QFont font(qreal pt = 9, QFont::Weight weight = QFont::Normal);
 QStringList fonts();
 QLinearGradient vertical(const QRectF &r, Stops stops);

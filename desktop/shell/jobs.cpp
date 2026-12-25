@@ -77,14 +77,14 @@ protected:
         p.setRenderHint(QPainter::Antialiasing);
         const QRectF c(1.5, 1.5, 19, 19);
         const bool over = underMouse();
-        p.setPen(QColor(over ? 0x3c7fb1 : 0x8796a8));
+        p.setPen(look::tone(over ? 0x3c7fb1 : 0x8796a8));
         p.setBrush(over ? look::halves(c, 0xffeaf6fd, 0xffd9f0fc, 0xffbee6fd, 0xffa7d9f5) : look::halves(c, 0xfffdfefe, 0xffeef2f6, 0xffdfe6ed, 0xfff2f5f8));
         p.drawEllipse(c);
-        p.setPen(QPen(QColor(0x1e395b), 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setPen(QPen(look::tone(0x1e395b), 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);
         const qreal s = isChecked() ? -1 : 1;
         for (qreal y : {-2.4, 1.6}) p.drawPolyline(QPolygonF{{7.6, 11 + s * y - s * 1.2}, {11, 11 + s * y + s * 1.8}, {14.4, 11 + s * y - s * 1.2}});
-        p.setPen(QColor(0x1e395b));
+        p.setPen(look::tone(0x1e395b));
         p.drawText(rect().adjusted(27, 0, 0, -1), Qt::AlignVCenter, text());
     }
 };
@@ -329,7 +329,7 @@ public:
         d->setFixedSize(480, 420);
         auto *v = new QVBoxLayout(d);
         auto *say = new QLabel(tr("Choose the program you want to use to open this file:"));
-        say->setFont(look::font(12)), say->setStyleSheet(QStringLiteral("color:#003399"));
+        say->setFont(look::font(12)), look::css(say, QStringLiteral("color:#003399"));
         v->addWidget(say);
         if (!urls.isEmpty()) v->addWidget(new QLabel(tr("File: %1").arg(urls.first().fileName())));
         auto *list = new QTreeWidget;

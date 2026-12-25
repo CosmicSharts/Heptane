@@ -49,7 +49,7 @@ public:
         for (const auto &[k, t] : {std::pair{tr("Program name:"), program}, {tr("Action:"), message}}) {
             auto *l = new QLabel(t);
             l->setWordWrap(true);
-            if (!row) l->setStyleSheet(QStringLiteral("font-weight:bold"));
+            if (!row) look::css(l, QStringLiteral("font-weight:bold"));
             m->addWidget(new QLabel(k), row, 1, Qt::AlignTop), m->addWidget(l, row++, 2);
         }
         m->setColumnStretch(2, 1);
@@ -92,7 +92,7 @@ public:
 
     void again() {
         prompt->setText(tr("The password is incorrect. Try again."));
-        prompt->setStyleSheet(QStringLiteral("color:#a80000"));
+        look::css(prompt, QStringLiteral("color:#a80000"));
         ok->setEnabled(true), secret->setEnabled(true);
         secret->clear(), secret->setFocus();
         place();

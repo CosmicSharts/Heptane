@@ -198,7 +198,7 @@ private:
         }
         void paintEvent(QPaintEvent *) override {
             QPainter q(this);
-            q.fillRect(rect(), p->isFullScreen() ? QColor(Qt::black) : QColor(0xeef3fa));
+            q.fillRect(rect(), p->isFullScreen() ? QColor(Qt::black) : look::tone(0xeef3fa));
             if (p->image.isNull()) {
                 q.setFont(look::font());
                 if (p->failed) q.drawText(rect(), Qt::AlignCenter, tr("Photo Viewer can't open this picture because the file appears to be damaged, corrupted, or is too large."));
@@ -262,7 +262,7 @@ private:
         void paintEvent(QPaintEvent *) override {
             QPainter q(this);
             q.fillRect(rect(), look::vertical(rect(), {{0, 0xffe8f0fa}, {.5, 0xffd6e3f3}, {.51, 0xffc7d8ed}, {1, 0xffdbe8f7}}));
-            q.fillRect(0, 0, width(), 1, QColor(0xaebfd4));
+            q.fillRect(0, 0, width(), 1, look::tone(0xaebfd4));
             q.setRenderHint(QPainter::Antialiasing);
             const QRect pill(cell(Zoom).left() - 8, height() / 2 - 17, cell(Delete).right() - cell(Zoom).left() + 17, 34);
             look::panel(&q, pill, 17, look::vertical(pill, {{0, 0xfff6fafe}, {.5, 0xffdfeaf6}, {.51, 0xffcfdeef}, {1, 0xffe6f0fa}}), 0xff9fb4cd, 0xffffffff);
@@ -274,7 +274,7 @@ private:
                 look::panel(&q, r, i == Prev || i == Next ? 13 : 4, look::vertical(r, down == i ? look::Stops{{0, 0xff9cc4e8}, {1, 0xffc8e2f7}} : look::Stops{{0, 0xffeaf6ff}, {.5, 0xffc2e2fa}, {.51, 0xffa6d4f5}, {1, 0xffd2efff}}), 0xff6f9cc4, 0xb0ffffff);
                 q.setOpacity(1);
             }
-            const QColor ink(0x2c4f7c);
+            const QColor ink = look::tone(0x2c4f7c);
             auto pen = [&](qreal w) { q.setPen(QPen(ink, w, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin)), q.setBrush(Qt::NoBrush); };
             QPointF c = QRectF(cell(Zoom)).center() - QPointF(5, 0);
             pen(2), q.drawEllipse(c - QPointF(1, 2), 5, 5), q.drawLine(c + QPointF(3, 2), c + QPointF(6.5, 5.5));

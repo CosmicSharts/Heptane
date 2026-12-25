@@ -90,10 +90,11 @@ private:
     }
 };
 
-static const QMap<QString, QVariantMap> &offered() {
-    static const QMap<QString, QVariantMap> all{
-        {QStringLiteral("org.freedesktop.appearance"), {{QStringLiteral("color-scheme"), 2u}}},
-        {QStringLiteral("org.gnome.desktop.interface"), {{QStringLiteral("gtk-theme"), QStringLiteral("Heptane")}, {QStringLiteral("icon-theme"), QStringLiteral("Heptane")},
+static QMap<QString, QVariantMap> offered() {
+    const bool dark = look::wantsDark();
+    const QMap<QString, QVariantMap> all{
+        {QStringLiteral("org.freedesktop.appearance"), {{QStringLiteral("color-scheme"), dark ? 1u : 2u}}},
+        {QStringLiteral("org.gnome.desktop.interface"), {{QStringLiteral("gtk-theme"), dark ? QStringLiteral("Heptane-Dark") : QStringLiteral("Heptane")}, {QStringLiteral("color-scheme"), dark ? QStringLiteral("prefer-dark") : QStringLiteral("default")}, {QStringLiteral("icon-theme"), QStringLiteral("Heptane")},
             {QStringLiteral("cursor-theme"), QStringLiteral("Heptane-Cursors")}, {QStringLiteral("cursor-size"), 24}, {QStringLiteral("text-scaling-factor"), 1.0}, {QStringLiteral("font-name"), QStringLiteral("Segoe UI 9")},
             {QStringLiteral("document-font-name"), QStringLiteral("Segoe UI 9")}, {QStringLiteral("monospace-font-name"), QStringLiteral("Consolas 10")},
             {QStringLiteral("font-antialiasing"), QStringLiteral("grayscale")}, {QStringLiteral("font-hinting"), QStringLiteral("slight")}, {QStringLiteral("font-rgba-order"), QStringLiteral("rgb")}, {QStringLiteral("font-rendering"), QStringLiteral("automatic")},
@@ -109,6 +110,11 @@ class Settings : public QDBusAbstractAdaptor {
     Q_PROPERTY(uint version READ version)
 public:
     explicit Settings(QObject *o) : QDBusAbstractAdaptor(o) {}
+    void tell() {
+        const auto now = offered();
+        for (const auto &[group, key] : {std::pair{"org.freedesktop.appearance", "color-scheme"}, {"org.gnome.desktop.interface", "gtk-theme"}, {"org.gnome.desktop.interface", "color-scheme"}})
+            emit SettingChanged(QLatin1String(group), QLatin1String(key), QDBusVariant(now[QLatin1String(group)][QLatin1String(key)]));
+    }
     uint version() const { return 1; }
 
 public Q_SLOTS:
@@ -129,6 +135,31 @@ Q_SIGNALS:
     void SettingChanged(const QString &group, const QString &key, const QDBusVariant &value);
 };
 
+static Settings *offers;
+
+void applyDark(bool on) {
+    auto g = settings("Look");
+    g.writeEntry("Dark", on);
+    g.sync();
+    auto k = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
+    const QPalette p = look::palette(on);
+    for (const auto &[name, back, other, text] : {std::tuple{"Window", QPalette::Window, QPalette::AlternateBase, QPalette::WindowText}, {"View", QPalette::Base, QPalette::AlternateBase, QPalette::Text}, {"Button", QPalette::Button, QPalette::Midlight, QPalette::ButtonText},
+             {"Selection", QPalette::Highlight, QPalette::Highlight, QPalette::HighlightedText}, {"Tooltip", QPalette::ToolTipBase, QPalette::ToolTipBase, QPalette::ToolTipText}}) {
+        auto c = k->group(QStringLiteral("Colors:") + QLatin1String(name));
+        if (!on) {
+            for (const QString &key : c.keyList()) c.revertToDefault(key);
+            continue;
+        }
+        c.writeEntry("BackgroundNormal", p.color(back)), c.writeEntry("BackgroundAlternate", p.color(other)), c.writeEntry("ForegroundNormal", p.color(text));
+        c.writeEntry("ForegroundInactive", p.color(QPalette::PlaceholderText)), c.writeEntry("ForegroundActive", p.color(QPalette::Link)), c.writeEntry("ForegroundLink", p.color(QPalette::Link)), c.writeEntry("ForegroundVisited", p.color(QPalette::Link));
+    }
+    k->sync();
+    auto bus = QDBusConnection::sessionBus();
+    bus.send(QDBusMessage::createSignal(QStringLiteral("/Look"), QStringLiteral("org.heptane.Look"), QStringLiteral("Changed")));
+    if (offers) offers->tell();
+    bus.send(QDBusMessage::createMethodCall("org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure"));
+}
+
 void startPortal() {
     qDBusRegisterMetaType<Rule>();
     qDBusRegisterMetaType<QList<Rule>>();
@@ -137,7 +168,7 @@ void startPortal() {
     qDBusRegisterMetaType<QMap<QString, QVariantMap>>();
     auto *root = new QObject(qApp);
     new FileChooser(root);
-    new Settings(root);
+    offers = new Settings(root);
     auto bus = QDBusConnection::sessionBus();
     bus.registerObject(QStringLiteral("/org/freedesktop/portal/desktop"), root, QDBusConnection::ExportAdaptors);
     bus.registerService(QStringLiteral("org.freedesktop.impl.portal.desktop.heptane"));

@@ -119,7 +119,7 @@ void aboutDialog() {
     banner->setPixmap(QPixmap(QStringLiteral("/usr/share/heptane/banner.png")));
     banner->setFixedHeight(80);
     banner->setAlignment(Qt::AlignCenter);
-    banner->setStyleSheet(QStringLiteral("background:white;border-bottom:1px solid #a0a0a0"));
+    look::css(banner, QStringLiteral("background:white;border-bottom:1px solid #a0a0a0"));
     v->addWidget(banner);
     struct utsname u;
     uname(&u);
@@ -148,7 +148,7 @@ void shutdownDialog() {
     banner->setPixmap(QPixmap(QStringLiteral("/usr/share/heptane/banner.png")));
     banner->setFixedHeight(76);
     banner->setAlignment(Qt::AlignCenter);
-    banner->setStyleSheet(QStringLiteral("background:white;border-bottom:1px solid #a0a0a0"));
+    look::css(banner, QStringLiteral("background:white;border-bottom:1px solid #a0a0a0"));
     v->addWidget(banner);
     auto *g = new QGridLayout;
     g->setContentsMargins(18, 12, 18, 6);

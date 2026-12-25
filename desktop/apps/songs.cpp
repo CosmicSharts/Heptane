@@ -49,6 +49,7 @@ void Covers::draw(QPainter *p, const QRectF &box, const Track &t) {
         g.setColorAt(0, QColor(0x6f8fb0)), g.setColorAt(.5, QColor(0x3f6188)), g.setColorAt(1, QColor(0x1c3454)), p->fillRect(r, g);
         QRadialGradient b(r.bottomLeft() + QPointF(r.width() * .3, 0), r.width() * .8);
         b.setColorAt(0, QColor(130, 200, 255, 130)), b.setColorAt(1, Qt::transparent), p->fillRect(r, b);
+        const look::Day day;
         const qreal u = r.width() / 100;
         p->translate(r.topLeft()), p->scale(u, u);
         QPainterPath n;
@@ -147,7 +148,7 @@ int Songs::at(QPoint p, int *group) const {
 void Songs::paintEvent(QPaintEvent *) {
     QPainter p(viewport());
     const QRect r = viewport()->rect();
-    p.fillRect(r, Qt::white), p.setFont(look::font());
+    p.fillRect(r, look::tone(0xffffff)), p.setFont(look::font());
     const int off = Top - verticalScrollBar()->value(), x0 = left(Number);
     const bool live = hasFocus();
     for (const auto &g : groups) {
@@ -159,9 +160,9 @@ void Songs::paintEvent(QPaintEvent *) {
         int n = t + 114;
         for (int k = 0; k < lines.size(); ++k) {
             if (lines[k].isEmpty() || n + 15 > t + g.h) continue;
-            p.setPen(k ? QColor(0x6d7f94) : QColor(0x1e395b)), p.drawText(QRect(13, n, width(Album) - 20, 15), Qt::AlignVCenter, p.fontMetrics().elidedText(lines[k], Qt::ElideRight, width(Album) - 20)), n += 15;
+            p.setPen(k ? look::tone(0x6d7f94) : look::tone(0x1e395b)), p.drawText(QRect(13, n, width(Album) - 20, 15), Qt::AlignVCenter, p.fontMetrics().elidedText(lines[k], Qt::ElideRight, width(Album) - 20)), n += 15;
         }
-        if (g.last < order.size()) p.fillRect(8, t + g.h - 1, r.width() - 16, 1, QColor(0xe4ecf5));
+        if (g.last < order.size()) p.fillRect(8, t + g.h - 1, r.width() - 16, 1, look::tone(0xe4ecf5));
     }
     for (int i = 0; i < order.size(); ++i) {
         const int t = y(i) + off;
@@ -170,28 +171,28 @@ void Songs::paintEvent(QPaintEvent *) {
         const auto &a = all[order[i]];
         const QRect row(grouped() ? x0 : 1, t, r.width() - (grouped() ? x0 : 1) - 2, Row);
         look::item(&p, row, picked.contains(i), i == hot, live);
-        if (i == now && live && !picked.contains(i)) p.setPen(QPen(QColor(0x7da2ce), 1, Qt::DotLine)), p.setBrush(Qt::NoBrush), p.drawRect(row.adjusted(1, 1, -2, -2));
+        if (i == now && live && !picked.contains(i)) p.setPen(QPen(look::tone(0x7da2ce), 1, Qt::DotLine)), p.setBrush(Qt::NoBrush), p.drawRect(row.adjusted(1, 1, -2, -2));
         const bool on = !playing.isEmpty() && a.file == playing;
         auto cell = [&](int c, const QString &s, int align = Qt::AlignLeft) {
             const QRect b(left(c) + 6, t, width(c) - 12, Row);
-            if (b.width() > 8) p.setPen(on ? QColor(0x0a6cce) : c == Title ? QColor(0x101418) : QColor(0x53677f)), p.drawText(b, Qt::AlignVCenter | align, p.fontMetrics().elidedText(s, Qt::ElideRight, b.width()));
+            if (b.width() > 8) p.setPen(on ? look::tone(0x0a6cce) : c == Title ? look::tone(0x101418) : look::tone(0x53677f)), p.drawText(b, Qt::AlignVCenter | align, p.fontMetrics().elidedText(s, Qt::ElideRight, b.width()));
         };
         if (!grouped()) cell(Album, a.album);
-        if (on) p.setPen(Qt::NoPen), p.setBrush(QColor(0x0a6cce)), p.setRenderHint(QPainter::Antialiasing), p.drawPolygon(QPolygonF{QPointF(left(Number) + 13, t + 6), QPointF(left(Number) + 20, t + 10), QPointF(left(Number) + 13, t + 14)}), p.setRenderHint(QPainter::Antialiasing, false);
+        if (on) p.setPen(Qt::NoPen), p.setBrush(look::tone(0x0a6cce)), p.setRenderHint(QPainter::Antialiasing), p.drawPolygon(QPolygonF{QPointF(left(Number) + 13, t + 6), QPointF(left(Number) + 20, t + 10), QPointF(left(Number) + 13, t + 14)}), p.setRenderHint(QPainter::Antialiasing, false);
         else if (a.number) cell(Number, QString::number(a.number), Qt::AlignRight);
         cell(Title, a.title), cell(Length, a.seconds ? clock(a.seconds) : QString(), Qt::AlignRight), cell(Artist, a.artist), cell(Genre, a.genre);
     }
     const QRect h(0, 0, r.width(), Top - 1);
-    p.fillRect(h, look::vertical(h, {{0, 0xffffffff}, {.45, 0xffffffff}, {.46, 0xfff7f8fa}, {1, 0xfff1f2f4}})), p.fillRect(0, Top - 2, r.width(), 1, QColor(0xd5d5d5));
+    p.fillRect(h, look::vertical(h, {{0, 0xffffffff}, {.45, 0xffffffff}, {.46, 0xfff7f8fa}, {1, 0xfff1f2f4}})), p.fillRect(0, Top - 2, r.width(), 1, look::tone(0xd5d5d5));
     const char *names[]{"Album", "#", "Title", "Length", "Contributing artist", "Genre"};
     for (int c = 0; c < Count; ++c) {
         if (!width(c)) continue;
         const QRect b(left(c), 0, width(c), Top - 1);
         if (c == head) look::panel(&p, QRectF(b).adjusted(.5, -2, -.5, -.5), 2, look::vertical(b, {{0, 0xfff1faff}, {.45, 0xffe3f5fe}, {.46, 0xffbde8fc}, {1, 0xffa9dff8}}), 0xff93c9e3);
-        p.fillRect(b.right(), 0, 1, Top - 2, QColor(0xe5e5e5)), p.setPen(QColor(0x4c607a)), p.drawText(b.adjusted(6, 1, -6, 0), Qt::AlignVCenter | (c == Number || c == Length ? Qt::AlignRight : Qt::AlignLeft), tr(names[c]));
-        if (c == sort) p.setRenderHint(QPainter::Antialiasing), p.setPen(Qt::NoPen), p.setBrush(QColor(0x7ba7c9)), p.drawPolygon(QPolygonF{QPointF(b.center().x() - 4, 5), QPointF(b.center().x(), 1.5), QPointF(b.center().x() + 4, 5)}), p.setRenderHint(QPainter::Antialiasing, false);
+        p.fillRect(b.right(), 0, 1, Top - 2, look::tone(0xe5e5e5)), p.setPen(look::tone(0x4c607a)), p.drawText(b.adjusted(6, 1, -6, 0), Qt::AlignVCenter | (c == Number || c == Length ? Qt::AlignRight : Qt::AlignLeft), tr(names[c]));
+        if (c == sort) p.setRenderHint(QPainter::Antialiasing), p.setPen(Qt::NoPen), p.setBrush(look::tone(0x7ba7c9)), p.drawPolygon(QPolygonF{QPointF(b.center().x() - 4, 5), QPointF(b.center().x(), 1.5), QPointF(b.center().x() + 4, 5)}), p.setRenderHint(QPainter::Antialiasing, false);
     }
-    if (order.isEmpty()) p.setPen(QColor(0x6d7f94)), p.drawText(QRect(0, Top + 40, r.width(), 20), Qt::AlignCenter, tr("There are no items in this view."));
+    if (order.isEmpty()) p.setPen(look::tone(0x6d7f94)), p.drawText(QRect(0, Top + 40, r.width(), 20), Qt::AlignCenter, tr("There are no items in this view."));
 }
 
 void Songs::move(int to, Qt::KeyboardModifiers m) {
@@ -273,7 +274,7 @@ void Crumbs::paintEvent(QPaintEvent *) {
         p.setPen(Qt::NoPen), p.setBrush(QColor(255, 255, 255, 190)), p.drawEllipse(r);
         QRadialGradient g(r.center() + QPointF(0, 8), 18);
         if (can) g.setColorAt(0, QColor::fromHslF(.54, .95, .68 + f)), g.setColorAt(.6, QColor::fromHslF(.58, .80, .45 + f)), g.setColorAt(1, QColor(0x14407c));
-        else g.setColorAt(0, QColor(0xe6eef7)), g.setColorAt(1, QColor(0xc0cfe0));
+        else g.setColorAt(0, look::tone(0xe6eef7)), g.setColorAt(1, look::tone(0xc0cfe0));
         p.setBrush(g), p.setPen(QPen(can ? QColor(0x27507f) : QColor(0xa9bbd0), .8)), p.drawEllipse(r.adjusted(1.5, 1.5, -1.5, -1.5));
         p.setPen(Qt::NoPen), p.setBrush(look::vertical(QRectF(r.left(), r.top() + 2, 24, 11), {{0, 0xb0ffffff}, {1, 0x18ffffff}})), p.drawEllipse(QRectF(r.left() + 4, r.top() + 2.5, 16, 10));
         const qreal s = i ? 1 : -1;
@@ -287,17 +288,17 @@ void Crumbs::paintEvent(QPaintEvent *) {
         const QRect b(x - 5, 6, w + 10, 22);
         if (hot == 10 + i) look::panel(&p, QRectF(b).adjusted(.5, .5, -.5, -.5), 2, look::vertical(b, {{0, 0xfff4faff}, {.5, 0xffdbeefc}, {.51, 0xffc6e4fa}, {1, 0xffe0f3ff}}), 0xff8fbbe0);
         spots << QPair{b, 10 + i};
-        p.setPen(QColor(0x1e4a7e)), p.drawText(b, Qt::AlignCenter, trail[i].first), x += w + 10;
-        if (i + 1 < trail.size()) p.setPen(Qt::NoPen), p.setBrush(QColor(0x4a6f98)), p.drawPolygon(QPolygonF{QPointF(x, 13.5), QPointF(x + 4, 17), QPointF(x, 20.5)}), x += 13;
+        p.setPen(look::tone(0x1e4a7e)), p.drawText(b, Qt::AlignCenter, trail[i].first), x += w + 10;
+        if (i + 1 < trail.size()) p.setPen(Qt::NoPen), p.setBrush(look::tone(0x4a6f98)), p.drawPolygon(QPolygonF{QPointF(x, 13.5), QPointF(x + 4, 17), QPointF(x, 20.5)}), x += 13;
     }
     const QRect b(width() - 74, 7, 62, 27);
     spots << QPair{b, 40};
     if (pane || hot == 40) {
         QPainterPath t;
         t.addRoundedRect(QRectF(b).adjusted(.5, .5, -.5, 6), 3, 3);
-        p.setClipRect(rect()), p.fillPath(t, look::vertical(b, pane ? look::Stops{{0, 0xffffffff}, {1, 0xfffbfdff}} : look::Stops{{0, 0xb0ffffff}, {1, 0x50ffffff}})), p.setPen(QColor(0xa9c1dc)), p.setBrush(Qt::NoBrush), p.drawPath(t);
+        p.setClipRect(rect()), p.fillPath(t, look::vertical(b, pane ? look::Stops{{0, 0xffffffff}, {1, 0xfffbfdff}} : look::Stops{{0, 0xb0ffffff}, {1, 0x50ffffff}})), p.setPen(look::tone(0xa9c1dc)), p.setBrush(Qt::NoBrush), p.drawPath(t);
     }
-    p.setPen(QColor(0x1e4a7e)), p.drawText(b, Qt::AlignCenter, tr("Play"));
+    p.setPen(look::tone(0x1e4a7e)), p.drawText(b, Qt::AlignCenter, tr("Play"));
 }
 
 void Crumbs::mouseMoveEvent(QMouseEvent *e) {
@@ -317,13 +318,13 @@ Card::Card() { setFixedHeight(152); }
 
 void Card::paintEvent(QPaintEvent *) {
     QPainter p(this);
-    p.fillRect(rect(), look::vertical(rect(), {{0, 0xfffbfdff}, {1, 0xffeef4fb}})), p.fillRect(0, height() - 1, width(), 1, QColor(0xd6e3f1));
+    p.fillRect(rect(), look::vertical(rect(), {{0, 0xfffbfdff}, {1, 0xffeef4fb}})), p.fillRect(0, height() - 1, width(), 1, look::tone(0xd6e3f1));
     p.setFont(look::font());
     if (!any) {
-        p.setPen(QColor(0x5a6f88)), p.drawText(rect().adjusted(14, 0, -14, 0), Qt::AlignCenter | Qt::TextWordWrap, tr("Drag items here to create a play list."));
+        p.setPen(look::tone(0x5a6f88)), p.drawText(rect().adjusted(14, 0, -14, 0), Qt::AlignCenter | Qt::TextWordWrap, tr("Drag items here to create a play list."));
         return;
     }
     Covers::self()->draw(&p, QRectF(width() / 2 - 48, 10, 96, 96), track);
-    p.setPen(QColor(0x101418)), p.drawText(QRect(8, 112, width() - 16, 16), Qt::AlignCenter, p.fontMetrics().elidedText(track.title, Qt::ElideRight, width() - 16));
-    p.setPen(QColor(0x53677f)), p.drawText(QRect(8, 128, width() - 16, 16), Qt::AlignCenter, p.fontMetrics().elidedText(track.artist.isEmpty() ? track.album : track.artist, Qt::ElideRight, width() - 16));
+    p.setPen(look::tone(0x101418)), p.drawText(QRect(8, 112, width() - 16, 16), Qt::AlignCenter, p.fontMetrics().elidedText(track.title, Qt::ElideRight, width() - 16));
+    p.setPen(look::tone(0x53677f)), p.drawText(QRect(8, 128, width() - 16, 16), Qt::AlignCenter, p.fontMetrics().elidedText(track.artist.isEmpty() ? track.album : track.artist, Qt::ElideRight, width() - 16));
 }

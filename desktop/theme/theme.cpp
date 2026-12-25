@@ -1,10 +1,15 @@
 #include "../lib/look.h"
 #include "files.h"
 #include <private/qgenericunixtheme_p.h>
+#include <KSharedConfig>
 #include <qpa/qplatformthemeplugin.h>
+#include <qpa/qwindowsysteminterface.h>
 
-class Theme : public QGenericUnixTheme {
+class Theme : public QObject, public QGenericUnixTheme {
+    Q_OBJECT
 public:
+    Theme() { QDBusConnection::sessionBus().connect(QString(), QStringLiteral("/Look"), QStringLiteral("org.heptane.Look"), QStringLiteral("Changed"), this, SLOT(changed())); }
+    Qt::ColorScheme colorScheme() const override { return colors.color(QPalette::Window).lightness() < 128 ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light; }
     QVariant themeHint(ThemeHint h) const override {
         switch (h) {
         case StyleNames: return QStringList{QStringLiteral("heptane"), QStringLiteral("fusion")};
@@ -35,11 +40,20 @@ public:
         return f == FixedFont ? &mono : &small;
     }
     const QPalette *palette(Palette type) const override {
-        static const QPalette p = look::palette();
-        return type == SystemPalette ? &p : nullptr;
+        return type == SystemPalette ? &colors : nullptr;
     }
     bool usePlatformNativeDialog(DialogType t) const override { return t == FileDialog && Files::available(); }
     QPlatformDialogHelper *createPlatformDialogHelper(DialogType t) const override { return usePlatformNativeDialog(t) ? new Files : nullptr; }
+
+private Q_SLOTS:
+    void changed() {
+        KSharedConfig::openConfig(QStringLiteral("heptanerc"))->reparseConfiguration();
+        colors = look::palette();
+        QWindowSystemInterface::handleThemeChange();
+    }
+
+private:
+    QPalette colors = look::palette();
 };
 
 class Plugin : public QPlatformThemePlugin {

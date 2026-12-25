@@ -26,7 +26,7 @@ public:
         setCursorWidth(1);
         setMouseTracking(true), viewport()->setMouseTracking(true);
         QPalette p = palette();
-        p.setColor(QPalette::Base, Qt::white), setPalette(p);
+        p.setColor(QPalette::Base, Qt::white), p.setColor(QPalette::Text, Qt::black), setPalette(p);
         connect(this, &QTextEdit::cursorPositionChanged, this, [this] { update(), viewport()->update(); });
         connect(horizontalScrollBar(), &QScrollBar::valueChanged, this, [this] { update(); });
     }
@@ -156,10 +156,10 @@ protected:
         const qreal o = zero(), w = room() * scale, u = Units[unit] * scale;
         p.setRenderHint(QPainter::Antialiasing);
         const QRectF all(viewport()->x() - (wrap == Rule ? horizontalScrollBar()->value() : 0) + .5, 4.5, (wrap == Rule ? sheet() : viewport()->width()) - 1, 14);
-        p.setPen(QColor(0x9fb0c8)), p.setBrush(QColor(0xd3dfee)), p.drawRect(all);
-        p.fillRect(QRectF(o, 5, w, 13), Qt::white);
+        p.setPen(look::tone(0x9fb0c8)), p.setBrush(look::tone(0xd3dfee)), p.drawRect(all);
+        p.fillRect(QRectF(o, 5, w, 13), look::tone(0xffffff));
         p.setRenderHint(QPainter::Antialiasing, false);
-        p.setFont(look::font(7)), p.setPen(QColor(0x51617a));
+        p.setFont(look::font(7)), p.setPen(look::tone(0x51617a));
         const int step = unit == Point ? 72 : unit == Pica ? 6 : 1, parts = unit == Inch || unit == Point ? 8 : unit == Pica ? 6 : 2;
         for (int k = -40 * parts; k < 80 * parts; ++k) {
             const qreal x = o + k * u * step / parts;
@@ -172,7 +172,7 @@ protected:
         p.setRenderHint(QPainter::Antialiasing);
         for (int i = 0; i < f.tabPositions().size(); ++i) {
             const qreal x = o + (held == Tab && i == which ? spot : f.tabPositions()[i].position) * scale;
-            p.setPen(QPen(QColor(0x22334d), 2)), p.drawLine(QPointF(x, 9), QPointF(x, 16)), p.drawLine(QPointF(x, 16), QPointF(x + 5, 16));
+            p.setPen(QPen(look::tone(0x22334d), 2)), p.drawLine(QPointF(x, 9), QPointF(x, 16)), p.drawLine(QPointF(x, 16), QPointF(x + 5, 16));
         }
         const qreal in = inset(b), first = held == First ? spot : in + f.textIndent(), left = held == Left || held == Both ? spot : in, right = held == Right ? spot : room() - f.rightMargin();
         mark(&p, o + (held == Both ? spot + f.textIndent() : first) * scale, false, held == First || held == Both);
@@ -181,7 +181,7 @@ protected:
     }
     static void mark(QPainter *p, qreal x, bool up, bool hot, bool box = true) {
         QPolygonF q = up ? QPolygonF{{x, 11}, {x + 4.5, 15}, {x + 4.5, 18}, {x - 4.5, 18}, {x - 4.5, 15}} : QPolygonF{{x, 11}, {x + 4.5, 7}, {x + 4.5, 3}, {x - 4.5, 3}, {x - 4.5, 7}};
-        p->setPen(QPen(QColor(hot ? 0x3c7fb1 : 0x5b6f8e), 1));
+        p->setPen(QPen(look::tone(hot ? 0x3c7fb1 : 0x5b6f8e), 1));
         const QRectF r = q.boundingRect();
         p->setBrush(hot ? look::vertical(r, {{0, 0xffe5f4fc}, {1, 0xffa9dbf5}}) : look::vertical(r, {{0, 0xfffefefe}, {1, 0xffd2dce9}}));
         p->drawPolygon(q);
@@ -276,7 +276,7 @@ protected:
         p.setRenderHint(QPainter::SmoothPixmapTransform);
         if (pull < 0) p.drawImage(r, i);
         else p.setOpacity(.5), p.drawImage(r, i), p.setOpacity(1);
-        p.setPen(QPen(QColor(0x5b6f8e), 1, Qt::DashLine)), p.setBrush(Qt::NoBrush), p.drawRect(r);
+        p.setPen(QPen(look::tone(0x5b6f8e), 1, Qt::DashLine)), p.setBrush(Qt::NoBrush), p.drawRect(r);
         p.setPen(QColor(0x3c5a86)), p.setBrush(QColor(0xeaf3fd));
         for (const auto &k : knobs(r)) p.drawRect(QRectF(k - QPointF(3, 3), QSizeF(6, 6)));
     }
@@ -391,7 +391,7 @@ protected:
         if (o != foot || e->type() != QEvent::Paint) return false;
         QPainter p(foot);
         p.fillRect(foot->rect(), look::vertical(foot->rect(), {{0, 0xfff5f9fd}, {1, 0xffe3ebf6}}));
-        p.fillRect(0, 0, foot->width(), 1, QColor(0xbccbdd));
+        p.fillRect(0, 0, foot->width(), 1, look::tone(0xbccbdd));
         return false;
     }
 
@@ -471,7 +471,7 @@ private:
 
     RibbonButton *tiny(QAction *a, std::function<void(QPainter *, const QRect &)> art, bool split = false) {
         auto *b = new RibbonButton(a, RibbonButton::Tiny, split);
-        b->art = [art](QPainter *p, const QRect &r) { p->setPen(QColor(0x1b2b45)), art(p, r); };
+        b->art = [art](QPainter *p, const QRect &r) { p->setPen(look::tone(0x1b2b45)), art(p, r); };
         return b;
     }
     static std::function<void(QPainter *, const QRect &)> letter(const QString &t, std::function<void(QFont &)> f, qreal size = 11) {
@@ -483,7 +483,7 @@ private:
     }
     static void lines(QPainter *p, const QRect &r, std::initializer_list<std::pair<int, int>> l) {
         int y = r.top() + 2;
-        for (auto [a, b] : l) p->fillRect(r.left() + a, y, b - a, 1, QColor(0x2a3a55)), y += 3;
+        for (auto [a, b] : l) p->fillRect(r.left() + a, y, b - a, 1, look::tone(0x2a3a55)), y += 3;
     }
 
     QWidget *rows(const QList<QWidget *> &a, const QList<QWidget *> &b) {
@@ -560,21 +560,21 @@ private:
             QFont x(QStringLiteral("Liberation Serif"));
             x.setPixelSize(up ? 16 : 13), p->setFont(x);
             p->drawText(r.adjusted(-3, 0, -3, 1), Qt::AlignCenter | Qt::AlignBottom, QStringLiteral("A"));
-            p->setRenderHint(QPainter::Antialiasing), p->setPen(Qt::NoPen), p->setBrush(QColor(0x2b6cc4));
+            p->setRenderHint(QPainter::Antialiasing), p->setPen(Qt::NoPen), p->setBrush(look::tone(0x2b6cc4));
             const QPointF c(r.right() - 1, r.top() + 4);
             p->drawPolygon(up ? QPolygonF{{c.x() - 3, c.y() + 2}, {c.x() + 3, c.y() + 2}, {c.x(), c.y() - 2}} : QPolygonF{{c.x() - 3, c.y() - 2}, {c.x() + 3, c.y() - 2}, {c.x(), c.y() + 2}});
         }; };
         auto script = [](bool up) { return [up](QPainter *p, const QRect &r) {
             QFont x(QStringLiteral("Liberation Serif"));
             x.setPixelSize(15), p->setFont(x), p->drawText(r.adjusted(-2, -3, -5, 2), Qt::AlignCenter, QStringLiteral("x"));
-            x.setPixelSize(9), p->setFont(x), p->setPen(QColor(0x2b6cc4)), p->drawText(QRect(r.right() - 6, up ? r.top() - 1 : r.top() + 7, 8, 10), Qt::AlignCenter, QStringLiteral("2"));
+            x.setPixelSize(9), p->setFont(x), p->setPen(look::tone(0x2b6cc4)), p->drawText(QRect(r.right() - 6, up ? r.top() - 1 : r.top() + 7, 8, 10), Qt::AlignCenter, QStringLiteral("2"));
         }; };
         g->addWidget(rows({face, nullptr, size, nullptr, tiny(grow, big(true)), tiny(shrink, big(false))},
                           {tiny(bold, letter(QStringLiteral("B"), [](QFont &f) { f.setBold(true); }, 12)), tiny(italic, letter(QStringLiteral("I"), [](QFont &f) { f.setItalic(true), f.setBold(true); }, 12)), tiny(under, letter(QStringLiteral("U"), [](QFont &f) { f.setUnderline(true); }, 12)),
                            tiny(strike, letter(QStringLiteral("abc"), [](QFont &f) { f.setStrikeOut(true); }, 9)), tiny(low, script(false)), tiny(high, script(true)), nullptr,
                            tiny(light, [this](QPainter *p, const QRect &r) {
                                p->setRenderHint(QPainter::Antialiasing);
-                               p->setPen(QPen(QColor(0x55657d), 1)), p->setBrush(look::vertical(QRectF(r), {{0, 0xfffdfdfd}, {1, 0xffb9c6d8}}));
+                               p->setPen(QPen(QColor(0x55657d), 1)), p->setBrush([&] { const look::Day day; return look::vertical(QRectF(r), {{0, 0xfffdfdfd}, {1, 0xffb9c6d8}}); }());
                                p->drawPolygon(QPolygonF{{r.x() + 11., r.y() + 0.}, {r.x() + 15.5, r.y() + 4.}, {r.x() + 8.5, r.y() + 11.}, {r.x() + 4., r.y() + 7.}});
                                p->setBrush(glow), p->drawPolygon(QPolygonF{{r.x() + 4., r.y() + 7.}, {r.x() + 8.5, r.y() + 11.}, {r.x() + 3., r.y() + 11.}});
                                p->setRenderHint(QPainter::Antialiasing, false), p->fillRect(r.x(), r.y() + 13, 16, 3, glow);
@@ -587,7 +587,7 @@ private:
         g = bar->group(tab, tr("Paragraph"), "format-justify-left", 3);
         auto dent = [](bool in) { return [in](QPainter *p, const QRect &r) {
             lines(p, r, {{0, 16}, {8, 16}, {8, 16}, {8, 16}, {0, 16}});
-            p->setRenderHint(QPainter::Antialiasing), p->setPen(Qt::NoPen), p->setBrush(QColor(0x2b6cc4));
+            p->setRenderHint(QPainter::Antialiasing), p->setPen(Qt::NoPen), p->setBrush(look::tone(0x2b6cc4));
             const qreal x = r.x() + (in ? 1 : 5), k = in ? 1 : -1, y = r.y() + 8.5;
             p->drawPolygon(QPolygonF{{x, y - 3.5}, {x + 4 * k, y}, {x, y + 3.5}});
         }; };
@@ -638,10 +638,10 @@ private:
         }
         under_ << nullptr << tiny(para, [](QPainter *p, const QRect &r) { p->setPen(QColor(0x6b7f9c)), p->setBrush(Qt::white), p->drawRect(r.adjusted(1, 1, -2, -2)), p->fillRect(r.adjusted(2, 2, -2, -12), QColor(0x5b93d6)), lines(p, r.adjusted(4, 4, 0, 0), {{0, 8}, {2, 8}, {2, 8}}); });
         g->addWidget(rows({tiny(less, dent(false)), tiny(more, dent(true)), nullptr,
-                           tiny(bullets, [](QPainter *p, const QRect &r) { p->setRenderHint(QPainter::Antialiasing), p->setPen(Qt::NoPen), p->setBrush(QColor(0x2b6cc4)); for (int k = 0; k < 3; ++k) p->drawEllipse(QRectF(r.x() + 1, r.y() + 1.5 + k * 5, 3.4, 3.4)), p->fillRect(r.x() + 7, r.y() + 3 + k * 5, 9, 1, QColor(0x2a3a55)); }, true),
+                           tiny(bullets, [](QPainter *p, const QRect &r) { p->setRenderHint(QPainter::Antialiasing), p->setPen(Qt::NoPen), p->setBrush(look::tone(0x2b6cc4)); for (int k = 0; k < 3; ++k) p->drawEllipse(QRectF(r.x() + 1, r.y() + 1.5 + k * 5, 3.4, 3.4)), p->fillRect(r.x() + 7, r.y() + 3 + k * 5, 9, 1, look::tone(0x2a3a55)); }, true),
                            tiny(space, [](QPainter *p, const QRect &r) {
                                lines(p, r.adjusted(7, 0, 0, 0), {{0, 9}, {0, 9}, {0, 9}, {0, 9}, {0, 9}});
-                               p->setRenderHint(QPainter::Antialiasing), p->setPen(QPen(QColor(0x2b6cc4), 1.3)), p->setBrush(QColor(0x2b6cc4));
+                               p->setRenderHint(QPainter::Antialiasing), p->setPen(QPen(look::tone(0x2b6cc4), 1.3)), p->setBrush(look::tone(0x2b6cc4));
                                const qreal x = r.x() + 3, y = r.y();
                                p->drawLine(QPointF(x, y + 3), QPointF(x, y + 13)), p->setPen(Qt::NoPen);
                                p->drawPolygon(QPolygonF{{x - 3, y + 4}, {x + 3, y + 4}, {x, y}}), p->drawPolygon(QPolygonF{{x - 3, y + 12}, {x + 3, y + 12}, {x, y + 16}});

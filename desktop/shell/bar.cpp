@@ -23,7 +23,7 @@ protected:
             p->drawPixmap(cell(i).center() - QPoint(7, 7), look::pixmap(items[i].icon, 16, this));
         }
         if (items.isEmpty()) {
-            p->setPen(QColor(0x6d6d6d));
+            p->setPen(look::tone(0x6d6d6d));
             p->drawText(QRect(body().left(), body().top(), body().width(), body().height() - Foot), Qt::AlignCenter, Bar::tr("No icons"));
         }
     }
@@ -543,7 +543,7 @@ public:
         auto *a = new QWidgetAction(this);
         auto *l = new QLabel(t);
         l->setFont(look::font(9));
-        l->setStyleSheet(QStringLiteral("color:#1e3287;padding:5px 10px 3px 8px;background:transparent"));
+        look::css(l, QStringLiteral("color:#1e3287;padding:5px 10px 3px 8px;background:transparent"));
         l->setMinimumWidth(240);
         a->setDefaultWidget(l);
         addAction(a);

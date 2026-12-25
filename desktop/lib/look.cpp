@@ -4,6 +4,7 @@
 #include <KConfigGroup>
 #include <QtDBus>
 #include <KSharedConfig>
+#include <QStyleHints>
 
 namespace look {
 
@@ -45,20 +46,91 @@ QColor Glass::flat(qreal lift) const {
     return QColor::fromRgbF(mix(color.redF(), 0.86), mix(color.greenF(), 0.89), mix(color.blueF(), 0.93));
 }
 
-QPalette palette() {
+bool wantsDark() { return KSharedConfig::openConfig(QStringLiteral("heptanerc"))->group(QStringLiteral("Look")).readEntry("Dark", false); }
+bool dark() { return !Day::on && QGuiApplication::palette().color(QPalette::Active, QPalette::Window).lightness() < 128; }
+
+struct Lab { double l, a, b; double chroma() const { return std::hypot(a, b); } };
+
+static Lab lab(QRgb c) {
+    auto in = [](int v) { const double x = v / 255.0; return x <= .04045 ? x / 12.92 : std::pow((x + .055) / 1.055, 2.4); };
+    const double r = in(qRed(c)), g = in(qGreen(c)), b = in(qBlue(c));
+    const double l = std::cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = std::cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), s = std::cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+    return {.2104542553 * l + .793617785 * m - .0040720468 * s, 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .808675766 * s};
+}
+
+static QRgb rgb(Lab k, int alpha) {
+    const double l = std::pow(k.l + .3963377774 * k.a + .2158037573 * k.b, 3), m = std::pow(k.l - .1055613458 * k.a - .0638541728 * k.b, 3), s = std::pow(k.l - .0894841775 * k.a - 1.291485548 * k.b, 3);
+    auto out = [](double x) { x = std::clamp(x, 0.0, 1.0); return int(std::lround(255 * (x <= .0031308 ? 12.92 * x : 1.055 * std::pow(x, 1 / 2.4) - .055))); };
+    return qRgba(out(4.0767416621 * l - 3.3077115913 * m + .2309699292 * s), out(-1.2684380046 * l + 2.6097574011 * m - .3413193965 * s), out(-.0041960863 * l - .7034186147 * m + 1.707614701 * s), alpha);
+}
+
+QRgb dusk(QRgb c) {
+    thread_local QHash<QRgb, QRgb> known;
+    if (const auto i = known.constFind(c); i != known.cend()) return *i;
+    static constexpr std::pair<double, double> curve[]{{0, .95}, {.35, .84}, {.55, .72}, {.7, .54}, {.8, .44}, {.9, .345}, {.955, .29}, {1, .24}};
+    Lab k = lab(c);
+    const double was = k.l;
+    for (size_t i = 1; i < std::size(curve); ++i)
+        if (const auto [x0, y0] = curve[i - 1]; was <= curve[i].first + 1e-3 || i + 1 == std::size(curve)) {
+            k.l = y0 + (curve[i].second - y0) * std::clamp((was - x0) / (curve[i].first - x0), 0.0, 1.0);
+            break;
+        }
+    const double grow = was > .85 ? 1.7 : was < .5 ? .62 : 1;
+    k.a *= grow, k.b *= grow;
+    if (k.l < .6) k.a -= .0008, k.b -= .0045;
+    return *known.insert(c, rgb(k, qAlpha(c)));
+}
+
+QColor tone(QRgb c) {
+    c |= 0xff000000;
+    return QColor::fromRgb(dark() ? dusk(c) : c);
+}
+
+QColor etch(int alpha) { return QColor(255, 255, 255, dark() ? alpha / 12 : alpha); }
+
+QString dusk(QString sheet) {
+    static const QRegularExpression hex(QStringLiteral("#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\\b|\\b(white|black)\\b"));
+    QString out;
+    qsizetype at = 0;
+    if (!dark()) return sheet;
+    for (const auto &m : hex.globalMatch(sheet)) {
+        out += QStringView(sheet).mid(at, m.capturedStart() - at) + QColor::fromRgb(dusk(QColor(m.captured()).rgb())).name();
+        at = m.capturedEnd();
+    }
+    return out + QStringView(sheet).mid(at);
+}
+
+static void wear(QWidget *w) {
+    static const QRegularExpression hex(QStringLiteral("color:#[0-9a-f]{6}"));
+    const QString sheet = w->property("day").toString(), text = w->property("dayText").toString();
+    if (const QString now = dusk(sheet); !sheet.isEmpty() && w->styleSheet() != now) w->setStyleSheet(now);
+    if (const auto m = hex.match(text); m.hasMatch()) static_cast<QLabel *>(w)->setText(QString(text).replace(m.captured(), dusk(m.captured())));
+}
+
+static void keep(QWidget *w, const char *name, const QString &value) {
+    if (!w->property("day").isValid() && !w->property("dayText").isValid()) QObject::connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, w, [w] { wear(w); }, Qt::QueuedConnection);
+    w->setProperty(name, value);
+    wear(w);
+}
+
+void css(QWidget *w, const QString &sheet) { keep(w, "day", sheet); }
+void rich(QLabel *l, const QString &text) { keep(l, "dayText", text); }
+
+QPalette palette(bool dark) {
     QPalette p;
-    auto all = [&](QPalette::ColorRole r, QRgb c) { p.setColor(r, QColor::fromRgb(c)); };
+    auto shade = [&](QRgb c) { return QColor::fromRgb(dark ? dusk(c | 0xff000000) : c); };
+    auto all = [&](QPalette::ColorRole r, QRgb c) { p.setColor(r, shade(c)); };
     all(QPalette::Window, 0xf0f0f0), all(QPalette::WindowText, 0), all(QPalette::Base, 0xffffff);
     all(QPalette::AlternateBase, 0xf5f8fc), all(QPalette::Text, 0), all(QPalette::Button, 0xf0f0f0);
-    all(QPalette::ButtonText, 0), all(QPalette::BrightText, 0xffffff), all(QPalette::Highlight, 0x3399ff);
-    all(QPalette::HighlightedText, 0xffffff), all(QPalette::Link, 0x0066cc), all(QPalette::LinkVisited, 0x0066cc);
+    all(QPalette::ButtonText, 0), p.setColor(QPalette::BrightText, Qt::white), p.setColor(QPalette::Highlight, QColor(dark ? 0x2a6cb0 : 0x3399ff));
+    p.setColor(QPalette::HighlightedText, Qt::white), all(QPalette::Link, 0x0066cc), all(QPalette::LinkVisited, 0x0066cc);
     all(QPalette::ToolTipBase, 0xffffff), all(QPalette::ToolTipText, 0x575757), all(QPalette::PlaceholderText, 0x6d6d6d);
-    all(QPalette::Light, 0xffffff), all(QPalette::Midlight, 0xe3e3e3), all(QPalette::Mid, 0xc8c8c8);
-    all(QPalette::Dark, 0xa0a0a0), all(QPalette::Shadow, 0x696969);
+    if (dark) p.setColor(QPalette::Light, QColor(0x55595f)), p.setColor(QPalette::Midlight, QColor(0x44474c)), p.setColor(QPalette::Mid, QColor(0x25272a)), p.setColor(QPalette::Dark, QColor(0x17181a)), p.setColor(QPalette::Shadow, Qt::black);
+    else all(QPalette::Light, 0xffffff), all(QPalette::Midlight, 0xe3e3e3), all(QPalette::Mid, 0xc8c8c8), all(QPalette::Dark, 0xa0a0a0), all(QPalette::Shadow, 0x696969);
     for (auto r : {QPalette::WindowText, QPalette::Text, QPalette::ButtonText})
-        p.setColor(QPalette::Disabled, r, QColor(0x6d6d6d));
-    p.setColor(QPalette::Disabled, QPalette::Highlight, QColor(0xd9d9d9));
-    p.setColor(QPalette::Disabled, QPalette::Base, QColor(0xf0f0f0));
+        p.setColor(QPalette::Disabled, r, dark ? QColor(0x82868c) : QColor(0x6d6d6d));
+    p.setColor(QPalette::Disabled, QPalette::Highlight, shade(0xd9d9d9));
+    p.setColor(QPalette::Disabled, QPalette::Base, shade(0xf0f0f0));
     return p;
 }
 
@@ -80,7 +152,8 @@ QFont font(qreal pt, QFont::Weight weight) {
 
 QLinearGradient vertical(const QRectF &r, Stops stops) {
     QLinearGradient g(r.topLeft(), r.bottomLeft());
-    for (auto [at, c] : stops) g.setColorAt(at, QColor::fromRgba(c));
+    const bool turn = dark() && std::ranges::all_of(stops, [](auto s) { const Lab k = lab(s.second); return qAlpha(s.second) == 255 && k.l > .7 && k.chroma() < .15; });
+    for (auto [at, c] : stops) g.setColorAt(turn ? 1 - at : at, QColor::fromRgba(turn ? dusk(c) : c));
     return g;
 }
 
@@ -89,6 +162,12 @@ QLinearGradient halves(const QRectF &r, QRgb a, QRgb b, QRgb c, QRgb d) {
 }
 
 void panel(QPainter *p, const QRectF &r, qreal radius, const QBrush &fill, QRgb border, QRgb inner) {
+    if (dark() && (!border || qAlpha(border) == 255)) {
+        const Lab edge = lab(border);
+        if (edge.chroma() < .05) border = border ? rgb({edge.l < .6 ? .16 : .43 - .1 * edge.l, -.0008, -.0045}, 255) : 0;
+        else if (edge.l > .7) border = dusk(border);
+        if (inner) inner = lab(inner).chroma() < .06 ? qRgba(255, 255, 255, qAlpha(inner) / 13) : (inner & 0xffffff) | 0x50000000;
+    }
     p->save();
     p->setRenderHint(QPainter::Antialiasing);
     const QRectF b = r.adjusted(.5, .5, -.5, -.5);
@@ -109,7 +188,7 @@ void panel(QPainter *p, const QRectF &r, qreal radius, const QBrush &fill, QRgb 
 
 void button(QPainter *p, const QRect &r, State s) {
     switch (s) {
-    case Disabled: panel(p, r, 2.5, QColor(0xf4f4f4), 0xffadb2b5, 0xfffcfcfc); break;
+    case Disabled: panel(p, r, 2.5, tone(0xf4f4f4), 0xffadb2b5, 0xfffcfcfc); break;
     case Hot: panel(p, r, 2.5, halves(r, 0xffeaf6fd, 0xffd9f0fc, 0xffbee6fd, 0xffa7d9f5), 0xff3c7fb1, 0xfffafdfe); break;
     case Pressed:
         panel(p, r, 2.5, halves(r, 0xffe5f4fc, 0xffc4e5f6, 0xff98d1ef, 0xff68b3db), 0xff2c628b, 0x609eb0ba);
@@ -133,9 +212,9 @@ void menuItem(QPainter *p, const QRect &r, bool enabled) {
 
 void commandBar(QPainter *p, const QRect &r) {
     p->fillRect(r, halves(r, 0xfffafcff, 0xffe6f0fa, 0xffdce6f4, 0xffdde9f7));
-    p->fillRect(r.left(), r.bottom() - 2, r.width(), 1, QColor(0xe4effb));
-    p->fillRect(r.left(), r.bottom() - 1, r.width(), 1, QColor(0xcddaea));
-    p->fillRect(r.left(), r.bottom(), r.width(), 1, QColor(0xa0afc3));
+    p->fillRect(r.left(), r.bottom() - 2, r.width(), 1, tone(0xe4effb));
+    p->fillRect(r.left(), r.bottom() - 1, r.width(), 1, tone(0xcddaea));
+    p->fillRect(r.left(), r.bottom(), r.width(), 1, tone(0xa0afc3));
 }
 
 void barButton(QPainter *p, const QRect &r, State s) {
@@ -357,17 +436,17 @@ void month(QPainter *p, QPoint at, QDate month, QDate today, QPoint hover) {
     const QLocale loc;
     const int first = loc.firstDayOfWeek();
     auto cell = [&](int c, int r) { return QRect(at.x() + c * 23, at.y() + 28 + r * 15, 23, 15); };
-    p->setPen(Qt::black);
+    p->setPen(tone(0));
     p->drawText(QRect(at, QSize(161, 18)), Qt::AlignCenter, loc.toString(month, QStringLiteral("MMMM, yyyy")));
-    arrow(p, at + QPointF(7, 9.5), 7, Qt::LeftArrow, Qt::black), arrow(p, at + QPointF(154, 9.5), 7, Qt::RightArrow, Qt::black);
+    arrow(p, at + QPointF(7, 9.5), 7, Qt::LeftArrow, tone(0)), arrow(p, at + QPointF(154, 9.5), 7, Qt::RightArrow, tone(0));
     for (int c = 0; c < 7; ++c) p->drawText(cell(c, 0), Qt::AlignCenter, loc.dayName((first + c - 1) % 7 + 1, QLocale::ShortFormat).left(2));
     QDate d(month.year(), month.month(), 1);
     d = d.addDays(-((d.dayOfWeek() - first + 7) % 7));
     for (int i = 0; i < 42; ++i, d = d.addDays(1)) {
         const QRect g = cell(i % 7, 1 + i / 7);
-        if (d == today) panel(p, g.adjusted(1, 0, -1, 1), 1, QColor(0xeaf3fd), 0xff0066cc);
+        if (d == today) panel(p, g.adjusted(1, 0, -1, 1), 1, tone(0xeaf3fd), 0xff0066cc);
         else if (g.contains(hover)) item(p, g, false, true);
-        p->setPen(d.month() != month.month() ? QColor(0x9a9a9a) : d == today ? QColor(0x0066cc) : QColor(Qt::black));
+        p->setPen(d.month() != month.month() ? tone(0x9a9a9a) : d == today ? tone(0x0066cc) : tone(0));
         p->drawText(g, Qt::AlignCenter, QString::number(d.day()));
     }
 }
@@ -494,7 +573,7 @@ Dialog::Dialog(const QString &title, int width, QWidget *parent) : QDialog(paren
 QLabel *Dialog::head(const QString &text) {
     auto *l = say(text);
     l->setFont(look::font(12));
-    l->setStyleSheet(QStringLiteral("color:#003399"));
+    css(l, QStringLiteral("color:#003399"));
     return l;
 }
 
@@ -515,9 +594,9 @@ QPushButton *Dialog::button(const QString &text, std::function<void()> go) {
 
 void Dialog::paintEvent(QPaintEvent *) {
     QPainter p(this);
-    p.fillRect(0, 0, width(), base->y(), Qt::white);
-    p.fillRect(0, base->y(), width(), base->height(), QColor(0xf0f0f0));
-    p.fillRect(0, base->y(), width(), 1, QColor(0xdfdfdf));
+    p.fillRect(0, 0, width(), base->y(), tone(0xffffff));
+    p.fillRect(0, base->y(), width(), base->height(), tone(0xf0f0f0));
+    p.fillRect(0, base->y(), width(), 1, tone(0xdfdfdf));
 }
 
 Link::Link(const QString &title, const QString &note, const QIcon &icon, QWidget *parent) : QPushButton(title, parent), note(note) {
@@ -552,14 +631,14 @@ void Link::paintEvent(QPaintEvent *) {
     }
     if (!over && (isDefault() || hasFocus())) panel(&p, rect(), 3, Qt::NoBrush, 0xffa8dcf4, 0x80d6f1fb);
     const QFont big = look::font(12), small = look::font();
-    const QColor ink = !isEnabled() ? QColor(0x838383) : press ? QColor(0x002266) : over ? QColor(0x0a5ad0) : QColor(0x003399);
+    const QColor ink = !isEnabled() ? tone(0x838383) : press ? tone(0x002266) : over ? tone(0x0a5ad0) : tone(0x003399);
     p.drawPixmap(10, 10, pixmap(icon(), 20, this));
     p.setPen(ink);
     p.setFont(big);
     QRect at(36, 8, width() - 46, height()), used;
     p.drawText(at, Qt::TextWordWrap, text(), &used);
     p.setFont(small);
-    p.setPen(isEnabled() ? QColor(0x151c55) : QColor(0x838383));
+    p.setPen(isEnabled() ? tone(0x151c55) : tone(0x838383));
     at.moveTop(used.bottom() + 3);
     if (!note.isEmpty()) p.drawText(at, Qt::TextWordWrap, note, &used);
     if (lines.isEmpty()) return;

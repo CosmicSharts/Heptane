@@ -84,7 +84,7 @@ bool driveSheet(const QUrl &url) {
     auto *d = new Property(tr("%1 Properties").arg(v.title()), {368, 470});
     d->setWindowIcon(look::icon(v.icon()));
     auto *t = d->tab(tr("General"));
-    auto line = [&] { auto *f = new QFrame; f->setFrameShape(QFrame::HLine), f->setStyleSheet(QStringLiteral("color:#d0d0d0")), t->addWidget(f); };
+    auto line = [&] { auto *f = new QFrame; f->setFrameShape(QFrame::HLine), look::css(f, QStringLiteral("color:#d0d0d0")), t->addWidget(f); };
     auto *h = new QHBoxLayout;
     auto *pic = new QLabel;
     pic->setPixmap(look::pixmap(look::icon(v.icon()), 32, d)), pic->setFixedWidth(70);

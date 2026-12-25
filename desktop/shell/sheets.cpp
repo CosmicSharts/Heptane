@@ -74,7 +74,7 @@ struct Ticks : QTreeWidget {
             const QString t = x.data().toString();
             const QRect r(o.rect.left() + 19, o.rect.top(), p->fontMetrics().horizontalAdvance(t) + 6, o.rect.height());
             if (chosen) p->fillRect(r, QColor(0x3399ff));
-            p->setPen(chosen ? Qt::white : on ? Qt::black : QColor(0x838383));
+            p->setPen(chosen ? QColor(Qt::white) : look::tone(on ? 0 : 0x838383));
             p->drawText(r.adjusted(3, 0, 0, 0), Qt::AlignVCenter, t);
         }
         QSize sizeHint(const QStyleOptionViewItem &o, const QModelIndex &x) const override { return {o.fontMetrics.horizontalAdvance(x.data().toString()) + 28, 18}; }
@@ -421,7 +421,7 @@ static QIcon chosen(const QIcon &from, bool on) {
         p.setRenderHint(QPainter::Antialiasing);
         const QRectF c(1, 29, 18, 18);
         QRadialGradient g(c.center() - QPointF(2, 4), 12);
-        g.setColorAt(0, QColor(0x8fe36a)), g.setColorAt(1, QColor(0x1f8a1c));
+        g.setColorAt(0, look::tone(0x8fe36a)), g.setColorAt(1, look::tone(0x1f8a1c));
         p.setPen(QPen(Qt::white, 1.4)), p.setBrush(g), p.drawEllipse(c);
         p.setPen(QPen(Qt::white, 2.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawPolyline(QPolygonF{{5.6, 38.4}, {8.8, 41.8}, {14.4, 34.6}});

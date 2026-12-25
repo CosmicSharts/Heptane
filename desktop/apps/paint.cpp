@@ -362,7 +362,7 @@ protected:
     void paintEvent(QPaintEvent *e) override {
         QPainter p(viewport());
         const QRect view = viewport()->rect();
-        p.fillRect(e->rect(), QColor(0xc9d3e2));
+        p.fillRect(e->rect(), look::tone(0xc9d3e2));
         const QPointF o = fromImage({0, 0});
         const QSizeF s = QSizeF(img.size()) * zoom;
         const QRectF paper(o, s);
@@ -984,14 +984,14 @@ private:
 
     void measure(QPainter *p, const QRect &view) const {
         const QPointF o = fromImage({0, 0});
-        p->fillRect(0, 0, view.width(), 20, QColor(0xf5f8fc)), p->fillRect(0, 0, 20, view.height(), QColor(0xf5f8fc));
-        p->setPen(QColor(0xa9b9cc));
+        p->fillRect(0, 0, view.width(), 20, look::tone(0xf5f8fc)), p->fillRect(0, 0, 20, view.height(), look::tone(0xf5f8fc));
+        p->setPen(look::tone(0xa9b9cc));
         p->drawLine(20, 20, view.width(), 20), p->drawLine(20, 20, 20, view.height());
         qreal unit = 100;
         while (unit * zoom > 160) unit /= unit > 50 ? 2 : 5;
         while (unit * zoom < 50) unit *= 2;
         p->setFont(look::font(7));
-        p->setPen(QColor(0x5c7191));
+        p->setPen(look::tone(0x5c7191));
         for (int i = std::max(0, int(-o.x() / zoom / unit)); o.x() + i * unit * zoom < view.width(); ++i) {
             const qreal x = o.x() + i * unit * zoom;
             if (x < 20) continue;
@@ -1005,7 +1005,7 @@ private:
             p->save(), p->translate(10, y + 2), p->rotate(90), p->drawText(QPointF(0, 0), QString::number(int(i * unit))), p->restore();
             for (int k = 1; k < 10; ++k) p->drawLine(QPointF(k == 5 ? 13 : 16, y + k * unit * zoom / 10), QPointF(20, y + k * unit * zoom / 10));
         }
-        p->fillRect(0, 0, 20, 20, QColor(0xf5f8fc));
+        p->fillRect(0, 0, 20, 20, look::tone(0xf5f8fc));
     }
 };
 
@@ -1027,11 +1027,11 @@ protected:
         for (int i = 0; i < 30; ++i) {
             const QRect r = cell(i);
             const QColor c = color(i);
-            p.setPen(QColor(i == hot && c.isValid() ? 0x3c7fb1 : 0xa3b3c8));
-            p.setBrush(QColor(i == hot && c.isValid() ? 0xd9f0fc : 0xffffff));
+            p.setPen(look::tone(i == hot && c.isValid() ? 0x3c7fb1 : 0xa3b3c8));
+            p.setBrush(look::tone(i == hot && c.isValid() ? 0xd9f0fc : 0xffffff));
             p.drawRect(r.adjusted(0, 0, -1, -1));
             if (c.isValid()) p.fillRect(r.adjusted(2, 2, -2, -2), c);
-            else p.fillRect(r.adjusted(2, 2, -2, -2), QColor(0xf0f4fa));
+            else p.fillRect(r.adjusted(2, 2, -2, -2), look::tone(0xf0f4fa));
         }
     }
     void mouseMoveEvent(QMouseEvent *e) override { hot = -1; for (int i = 0; i < 30; ++i) if (cell(i).contains(e->pos())) hot = i; update(); }
@@ -1055,8 +1055,8 @@ protected:
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
         p.fillRect(rect(), look::vertical(rect(), {{0, 0xfff5f9fd}, {1, 0xffe3ebf6}}));
-        p.fillRect(0, 0, width(), 1, QColor(0xbccbdd));
-        const QColor ink(0x1e395b), soft(0x5c7191);
+        p.fillRect(0, 0, width(), 1, look::tone(0xbccbdd));
+        const QColor ink = look::tone(0x1e395b), soft = look::tone(0x5c7191);
         const QString text[4] = {at, pick, size, disk};
         const int x[5] = {6, 146, 286, 426, 566};
         p.setRenderHint(QPainter::Antialiasing);
@@ -1073,7 +1073,7 @@ protected:
             } else look::icon(QStringLiteral("document-save")).paint(&p, QRect(x[i], 5, 16, 16));
             p.setPen(ink);
             p.drawText(QRect(x[i] + 22, 0, 112, 25), Qt::AlignVCenter, text[i]);
-            p.fillRect(QRectF(x[i + 1] - 8, 4, 1, 17), QColor(0xc3d0e1)), p.fillRect(QRectF(x[i + 1] - 7, 4, 1, 17), QColor(255, 255, 255, 190));
+            p.fillRect(QRectF(x[i + 1] - 8, 4, 1, 17), look::tone(0xc3d0e1)), p.fillRect(QRectF(x[i + 1] - 7, 4, 1, 17), look::etch(190));
         }
     }
 };
@@ -1588,7 +1588,7 @@ private:
             Small(Sheet *s, QWidget *on) : QWidget(on, Qt::Tool), s(s) {}
             void paintEvent(QPaintEvent *) override {
                 QPainter p(this);
-                p.fillRect(rect(), QColor(0xc9d3e2));
+                p.fillRect(rect(), look::tone(0xc9d3e2));
                 p.setRenderHint(QPainter::SmoothPixmapTransform);
                 const QSize z = s->img.size().scaled(size() - QSize(8, 8), Qt::KeepAspectRatio);
                 p.drawImage(QRect(QPoint((width() - z.width()) / 2, (height() - z.height()) / 2), z), s->img);

@@ -58,14 +58,14 @@ void RibbonButton::paintEvent(QPaintEvent *) {
         p.setClipRect(low ? low_ : r.adjusted(0, 0, kind == Large ? 0 : -low_.width(), kind == Large ? -low_.height() : 0));
         face(&p, r, true, isDown(), act->isChecked() || !isDown());
         p.restore();
-        p.setPen(QColor(0xa3c3e6));
+        p.setPen(tone(0xa3c3e6));
         kind == Large ? p.drawLine(1, low_.top(), r.right() - 1, low_.top()) : p.drawLine(low_.left(), 1, low_.left(), r.bottom() - 1);
     } else face(&p, r, hover, isDown() && (hover || menu), act->isChecked());
 
     const QRect spot = kind == Large ? QRect((width() - 32) / 2, 4, 32, 32) : kind == Small ? QRect(4, 3, 16, 16) : QRect(3, 3, 16, 16);
     if (art) p.save(), p.setOpacity(on ? 1 : .4), art(&p, spot), p.restore();
     else act->icon().paint(&p, spot, Qt::AlignCenter, on ? QIcon::Normal : QIcon::Disabled);
-    const QColor ink(on ? 0x1e395b : 0x8d9aab);
+    const QColor ink = tone(on ? 0x1e395b : 0x8d9aab);
     p.setPen(ink);
     const auto lines = plain(act->text()).split(u'\n');
     const QFontMetrics fm(font());
@@ -165,15 +165,15 @@ void GalleryBox::roll(int by) {
 
 void GalleryBox::paintEvent(QPaintEvent *) {
     QPainter p(this);
-    panel(&p, rect(), 2, QColor(0xfcfdfe), 0xffb6cbe3);
+    panel(&p, rect(), 2, tone(0xfcfdfe), 0xffb6cbe3);
     const int x = width() - 17, h = height();
     for (int i = 0; i < 3; ++i) {
         const QRect b(x, i * h / 3, 17, (i + 1) * h / 3 - i * h / 3 + (i < 2));
         panel(&p, b, 1.5, vertical(b, {{0, 0xfff6fafe}, {1, 0xffdfeaf7}}), 0xffb6cbe3);
         if (hot == i) face(&p, b, true, false, false);
         const QPointF c(x + 8.5, b.center().y() + 1);
-        arrow(&p, i == 2 ? c + QPointF(0, 1) : c, 6, i ? Qt::DownArrow : Qt::UpArrow, QColor(0x4a6184));
-        if (i == 2) p.fillRect(QRectF(c.x() - 3, c.y() - 3.5, 6, 1), QColor(0x4a6184));
+        arrow(&p, i == 2 ? c + QPointF(0, 1) : c, 6, i ? Qt::DownArrow : Qt::UpArrow, tone(0x4a6184));
+        if (i == 2) p.fillRect(QRectF(c.x() - 3, c.y() - 3.5, 6, 1), tone(0x4a6184));
     }
 }
 
@@ -209,13 +209,13 @@ void AppMenu::showEvent(QShowEvent *) {
 
 void AppMenu::paintEvent(QPaintEvent *) {
     QPainter p(this);
-    p.fillRect(rect(), QColor(0xfdfeff));
-    p.fillRect(QRect(219, 1, width() - 220, height() - 2), QColor(0xf1f5fb));
-    p.fillRect(QRect(219, 1, 1, height() - 2), QColor(0xd3deec));
-    p.setPen(QColor(0x8fa7c4));
+    p.fillRect(rect(), tone(0xfdfeff));
+    p.fillRect(QRect(219, 1, width() - 220, height() - 2), tone(0xf1f5fb));
+    p.fillRect(QRect(219, 1, 1, height() - 2), tone(0xd3deec));
+    p.setPen(tone(0x8fa7c4));
     p.drawRect(rect().adjusted(0, 0, -1, -1));
-    const QColor ink(0x1e395b);
-    auto dim = [&](const QAction *a) { return a->isEnabled() ? ink : QColor(0x9aa7b8); };
+    const QColor ink = tone(0x1e395b);
+    auto dim = [&](const QAction *a) { return a->isEnabled() ? ink : tone(0x9aa7b8); };
     for (int i = 0; i < items.size(); ++i) {
         const auto &t = items[i];
         const QRect r = row(i);
@@ -224,12 +224,12 @@ void AppMenu::paintEvent(QPaintEvent *) {
         p.setPen(dim(t.act));
         p.drawText(r.adjusted(43, 0, 0, 0), Qt::AlignVCenter | Qt::TextShowMnemonic, t.act->text());
         if (!t.more.isEmpty()) arrow(&p, QPointF(r.right() - 9, r.center().y() + 1), 8, Qt::RightArrow, dim(t.act));
-        if (t.line) p.fillRect(QRect(r.left() + 40, r.bottom() + 2, r.width() - 42, 1), QColor(0xd3deec));
+        if (t.line) p.fillRect(QRect(r.left() + 40, r.bottom() + 2, r.width() - 42, 1), tone(0xd3deec));
     }
     p.setPen(ink);
     p.setFont(look::font(9, QFont::DemiBold));
     p.drawText(QRect(228, 4, 270, 22), Qt::AlignVCenter, open_ < 0 ? title : items[open_].head);
-    p.fillRect(QRect(224, 27, 276, 1), QColor(0xd3deec));
+    p.fillRect(QRect(224, 27, 276, 1), tone(0xd3deec));
     p.setFont(look::font());
     if (open_ < 0) {
         const QFontMetrics fm(font());
@@ -336,7 +336,7 @@ protected:
         if (e->type() == QEvent::Paint) {
             QPainter p(w);
             ground(&p, w->rect());
-            p.setPen(QColor(0x8fa7c4));
+            p.setPen(tone(0x8fa7c4));
             p.drawRect(w->rect().adjusted(0, 0, -1, -1));
         } else if (e->type() == QEvent::Close || e->type() == QEvent::Hide) {
             if (body->parentWidget() == w) body->setParent(this), body->setVisible(!folded);
@@ -347,10 +347,10 @@ protected:
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
         const int x = width() - 2, h = height();
-        p.fillRect(QRect(x, 3, 1, h - 8), vertical({0, 3, 1, qreal(h - 8)}, {{0, 0x30a9bdd4}, {.4, 0xffc3d2e4}, {1, 0xffb4c6db}}));
-        p.fillRect(QRect(x + 1, 3, 1, h - 8), QColor(255, 255, 255, 190));
+        p.fillRect(QRect(x, 3, 1, h - 8), dark() ? QBrush(tone(0xb4c6db)) : QBrush(vertical({0, 3, 1, qreal(h - 8)}, {{0, 0x30a9bdd4}, {.4, 0xffc3d2e4}, {1, 0xffb4c6db}})));
+        p.fillRect(QRect(x + 1, 3, 1, h - 8), etch(190));
         if (folded) return;
-        p.setPen(QColor(0x5c7191));
+        p.setPen(tone(0x5c7191));
         p.drawText(QRect(0, h - 20, x, 15), Qt::AlignCenter, name);
     }
 
@@ -441,11 +441,11 @@ void Ribbon::paintEvent(QPaintEvent *) {
     p.setRenderHint(QPainter::Antialiasing);
     const QRect top(0, 0, width(), 24), low(0, 24, width(), height() - 24);
     p.fillRect(top, vertical(top, {{0, 0xffeaf2fb}, {1, 0xffdde8f5}}));
-    p.fillRect(QRect(0, 23, width(), 1), QColor(0xbacadb));
+    p.fillRect(QRect(0, 23, width(), 1), tone(0xbacadb));
     if (!tight) {
         ground(&p, low);
-        p.fillRect(QRect(0, height() - 2, width(), 1), QColor(0xaebfd3));
-        p.fillRect(QRect(0, height() - 1, width(), 1), QColor(0xe9f0f8));
+        p.fillRect(QRect(0, height() - 2, width(), 1), tone(0xaebfd3));
+        p.fillRect(QRect(0, height() - 1, width(), 1), tone(0xe9f0f8));
     }
     if (const QRect f = rect(0); file) {
     const bool down = file && file->isVisible(), lit = hot == 0 && !down;
@@ -466,16 +466,16 @@ void Ribbon::paintEvent(QPaintEvent *) {
             const QRectF b = QRectF(r).adjusted(.5, .5, -.5, 1);
             s.moveTo(b.bottomLeft()), s.lineTo(b.left(), b.top() + 3), s.quadTo(b.topLeft(), {b.left() + 3, b.top()});
             s.lineTo(b.right() - 3, b.top()), s.quadTo(b.topRight(), {b.right(), b.top() + 3}), s.lineTo(b.bottomRight());
-            p.setBrush(on ? QBrush(QColor(0xfbfdff)) : QBrush(vertical(r, {{0, 0xc0ffffff}, {1, 0x60ffffff}})));
-            p.setPen(QColor(on ? 0xbacadb : 0xcbd9e8));
+            p.setBrush(on ? QBrush(tone(0xfbfdff)) : QBrush(vertical(r, {{0, etch(192).rgba()}, {1, etch(96).rgba()}})));
+            p.setPen(tone(on ? 0xbacadb : 0xcbd9e8));
             p.drawPath(s);
-            if (on) p.fillRect(QRectF(r.left() + 1, 23, r.width() - 2, 1), QColor(0xfbfdff));
+            if (on) p.fillRect(QRectF(r.left() + 1, 23, r.width() - 2, 1), tone(0xfbfdff));
         }
-        p.setPen(QColor(0x1e395b));
+        p.setPen(tone(0x1e395b));
         p.drawText(r, Qt::AlignCenter, tabs[i - 1].name);
     }
     if (hot >= 100) face(&p, QRect(width() - (hot == 100 ? 45 : 24), 2, 20, 20), true, false, false);
-    p.setPen(QPen(QColor(0x4a6184), 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(QPen(tone(0x4a6184), 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.setBrush(Qt::NoBrush);
     const qreal cx = width() - 35, d = tight ? 2 : -2;
     p.drawPolyline(QPolygonF{{cx - 3.5, 12.5 - d}, {cx, 12.5 + d}, {cx + 3.5, 12.5 - d}});
@@ -572,31 +572,31 @@ int ZoomBar::index() const {
 
 void ZoomBar::paintEvent(QPaintEvent *) {
     QPainter p(this);
-    p.setPen(QColor(0x1e395b));
+    p.setPen(tone(0x1e395b));
     p.drawText(QRect(0, 0, 42, 22), Qt::AlignVCenter | Qt::AlignRight, QLocale().toString(qRound(value * 100)) + u'%');
     p.setRenderHint(QPainter::Antialiasing);
     const QPoint m = mapFromGlobal(QCursor::pos());
     for (int k : {0, 1}) {
         const QRectF b(k ? 168.5 : 47.5, 4, 14, 14);
         const bool hot = underMouse() && b.contains(m);
-        p.setPen(QColor(hot ? 0x3c7fb1 : 0x7d92ad));
+        p.setPen(tone(hot ? 0x3c7fb1 : 0x7d92ad));
         p.setBrush(hot ? halves(b, 0xffeaf6fd, 0xffd9f0fc, 0xffbee6fd, 0xffa7d9f5) : halves(b, 0xfffdfeff, 0xffeef3f9, 0xffdde6f1, 0xffeff5fb));
         p.drawEllipse(b);
-        p.setPen(QPen(QColor(0x3f587c), 1.8));
+        p.setPen(QPen(tone(0x3f587c), 1.8));
         const QPointF c = b.center();
         p.drawLine(c - QPointF(3, 0), c + QPointF(3, 0));
         if (k) p.drawLine(c - QPointF(0, 3), c + QPointF(0, 3));
     }
-    p.setPen(QColor(0x8699b1));
+    p.setPen(tone(0x8699b1));
     p.drawLine(QPointF(66, 11.5), QPointF(164, 11.5));
-    p.setPen(QColor(255, 255, 255, 200));
+    p.setPen(etch(200));
     p.drawLine(QPointF(66, 12.5), QPointF(164, 12.5));
-    if (const auto one = steps.indexOf(1); one >= 0) p.setPen(QColor(0x8699b1)), p.drawLine(QPointF(spot(int(one)) + .5, 8), QPointF(spot(int(one)) + .5, 15));
+    if (const auto one = steps.indexOf(1); one >= 0) p.setPen(tone(0x8699b1)), p.drawLine(QPointF(spot(int(one)) + .5, 8), QPointF(spot(int(one)) + .5, 15));
     const qreal x = spot(index());
     QPainterPath t;
     t.addPolygon(QPolygonF{{x - 4, 4.5}, {x + 4, 4.5}, {x + 4, 13.5}, {x, 17.5}, {x - 4, 13.5}});
     t.closeSubpath();
-    p.setPen(QColor(0x6b7f9b));
+    p.setPen(tone(0x6b7f9b));
     p.setBrush(halves({x - 4, 4, 8, 14}, 0xffffffff, 0xffeef2f8, 0xffd5deeb, 0xffe6edf6));
     p.drawPath(t);
 }

@@ -22,6 +22,7 @@ protected:
             const int per = collate ? 3 : 2, set = i / per, k = i % per;
             const QRect r(6 + set * (collate ? 62 : 42) + k * 12, 14 - k * 5, 20, 26);
             p.setOpacity(isEnabled() ? 1 : .5);
+            const look::Day day;
             p.setPen(QColor(0x7a8798)), p.setBrush(look::vertical(r, {{0, 0xffffffff}, {1, 0xffe9eef5}})), p.drawRect(r);
             p.setPen(Qt::black), p.drawText(r.adjusted(0, 0, -2, -1), Qt::AlignRight | Qt::AlignBottom, QString::number(order[collate][i]));
         }
@@ -323,7 +324,7 @@ public:
         auto *zoom = new ZoomBar({.1, .25, .5, .75, 1, 1.25, 1.5, 2, 3, 4, 5});
         h->setContentsMargins(8, 0, 6, 0), h->addWidget(say), h->addStretch(), h->addWidget(zoom);
         v->addWidget(bar), v->addWidget(view, 1), v->addWidget(foot);
-        if (auto *g = view->findChild<QGraphicsView *>()) g->setFrameShape(QFrame::NoFrame), g->setBackgroundBrush(QColor(0xc3d1e5));
+        if (auto *g = view->findChild<QGraphicsView *>()) g->setFrameShape(QFrame::NoFrame), g->setBackgroundBrush(look::tone(0xc3d1e5));
         connect(view, &QPrintPreviewWidget::paintRequested, this, paint);
         connect(zoom, &ZoomBar::changed, view, [view](qreal z) { view->setZoomFactor(z); });
         connect(zoom, &ZoomBar::changed, zoom, &ZoomBar::setValue);
@@ -372,6 +373,7 @@ private:
     static RibbonButton *leaves(QAction *a, int n) {
         auto *b = new RibbonButton(a);
         b->art = [n](QPainter *p, const QRect &r) {
+            const look::Day day;
             p->setRenderHint(QPainter::Antialiasing);
             for (int i = 0; i < n; ++i) {
                 const QRectF q(r.x() + (n == 1 ? 6.5 : .5 + i * 16), r.y() + (n == 1 ? 2.5 : 6.5), n == 1 ? 19 : 15, n == 1 ? 26 : 20);

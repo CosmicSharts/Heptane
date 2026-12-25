@@ -136,8 +136,8 @@ private:
         look::panel(&p, rect(), 3, look::vertical(rect(), {{0, 0xffffffff}, {.6, 0xfff4f8fc}, {1, 0xffe3ecf5}}), 0xffb4c6d8, 0xffffffff);
         const QRect i(12, 12, 40, 40);
         p.drawPixmap(i, look::pixmap(look::icon(picture), 40, this));
-        p.fillRect(1, height() - 26, width() - 2, 1, QColor(0xd2dfec));
-        p.setFont(look::font()), p.setPen(QColor(0x003399));
+        p.fillRect(1, height() - 26, width() - 2, 1, look::tone(0xd2dfec));
+        p.setFont(look::font()), p.setPen(look::tone(0x003399));
         p.drawText(QRect(0, height() - 25, width(), 24), Qt::AlignCenter, name);
     }
 };
