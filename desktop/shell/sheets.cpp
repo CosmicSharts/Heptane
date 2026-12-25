@@ -257,7 +257,7 @@ static QDialog *bin() {
     last->setSpacing(4);
     last->addWidget(none, 0, Qt::AlignTop), last->addWidget(no, 1);
     b->addWidget(custom), b->addLayout(row), b->addLayout(last);
-    auto *ask = check(t, tr("Display delete confirmation dialog"), settings("Trash").readEntry("Confirm", true));
+    auto *ask = check(t, tr("Display delete confirmation dialog"), look::asksFirst());
     t->addStretch();
     auto now = [=]() -> Place * { const int i = l->currentIndex().row(); return i < 0 ? nullptr : &(*places)[i]; };
     QObject::connect(l, &QTreeWidget::currentItemChanged, d, [=] {

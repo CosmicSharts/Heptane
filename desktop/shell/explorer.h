@@ -210,6 +210,7 @@ private:
     Strip *strip;
     QMenuBar *menu;
     QTimer hover;
+    QPoint grip;
     QPersistentModelIndex under;
     bool alone = false;
     CommandBar *bar;

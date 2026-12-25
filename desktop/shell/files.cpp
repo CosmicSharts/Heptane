@@ -1,5 +1,6 @@
 #include <KDirNotify>
 #include "explorer.h"
+#include <QDrag>
 #include <QInputDialog>
 #include <QTemporaryDir>
 #include "tags.h"
@@ -523,7 +524,7 @@ void paste(const QUrl &into, QWidget *w, bool links, Placed done) {
     if (m->hasUrls()) {
         const bool cut = m->data(QStringLiteral("application/x-kde-cutselection")) == "1" || m->data(QStringLiteral("x-special/gnome-copied-files")).startsWith("cut");
         const auto urls = m->urls();
-        if (links) return shortcut(urls, into, w);
+        if (links) return void(shortcut(urls, into, w));
         transfer(urls, into, cut ? Qt::MoveAction : Qt::CopyAction, w, done);
         if (cut) QApplication::clipboard()->clear();
     } else if (m->hasImage()) {
@@ -545,14 +546,28 @@ Qt::DropAction guess(const QList<QUrl> &urls, const QUrl &into, Qt::KeyboardModi
     return a.st_dev == b.st_dev ? Qt::MoveAction : Qt::CopyAction;
 }
 
-void dropMenu(const QList<QUrl> &urls, const QUrl &into, QWidget *w, QPoint at) {
-    auto *m = new QMenu(w);
-    m->addAction(tr("Copy here"), [=] { transfer(urls, into, Qt::CopyAction, w); });
-    m->setDefaultAction(m->addAction(tr("Move here"), [=] { transfer(urls, into, Qt::MoveAction, w); }));
-    m->addAction(tr("Create shortcuts here"), [=] { shortcut(urls, into, w); });
-    m->addSeparator();
-    m->addAction(tr("Cancel"));
-    showMenu(m, w, at);
+void pull(QWidget *from, QMimeData *data, const QPixmap &pic) {
+    data->setData(QLatin1String(RightDrag), "1");
+    auto *drag = new QDrag(from);
+    drag->setMimeData(data), drag->setPixmap(pic);
+    drag->setHotSpot(QRectF(QPointF(), pic.deviceIndependentSize()).center().toPoint());
+    drag->exec(Qt::CopyAction | Qt::MoveAction | Qt::LinkAction, Qt::MoveAction);
+}
+
+void dropMenu(const QList<QUrl> &urls, const QUrl &into, QWidget *w, QPoint at, Placed done, std::function<void()> move) {
+    if (urls.isEmpty()) return;
+    QTimer::singleShot(60, w, [=] {
+        auto *m = new QMenu(w);
+        const bool real = into.isLocalFile(), moves = guess(urls, into, {}) == Qt::MoveAction || move;
+        auto *copy = m->addAction(tr("Copy here"), w, [=] { transfer(urls, into, Qt::CopyAction, w, done); });
+        copy->setVisible(into.scheme() != u"trash");
+        auto *shift = m->addAction(tr("Move here"), w, [=] { move ? move() : transfer(urls, into, Qt::MoveAction, w, done); });
+        if (real) m->addAction(tr("Create shortcuts here"), w, [=] { if (const auto l = shortcut(urls, into, w); done && !l.isEmpty()) done(l); });
+        m->setDefaultAction(moves ? shift : copy);
+        m->addSeparator();
+        m->addAction(tr("Cancel"));
+        showMenu(m, w, at);
+    });
 }
 
 static void discard(const QList<QUrl> &urls, KIO::AskUserActionInterface::DeletionType how, QWidget *w) {
@@ -571,7 +586,7 @@ static void discard(const QList<QUrl> &urls, KIO::AskUserActionInterface::Deleti
         if (!confirm(w, one ? i.isDir() ? tr("Delete Folder") : tr("Delete File") : tr("Delete Multiple Items"), one ? i.isDir() ? tr("Are you sure you want to permanently delete this folder?") : tr("Are you sure you want to permanently delete this file?") : tr("Are you sure you want to permanently delete these %1 items?").arg(urls.size()), KFileItemList{i}.mid(0, one), QStringLiteral("edit-delete"))) return;
         return elevate(w, i.isDir() ? tr("Folder Access Denied") : tr("File Access Denied"), i.isDir() ? tr("You'll need to provide administrator permission to delete this folder") : tr("You'll need to provide administrator permission to delete this file"), urls.first(), QStringList{QStringLiteral("delete")} + paths(urls));
     }
-    auto *job = new KIO::DeleteOrTrashJob(urls, how, how == Q::Trash && !settings("Trash").readEntry("Confirm", true) ? Q::DefaultConfirmation : Q::ForceConfirmation, w);
+    auto *job = new KIO::DeleteOrTrashJob(urls, how, how == Q::Trash && !look::asksFirst() ? Q::DefaultConfirmation : Q::ForceConfirmation, w);
     watch(job, w);
     if (how == Q::EmptyTrash) QObject::connect(job, &KJob::result, [](KJob *j) { if (!j->error()) sound(QStringLiteral("trash-empty")); });
     job->start();
@@ -621,9 +636,10 @@ static bool elsewhere(QUrl &into, const QString &title, const QString &text, QWi
     return QMessageBox::warning(w, title, text, QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes;
 }
 
-void shortcut(const QList<QUrl> &urls, const QUrl &at, QWidget *w) {
+QList<QUrl> shortcut(const QList<QUrl> &urls, const QUrl &at, QWidget *w) {
     QUrl into = at;
-    if (!elsewhere(into, tr("Shortcut"), tr("Heptane can't create a shortcut here.\nDo you want the shortcut to be placed on the desktop instead?"), w)) return;
+    QList<QUrl> made;
+    if (!elsewhere(into, tr("Shortcut"), tr("Heptane can't create a shortcut here.\nDo you want the shortcut to be placed on the desktop instead?"), w)) return made;
     for (const auto &u : urls) {
         const KFileItem i(u);
         const QString stem = label(u) + tr(" - Shortcut");
@@ -631,6 +647,7 @@ void shortcut(const QList<QUrl> &urls, const QUrl &at, QWidget *w) {
         int n = 1;
         do p = into.toLocalFile() + u'/' + stem + (n == 1 ? QString() : QStringLiteral(" (%1)").arg(n)) + QStringLiteral(".desktop"), ++n;
         while (QFile::exists(p));
+        made << QUrl::fromLocalFile(p);
         KDesktopFile d(p);
         auto g = d.desktopGroup();
         if (files::shortcut(i) && u.isLocalFile()) {
@@ -645,6 +662,7 @@ void shortcut(const QList<QUrl> &urls, const QUrl &at, QWidget *w) {
         d.sync();
         QFile::setPermissions(p, QFile::permissions(p) | QFile::ExeOwner);
     }
+    return made;
 }
 
 void undo(QWidget *) { if (KIO::FileUndoManager::self()->isUndoAvailable()) KIO::FileUndoManager::self()->undo(); }
@@ -1126,7 +1144,7 @@ void properties(const QList<QUrl> &urls, QWidget *w) {
 
 }
 
-bool confirm(QWidget *w, const QString &title, const QString &question, const KFileItemList &items, const QString &icon) {
+bool confirm(QWidget *w, const QString &title, const QString &question, const KFileItemList &items, const QString &icon, bool *never) {
     QDialog d(w);
     d.setWindowTitle(title + QChar(0x2061));
     auto *g = new QGridLayout(&d);
@@ -1153,6 +1171,11 @@ bool confirm(QWidget *w, const QString &title, const QString &question, const KF
     b->button(QDialogButtonBox::Yes)->setDefault(true);
     QObject::connect(b, &QDialogButtonBox::accepted, &d, &QDialog::accept);
     QObject::connect(b, &QDialogButtonBox::rejected, &d, &QDialog::reject);
-    g->addWidget(b, 2, 0, 1, 2);
+    if (never) {
+        auto *c = new QCheckBox(QCoreApplication::translate("QObject", "Don't ask me again"));
+        QObject::connect(c, &QCheckBox::toggled, &d, [never](bool on) { *never = on; });
+        g->addWidget(c, 2, 1), g->setRowMinimumHeight(2, 30);
+    }
+    g->addWidget(b, 3, 0, 1, 2);
     return d.exec() == QDialog::Accepted;
 }

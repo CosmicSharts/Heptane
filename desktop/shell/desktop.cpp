@@ -262,15 +262,19 @@ void Desktop::mouseMoveEvent(QMouseEvent *e) {
         for (auto &i : icons) i.selected = iconRect(i).intersects(b);
         return update(was.united(b).adjusted(-90, -120, 90, 120));
     }
-    if (e->buttons() & Qt::LeftButton && focus >= 0 && !dragging && (q - origin).manhattanLength() > 8) {
+    if (e->buttons() & (Qt::LeftButton | Qt::RightButton) && focus >= 0 && !dragging && (q - origin).manhattanLength() > 8) {
+        const bool right = !(e->buttons() & Qt::LeftButton);
+        if (right && selection().isEmpty()) return;
         dragging = true;
-        auto *drag = new QDrag(this);
         auto *data = new QMimeData;
         data->setUrls(selection());
         data->setData(QStringLiteral("application/x-heptane-desktop"), "1");
-        drag->setMimeData(data);
         const auto &i = icons[focus];
-        drag->setPixmap(i.thumb.isNull() ? look::pixmap(i.icon, size, this) : i.thumb);
+        const QPixmap pic = i.thumb.isNull() ? look::pixmap(i.icon, size, this) : i.thumb;
+        if (right) return files::pull(this, data, pic), void(dragging = false);
+        auto *drag = new QDrag(this);
+        drag->setMimeData(data);
+        drag->setPixmap(pic);
         drag->setHotSpot({size / 2, size / 2});
         drag->exec(Qt::CopyAction | Qt::MoveAction | Qt::LinkAction, Qt::MoveAction);
         dragging = false;
@@ -482,13 +486,33 @@ void Desktop::dropEvent(QDropEvent *e) {
     const int over = at(q);
     const auto urls = e->mimeData()->urls();
     const bool own = e->mimeData()->hasFormat(QStringLiteral("application/x-heptane-desktop"));
+    const bool folder = over >= 0 && !icons[over].selected && (icons[over].key == u"::trash" || QFileInfo(icons[over].url.toLocalFile()).isDir());
+    if (e->mimeData()->hasFormat(QLatin1String(files::RightDrag)) && (folder || over < 0 || icons[over].selected || !icons[over].link)) {
+        if (folder) return files::dropMenu(urls, icons[over].url, this, q);
+        return files::dropMenu(urls, QUrl::fromLocalFile(Folder), this, q, [=, this](const auto &l) { land(l, q); }, own ? std::function<void()>([=, this] { shift(q); }) : nullptr);
+    }
     if (over >= 0 && !icons[over].selected && (icons[over].key == u"::trash" || QFileInfo(icons[over].url.toLocalFile()).isDir()))
         return files::transfer(urls, icons[over].url, files::guess(urls, icons[over].url, e->modifiers()), this);
     if (over >= 0 && !icons[over].selected && icons[over].link)
         if (const auto s = KService::serviceByStorageId(icons[over].key)) return ::launch(s, urls);
-    const QSize c = cellFor(size);
     if (!own) return files::transfer(urls, QUrl::fromLocalFile(Folder), files::guess(urls, QUrl::fromLocalFile(Folder), e->modifiers()), this, [this](const auto &l) { fresh = l, later.start(); });
+    shift(q);
+}
+
+void Desktop::land(const QList<QUrl> &l, QPoint q) {
+    const QSize c = cellFor(size);
+    const QPoint cell(q.x() / c.width(), q.y() / c.height());
+    if (!l.isEmpty() && std::ranges::none_of(icons, [&](const Icon &i) { return i.cell == cell && i.url != l.first(); })) {
+        auto places = KSharedConfig::openConfig(QStringLiteral("heptane-desktop"))->group(QStringLiteral("Places"));
+        places.writeEntry(l.first().fileName(), cell);
+        places.sync();
+    }
+    fresh = l, later.start();
+}
+
+void Desktop::shift(QPoint q) {
     if (focus < 0) return;
+    const QSize c = cellFor(size);
     const QPoint shift = QPoint(q.x() / c.width(), q.y() / c.height()) - icons[focus].cell;
     auto places = KSharedConfig::openConfig(QStringLiteral("heptane-desktop"))->group(QStringLiteral("Places"));
     QSet<QPoint> taken;

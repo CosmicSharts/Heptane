@@ -55,14 +55,16 @@ void clip(const QList<QUrl> &urls, bool cut);
 bool canPaste();
 void paste(const QUrl &into, QWidget *w, bool links = false, Placed done = {});
 void transfer(const QList<QUrl> &urls, const QUrl &into, Qt::DropAction how, QWidget *w, Placed done = {});
-void dropMenu(const QList<QUrl> &urls, const QUrl &into, QWidget *w, QPoint at);
+inline constexpr auto RightDrag = "application/x-heptane-right";
+void pull(QWidget *from, QMimeData *data, const QPixmap &pic);
+void dropMenu(const QList<QUrl> &urls, const QUrl &into, QWidget *w, QPoint at, Placed done = {}, std::function<void()> move = {});
 Qt::DropAction guess(const QList<QUrl> &urls, const QUrl &into, Qt::KeyboardModifiers keys);
 void trash(const QList<QUrl> &urls, QWidget *w);
 void erase(const QList<QUrl> &urls, QWidget *w);
 void emptyTrash(QWidget *w);
 void restore(const QList<QUrl> &urls, QWidget *w);
 void rename(const QUrl &u, const QString &name, QWidget *w, Placed done = {});
-void shortcut(const QList<QUrl> &urls, const QUrl &into, QWidget *w);
+QList<QUrl> shortcut(const QList<QUrl> &urls, const QUrl &into, QWidget *w);
 void undo(QWidget *w);
 void properties(const QList<QUrl> &urls, QWidget *w);
 void openWith(const QList<QUrl> &urls, QWidget *w);
@@ -74,5 +76,5 @@ void newMenu(QMenu *m, const QUrl &into, QWidget *w, Then made);
 void itemMenu(QMenu *m, const KFileItemList &items, QWidget *w, std::function<void()> open, std::function<void()> rename);
 }
 
-bool confirm(QWidget *w, const QString &title, const QString &question, const KFileItemList &items = {}, const QString &icon = {});
+bool confirm(QWidget *w, const QString &title, const QString &question, const KFileItemList &items = {}, const QString &icon = {}, bool *never = nullptr);
 bool driveSheet(const QUrl &url);

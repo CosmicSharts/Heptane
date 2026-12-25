@@ -62,7 +62,9 @@ void sound(const char *event);
 void remember(QWidget *w, const QString &name, QSize normal, bool zoom = false);
 void month(QPainter *p, QPoint at, QDate month, QDate today, QPoint hover = {-1, -1});
 QPushButton *glassy(const QString &text, QWidget *parent = nullptr);
-QMessageBox::StandardButton ask(QWidget *on, const QString &title, const QString &head, const QList<QPair<QString, QMessageBox::StandardButton>> &buttons, const QString &note = {});
+QMessageBox::StandardButton ask(QWidget *on, const QString &title, const QString &head, const QList<QPair<QString, QMessageBox::StandardButton>> &buttons, const QString &note = {}, QWidget *extra = nullptr);
+bool asksFirst();
+void askNoMore();
 
 class Dialog : public QDialog {
 public:

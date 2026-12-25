@@ -34,7 +34,14 @@ public:
     }
 
     void remove() {
-        if (files.isEmpty() || look::ask(this, tr("Delete File"), tr("Are you sure you want to move this file to the Recycle Bin?"), {{tr("Yes"), QMessageBox::Yes}, {tr("No"), QMessageBox::No}}, QFileInfo(files[at]).fileName()) != QMessageBox::Yes) return;
+        if (files.isEmpty()) return;
+        if (look::asksFirst()) {
+            auto *never = new QCheckBox(tr("Don't ask me again"));
+            bool off = false;
+            connect(never, &QCheckBox::toggled, never, [&off](bool on) { off = on; });
+            if (look::ask(this, tr("Delete File"), tr("Are you sure you want to move this file to the Recycle Bin?"), {{tr("Yes"), QMessageBox::Yes}, {tr("No"), QMessageBox::No}}, QFileInfo(files[at]).fileName(), never) != QMessageBox::Yes) return;
+            if (off) look::askNoMore();
+        }
         if (!QFile::moveToTrash(files[at])) return void(QMessageBox::critical(this, tr("Delete File"), tr("The file could not be deleted.")));
         files.removeAt(at), angle = 0;
         if (files.isEmpty()) return void(close());

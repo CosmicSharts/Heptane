@@ -315,7 +315,9 @@ public:
         if (how == EmptyTrash) title = tr("Delete Multiple Items"), q = tr("Are you sure you want to permanently delete all of these items?"), items.clear();
         else if (how == Trash) q = one ? dir ? tr("Are you sure you want to move this folder to the Recycle Bin?") : tr("Are you sure you want to move this file to the Recycle Bin?") : tr("Are you sure you want to move these %1 items to the Recycle Bin?").arg(items.size());
         else q = one ? dir ? tr("Are you sure you want to permanently delete this folder?") : tr("Are you sure you want to permanently delete this file?") : tr("Are you sure you want to permanently delete these %1 items?").arg(items.size());
-        const bool yes = confirm(w, title, q, items, how == Trash ? QStringLiteral("user-trash-full") : QStringLiteral("edit-delete"));
+        bool never = false;
+        const bool yes = (how == Trash && !look::asksFirst()) || confirm(w, title, q, items, how == Trash ? QStringLiteral("user-trash-full") : QStringLiteral("edit-delete"), how == Trash ? &never : nullptr);
+        if (yes && never) look::askNoMore();
         QMetaObject::invokeMethod(this, [=, this, w = QPointer<QWidget>(w)] { Q_EMIT askUserDeleteResult(yes, urls, how, w); }, Qt::QueuedConnection);
     }
 };

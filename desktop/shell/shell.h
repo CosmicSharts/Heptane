@@ -439,6 +439,8 @@ private:
     void menu(QPoint at, int index);
     QList<QUrl> selection() const;
     void rename(int i);
+    void shift(QPoint q);
+    void land(const QList<QUrl> &l, QPoint q);
 
     bool primary;
     int size = 48;

@@ -70,6 +70,8 @@ int main(int argc, char **argv) {
             for (int n = 0; n < (op == "double" ? 2 : 1); ++n) in->requestPointerButtonPress(op == "right" ? BTN_RIGHT : BTN_LEFT), flush(30), in->requestPointerButtonRelease(op == "right" ? BTN_RIGHT : BTN_LEFT), flush(40);
         } else if (op == "middle") in->requestPointerButtonPress(BTN_MIDDLE), flush(40), in->requestPointerButtonRelease(BTN_MIDDLE), flush(40);
         else if (op == "press") in->requestPointerButtonPress(BTN_LEFT), flush(40);
+        else if (op == "rpress") in->requestPointerButtonPress(BTN_RIGHT), flush(40);
+        else if (op == "rrelease") in->requestPointerButtonRelease(BTN_RIGHT), flush(40);
         else if (op == "release") in->requestPointerButtonRelease(BTN_LEFT), flush(40);
         else if (op == "wheel") in->requestPointerAxis(Qt::Vertical, a[++i].toDouble()), flush(40);
         else if (op == "key") {

@@ -679,7 +679,8 @@ protected:
     void mouseMoveEvent(QMouseEvent *) override { viewport()->update(); }
     void enterEvent(QEnterEvent *) override { viewport()->update(); }
     void leaveEvent(QEvent *) override { viewport()->update(); }
-    void dragEnterEvent(QDragEnterEvent *e) override { if (e->mimeData()->hasUrls()) e->accept(); }
+    void dragEnterEvent(QDragEnterEvent *e) override { if (e->mimeData()->hasUrls()) before = currentIndex(), e->accept(); }
+    void dragLeaveEvent(QDragLeaveEvent *) override { setCurrentIndex(before); }
     void dragMoveEvent(QDragMoveEvent *e) override {
         auto *i = itemAt(e->position().toPoint());
         const QUrl u = i ? i->data(0, Qt::UserRole).toUrl() : QUrl();
@@ -690,11 +691,14 @@ protected:
     }
     void dropEvent(QDropEvent *e) override {
         auto *i = itemAt(e->position().toPoint());
+        setCurrentIndex(before);
+        if (const QUrl u = i ? i->data(0, Qt::UserRole).toUrl() : QUrl(); u.isLocalFile() && e->mimeData()->hasFormat(QLatin1String(files::RightDrag))) return files::dropMenu(e->mimeData()->urls(), u, window(), viewport()->mapTo(window(), e->position().toPoint()));
         if (const QUrl u = i ? i->data(0, Qt::UserRole).toUrl() : QUrl(); u.isLocalFile()) files::transfer(e->mimeData()->urls(), u, files::guess(e->mimeData()->urls(), u, e->modifiers()), window());
     }
 
 private:
     QTreeWidgetItem *computer = nullptr;
+    QPersistentModelIndex before;
 };
 
 class Cell : public QStyledItemDelegate {
@@ -2069,6 +2073,7 @@ void Explorer::commands() {
             bar->add(files::archive(l.first()) && !files::zip(l.first()) ? tr("Extract all files") : tr("Open"), [this] { files::archive(selected().value(0)) && !files::zip(selected().value(0)) ? files::extract(selected().first().url(), this) : openItems(selected()); });
             if (!l.first().isDir()) bar->add(tr("E-mail"), [this] { command(QStringLiteral("xdg-email --attach \"%1\"").arg(selected().value(0).localPath())); });
         }
+        if (!l.isEmpty() && !choice) bar->add(tr("Delete"), [this] { files::trash(selected().urlList(), this); })->setToolTip(tr("Delete the selected items."));
         if (url.isLocalFile() && !searching) bar->add(tr("New folder"), [this] {
             QMenu m;
             files::newMenu(&m, url, this, [this](const QUrl &u) { made(u); });
@@ -2678,6 +2683,13 @@ bool Explorer::eventFilter(QObject *o, QEvent *e) {
         if (searching && results->hot) return again(results->hot), true;
         return false;
     case QEvent::MouseMove:
+        if (auto *m = static_cast<QMouseEvent *>(e); m->buttons() == Qt::RightButton) {
+            if (grip.isNull() || (m->position().toPoint() - grip).manhattanLength() < QApplication::startDragDistance()) return true;
+            const auto i = item(v->indexAt(grip));
+            grip = {};
+            if (const auto l = v->selectionModel()->selectedIndexes(); !i.isNull() && !l.isEmpty()) files::pull(v->viewport(), v->model()->mimeData(l), look::pixmap(look::icon(i.iconName()), 48, this));
+            return true;
+        }
         if (shelf->grouped()) {
             const auto x = v->indexAt(static_cast<QMouseEvent *>(e)->position().toPoint()).siblingAtColumn(0);
             const QPersistentModelIndex on = x.data(Shelf::Head).isValid() ? x : QModelIndex();
@@ -2694,6 +2706,7 @@ bool Explorer::eventFilter(QObject *o, QEvent *e) {
         if (const bool hand = Cell::link && v->indexAt(static_cast<QMouseEvent *>(e)->position().toPoint()).isValid(); hand != (v->viewport()->cursor().shape() == Qt::PointingHandCursor)) v->viewport()->setCursor(hand ? Qt::PointingHandCursor : Qt::ArrowCursor);
         return false;
     case QEvent::MouseButtonPress:
+        if (auto *m = static_cast<QMouseEvent *>(e); m->button() == Qt::RightButton) grip = item(v->indexAt(m->position().toPoint())).isNull() ? QPoint() : m->position().toPoint();
         if (const int g = v->indexAt(static_cast<QMouseEvent *>(e)->position().toPoint()).data(Shelf::Head).toInt()) return press(static_cast<QMouseEvent *>(e), g - 1), true;
         if (auto *m = static_cast<QMouseEvent *>(e); Cell::ticks && m->button() == Qt::LeftButton)
             if (const auto x = v->indexAt(m->position().toPoint()).siblingAtColumn(0); x.isValid() && static_cast<Cell *>(v->itemDelegate())->box(v->visualRect(x)).adjusted(-3, -3, 3, 3).contains(m->position().toPoint())) {
@@ -2719,6 +2732,7 @@ bool Explorer::eventFilter(QObject *o, QEvent *e) {
         const auto i = item(v->indexAt(d->position().toPoint()));
         const QUrl to = i.isNull() ? url : i.isDir() ? i.url() : files::zip(i) ? files::zipped(i.localPath()) : url;
         d->accept();
+        if (d->mimeData()->hasFormat(QLatin1String(files::RightDrag)) && !urls.contains(to)) return files::dropMenu(urls, to, this, v->viewport()->mapTo(this, d->position().toPoint()), [this](const auto &l) { choose(l); }), true;
         if (urls.contains(to) || (to == url && !urls.isEmpty() && urls.first().adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash) == url && !(d->modifiers() & Qt::ControlModifier))) return true;
         files::transfer(urls, to, files::guess(urls, to, d->modifiers()), this, [this](const auto &l) { choose(l); });
         return true;

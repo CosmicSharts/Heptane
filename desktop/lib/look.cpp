@@ -48,6 +48,17 @@ QColor Glass::flat(qreal lift) const {
     return QColor::fromRgbF(mix(color.redF(), 0.86), mix(color.greenF(), 0.89), mix(color.blueF(), 0.93));
 }
 
+static KConfigGroup trash() {
+    auto c = KSharedConfig::openConfig(QStringLiteral("heptanerc"));
+    c->reparseConfiguration();
+    return c->group(QStringLiteral("Trash"));
+}
+bool asksFirst() { return trash().readEntry("Confirm", true); }
+void askNoMore() {
+    auto g = trash();
+    g.writeEntry("Confirm", false);
+    g.sync();
+}
 bool wantsDark() { return KSharedConfig::openConfig(QStringLiteral("heptanerc"))->group(QStringLiteral("Look")).readEntry("Dark", false); }
 bool dark() { return !Day::on && QGuiApplication::palette().color(QPalette::Active, QPalette::Window).lightness() < 128; }
 
@@ -663,10 +674,11 @@ void Link::paintEvent(QPaintEvent *) {
     for (int i = 0; i < lines.size(); ++i) p.drawText(QRect(at.left() + wide + 10, y + i * line, width() - at.left() - wide - 20, line), Qt::AlignVCenter, p.fontMetrics().elidedText(lines[i], Qt::ElideMiddle, width() - at.left() - wide - 20));
 }
 
-QMessageBox::StandardButton ask(QWidget *on, const QString &title, const QString &head, const QList<QPair<QString, QMessageBox::StandardButton>> &buttons, const QString &note) {
+QMessageBox::StandardButton ask(QWidget *on, const QString &title, const QString &head, const QList<QPair<QString, QMessageBox::StandardButton>> &buttons, const QString &note, QWidget *extra) {
     Dialog d(title, 366, on);
     d.head(head);
     if (!note.isEmpty()) d.say(note);
+    if (extra) d.body->addSpacing(6), d.body->addWidget(extra);
     d.foot->addStretch();
     auto said = QMessageBox::Cancel;
     for (const auto &[text, code] : buttons) d.button(text, [&d, &said, code] { said = code, d.accept(); });
