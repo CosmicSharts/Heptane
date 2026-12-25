@@ -197,4 +197,4 @@ Or with crypto. Please send only the coins named, on the network named; anything
 
 Heptane's own code and artwork: [GNU General Public License, version 3 or later](LICENSE). [NOTICES.md](NOTICES.md) names the work of others.
 
-Heptane is not made, approved or supported by Microsoft, Canonical, Mozilla or The Document Foundation. Windows is a trademark of Microsoft, Ubuntu of Canonical, and Firefox and Thunderbird of the Mozilla Foundation. No Microsoft code, pictures or sounds are in it.
+Heptane is not made, approved or supported by Microsoft, Canonical, Mozilla or The Document Foundation. Windows is a trademark of Microsoft, Ubuntu of Canonical, and Firefox and Thunderbird of the Mozilla Foundation. The only thing in it made by Microsoft is Selawik, a font they released as open source. No Windows code, pictures or sounds are in it.
