@@ -2,7 +2,7 @@
 
 # Picture tour
 
-All screenshots are of version 1.0.1. The person, files and music in them are made up. Click a picture to see it full size.
+All screenshots are of version 1.0.1, except the one of Firefox, which is from an earlier build. The person, files and music in them are made up. Click a picture to see it full size.
 
 ## Logging on
 
