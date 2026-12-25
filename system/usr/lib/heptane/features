@@ -13,7 +13,7 @@ say() { mkdir -p /run/heptane; echo "$1" > /run/heptane/features.new; mv /run/he
 if (($#)); then
   for a; do [[ $a =~ ^[+-][a-z]+$ ]] && row "${a:1}"; done
   exec 9> /run/heptane-features.lock; flock 9
-  [[ " $*" != *' +'* ]] || get update
+  [[ " $*" != *' +'* ]] || get update || :
   for a; do
     row "${a:1}"; forget "${a:1}"
     if [[ $a == +* ]]; then on; else off; fi

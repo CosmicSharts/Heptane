@@ -267,7 +267,10 @@ def install(target, form, keys):
         put('etc/heptane/drivers', '')
     if sp.run(['curl', '-sfm', '5', '-o', '/dev/null', 'http://archive.ubuntu.com/ubuntu/dists/resolute/Release.gpg']).returncode == 0:
         try:
-            inside('apt-get', '-q', 'update', timeout=120)
+            try:
+                inside('apt-get', '-q', 'update', timeout=120)
+            except sp.CalledProcessError:
+                pass
             if nvidia:
                 inside('ubuntu-drivers', 'install', timeout=1200)
                 os.remove(f'{T}/etc/heptane/drivers')

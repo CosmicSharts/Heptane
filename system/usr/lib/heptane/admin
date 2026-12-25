@@ -26,7 +26,7 @@ case "$verb $what" in
   'files rename') spare "$3"; [[ ! -e $4 ]]; mv -- "$3" "$4";;
   'files folder') mkdir -- "$3";;
   'files file') [[ ! -e $4 ]]; install -m644 -- "$3" "$4";;
-  upgrade*) get update; get full-upgrade; get autoremove --purge;;
+  upgrade*) get update || :; get full-upgrade; get autoremove --purge;;
   'firewall enable' | 'firewall disable') ufw --force "$what" > /dev/null;;
   features*) /usr/lib/heptane/features "${@:2}";;
   remove*) [[ $what =~ ^[a-z0-9][a-z0-9.+-]+$ ]]; get remove -- "$what"; get autoremove;;
@@ -37,7 +37,7 @@ case "$verb $what" in
     if [[ $what == en_* ]]; then echo "LANG=$what"; else echo LANG=en_US.UTF-8; printf "LC_%s=$what\n" TIME NUMERIC MONETARY PAPER MEASUREMENT NAME ADDRESS TELEPHONE IDENTIFICATION; fi > /etc/locale.conf;;
   'repair network') systemctl restart NetworkManager;;
   'repair printer') systemctl restart cups;;
-  'repair packages') dpkg --configure -a > /dev/null; get update; get -f install;;
+  'repair packages') dpkg --configure -a > /dev/null; get update || :; get -f install;;
   'service enable' | 'service disable')
     for s in "${@:3}"; do [[ $s =~ ^[A-Za-z0-9@._:-]+$ ]]; done
     systemctl "$what" -q -- "${@:3}";;
