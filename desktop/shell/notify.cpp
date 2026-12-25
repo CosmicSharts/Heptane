@@ -129,7 +129,7 @@ Notes::Notes() {
     bus.registerService(QStringLiteral("org.freedesktop.Notifications"));
     auto *w = new QFileSystemWatcher({QStringLiteral("/run/heptane")}, this);
     static auto news = [](const char *file, QString &was) {
-        QFile f(QLatin1String(file));
+        QFile f(QString::fromLatin1(file));
         const QString now = f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).trimmed() : QString();
         return now == std::exchange(was, now) ? QString() : now;
     };
