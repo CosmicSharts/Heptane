@@ -21,14 +21,14 @@ if sys.argv[1:] == ['source']:
     bad = [f'{k}: need {t}, have {have.get(k)}' for (_, k), t in NEED.items() if have.get(k) != t]
 else:
     import gi
-    gi.require_version('Gtk', '3.0')
+    gi.require_version('Gtk', '3.0'), gi.require_version('Gdk', '3.0')
     from gi.repository import Gdk, Gio, GLib, Gtk
     r = Gio.bus_get_sync(Gio.BusType.SESSION).call_sync('org.freedesktop.portal.Desktop', '/org/freedesktop/portal/desktop', 'org.freedesktop.portal.Settings', 'ReadAll',
                                                          GLib.Variant('(as)', (['org.gnome.*', 'org.freedesktop.appearance'],)), None, 0, 5000, None).get_child_value(0)
     for (g, k), t in NEED.items():
         v = r.lookup_value(g, None)
-        v = v and v.lookup_value(k, None)
-        if not v or v.get_type_string() != t: bad.append(f'{g} {k}: need {t}, have {v}')
+        v = None if v is None else v.lookup_value(k, None)
+        if v is None or v.get_type_string() != t: bad.append(f'{g} {k}: need {t}, have {v}')
     dpi, res = Gtk.Settings.get_default().get_property('gtk-xft-dpi'), Gdk.Screen.get_default().get_resolution()
     print('GTK 3:', dpi, res)
     if dpi <= 0 or res <= 0: bad.append('GTK 3 has no text size')

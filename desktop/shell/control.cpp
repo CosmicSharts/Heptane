@@ -836,6 +836,8 @@ QDialog *optional() {
     t->setFixedHeight(270), text->setFixedHeight(48);
     auto *bar = new QProgressBar;
     bar->setRange(0, 0), bar->setTextVisible(false), bar->hide();
+    auto keep = bar->sizePolicy();
+    keep.setRetainSizeWhenHidden(true), bar->setSizePolicy(keep);
     d->body->addWidget(t), d->body->addWidget(text), d->body->addWidget(bar);
     d->foot->addStretch(1);
     auto *ok = d->button(tr("OK")), *no = d->button(tr("Cancel"), [d] { d->reject(); });

@@ -503,7 +503,7 @@ struct Time : Form {
 
 struct Extras : Form {
     Extras() {
-        head = tr("Choose optional features"), other = tr("Skip");
+        head = tr("Choose optional features");
         auto *text = new QLabel;
         list = features::tree({}, text), list->setFixedHeight(214), text->setFixedHeight(34);
         l->addWidget(new QLabel(tr("To add a feature, select its check box. You can change this later in Control Panel."))), l->addSpacing(4);
@@ -512,7 +512,6 @@ struct Extras : Form {
     }
     void enter() override { list->setFocus(); }
     void go() override { person.extras = QStringList(features::ticked(list).values()).join(u' '), air.here ? done() : finish(this); }
-    void pass() override { person.extras.clear(), air.here ? done() : finish(this); }
     QTreeWidget *list;
 };
 
