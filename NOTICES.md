@@ -10,4 +10,4 @@
 | RattleCraft | Apache-2.0; its fonts, icons and libraries are named in its own [ATTRIBUTION.md](https://github.com/codejunkie99/rattlecraft/blob/main/ATTRIBUTION.md) |
 | Firefox and Thunderbird, Mozilla's own packages, not changed; Heptane adds a settings file for the look of Firefox | MPL-2.0 |
 
-The source of every Ubuntu package on the disc is at [archive.ubuntu.com](http://archive.ubuntu.com/ubuntu) (`apt-get source <package>`).
+The source of every Ubuntu package on the disc is at [archive.ubuntu.com](http://archive.ubuntu.com/ubuntu/) (`apt-get source <package>`).
