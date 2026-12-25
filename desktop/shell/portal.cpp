@@ -152,10 +152,11 @@ void installPackage(const QString &path) {
         const auto m = QRegularExpression(QStringLiteral("^%1: (.*)$").arg(QLatin1String(k)), QRegularExpression::MultilineOption).match(info);
         return m.captured(1);
     };
-    if (field("Package").isEmpty()) return void(QMessageBox::critical(nullptr, Control::tr("Install Program"), Control::tr("This installation package could not be opened.")));
+    const QString name = field("Package") == u"heptane-desktop" ? QStringLiteral("Heptane") : field("Package");
+    if (name.isEmpty()) return void(QMessageBox::critical(nullptr, Control::tr("Install Program"), Control::tr("This installation package could not be opened.")));
     auto *d = new QDialog;
     d->setAttribute(Qt::WA_DeleteOnClose);
-    d->setWindowTitle(Control::tr("%1 Setup").arg(field("Package")));
+    d->setWindowTitle(Control::tr("%1 Setup").arg(name));
     d->setFixedSize(497, 340);
     auto *v = new QVBoxLayout(d);
     v->setContentsMargins(0, 0, 0, 10);
@@ -169,7 +170,7 @@ void installPackage(const QString &path) {
     pic->setPixmap(look::pixmap(look::icon(QStringLiteral("package-x-generic")), 64, d));
     pic->setAlignment(Qt::AlignTop);
     auto *t = new QVBoxLayout;
-    auto *head = title(Control::tr("Install %1").arg(field("Package")));
+    auto *head = title(Control::tr("Install %1").arg(name));
     auto *text = new QLabel(QStringLiteral("%1\n\n%2\n%3").arg(field("Description"), Control::tr("Version: %1").arg(field("Version")), Control::tr("Publisher: %1").arg(field("Maintainer").section(u'<', 0, 0).trimmed())));
     text->setWordWrap(true);
     auto *bar = new QProgressBar;
@@ -192,8 +193,8 @@ void installPackage(const QString &path) {
             if (code == 126 || code == 127) return go->setEnabled(true);
             no->setText(Control::tr("Finish"));
             go->hide();
-            head->setText(code ? Control::tr("Setup did not finish") : Control::tr("%1 was installed").arg(field("Package")));
-            text->setText(code ? why.right(900) : QString());
+            head->setText(code ? Control::tr("Setup did not finish") : Control::tr("%1 was installed").arg(name));
+            text->setText(code ? why.right(900) : QFile::exists(QStringLiteral("/run/reboot-required")) ? Control::tr("Restart your computer to finish.") : QString());
         });
     });
     d->show();

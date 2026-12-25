@@ -424,9 +424,10 @@ static QWidget *updatePage(Explorer *w) {
             list->resizeColumnToContents(0);
             const int n = list->topLevelItemCount();
             list->setVisible(n > 0);
-            auto *b = new QPushButton(n ? tr("Install updates") : tr("Check for updates"));
-            QObject::connect(b, &QPushButton::clicked, s, [=] { n ? install() : check(); });
-            put(banner(n ? QColor(0xe8a33d) : QColor(0x3c9f3c), look::icon(n ? QStringLiteral("security-medium") : QStringLiteral("security-high")), n == 1 ? tr("1 important update is available") : n ? tr("%1 important updates are available").arg(n) : tr("Heptane is up to date"), n ? QString() : tr("There are no new updates available for your computer."), b, w));
+            const bool restart = !n && QFile::exists(QStringLiteral("/run/reboot-required"));
+            auto *b = new QPushButton(n ? tr("Install updates") : restart ? tr("Restart now") : tr("Check for updates"));
+            QObject::connect(b, &QPushButton::clicked, s, [=] { restart ? endSession(QStringLiteral("Reboot")) : n ? install() : check(); });
+            put(banner(n || restart ? QColor(0xe8a33d) : QColor(0x3c9f3c), look::icon(n || restart ? QStringLiteral("security-medium") : QStringLiteral("security-high")), n == 1 ? tr("1 important update is available") : n ? tr("%1 important updates are available").arg(n) : restart ? tr("Restart your computer to finish installing updates") : tr("Heptane is up to date"), n || restart ? QString() : tr("There are no new updates available for your computer."), b, w));
             stamp();
         });
         p->start(QStringLiteral("apt"), {QStringLiteral("list"), QStringLiteral("--upgradable")});
