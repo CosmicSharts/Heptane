@@ -1,5 +1,6 @@
 #include "explorer.h"
 #include "control.h"
+#include "../lib/features.h"
 #include <KApplicationTrader>
 #include <KGlobalAccel>
 #include <KScreen/Config>
@@ -33,6 +34,7 @@ const QList<ControlPage> &controlPages() {
         {"mouse", QT_TRANSLATE_NOOP("Control", "Mouse"), "input-mouse", "hardware", "pointer cursor wheel touchpad speed double click"},
         {"keyboard", QT_TRANSLATE_NOOP("Control", "Keyboard"), "input-keyboard", "hardware", "repeat delay typing"},
         {"programs", QT_TRANSLATE_NOOP("Control", "Programs and Features"), "applications-other", "programs", "uninstall remove change software install"},
+        {"features", QT_TRANSLATE_NOOP("Control", "Heptane Features"), "applications-other", "programs", "turn optional features on off add packages ssh server docker"},
         {"defaults", QT_TRANSLATE_NOOP("Control", "Default Programs"), "preferences-desktop-default-applications", "programs", "browser mail player open with"},
         {"users", QT_TRANSLATE_NOOP("Control", "User Accounts"), "system-users", "users", "password picture account name"},
         {"personalize", QT_TRANSLATE_NOOP("Control", "Personalization"), "preferences-desktop-theme", "appearance", "theme look wallpaper glass aero"},
@@ -58,7 +60,7 @@ static const QList<Category> &categories() {
         {"security", "System and Security", "security-high", {{"Review your computer's status", "action"}, {"Check for updates", "update"}, {"Find and fix problems", "troubleshoot"}}},
         {"network", "Network and Internet", "network-workgroup", {{"View network status and tasks", "network"}, {"View network connections", "adapters"}}},
         {"hardware", "Hardware and Sound", "printer", {{"View devices and printers", "devices"}, {"Adjust system volume", "mixer"}}},
-        {"programs", "Programs", "applications-other", {{"Uninstall a program", "programs"}, {"Set your default programs", "defaults"}}},
+        {"programs", "Programs", "applications-other", {{"Uninstall a program", "programs"}, {"Turn Heptane features on or off", "features"}, {"Set your default programs", "defaults"}}},
         {"users", "User Accounts", "system-users", {{"Add or remove user accounts", "users"}}},
         {"appearance", "Appearance and Personalization", "preferences-desktop-theme", {{"Change the theme", "personalize"}, {"Change desktop background", "background"}, {"Adjust screen resolution", "display"}}},
         {"clock", "Clock, Language, and Region", "preferences-system-time", {{"Change keyboards or other input methods", "region"}, {"Set the time and date", "date"}}},
@@ -756,6 +758,7 @@ static QWidget *programsPage(Explorer *w) {
     t->setFrameShape(QFrame::NoFrame);
     t->setColumnWidth(0, 270), t->setColumnWidth(1, 210), t->setColumnWidth(2, 80);
     v->addWidget(head), v->addWidget(say), v->addWidget(bar), v->addWidget(t, 1);
+    bar->add(tr("Turn Heptane features on or off"), [] { control(QStringLiteral("features")); });
     bar->add(tr("Get more programs"), [] { command(QStringLiteral("pkexec synaptic")); });
     QPointer<QToolButton> kill = bar->add(tr("Uninstall"), [=] {
         auto *i = t->currentItem();
@@ -811,6 +814,51 @@ static QWidget *programsPage(Explorer *w) {
         return out;
     }));
     return q;
+}
+
+QDialog *optional() {
+    QProcess p;
+    QStringList all;
+    for (const auto &f : features::all()) all << f.packages;
+    p.start(QStringLiteral("dpkg-query"), QStringList{QStringLiteral("-W"), QStringLiteral("-f=${db:Status-Status} ${Package}\n")} + all), p.waitForFinished(5000);
+    const auto have = QString::fromUtf8(p.readAllStandardOutput()).split(u'\n');
+    QFile f(QStringLiteral("/etc/heptane/features"));
+    const auto soon = f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).split(u'\n') : QStringList();
+    QSet<QString> on;
+    for (const auto &x : features::all()) if (soon.contains(x.id) || std::ranges::all_of(x.packages, [&](const QString &n) { return have.contains(QStringLiteral("installed ") + n); })) on << x.id;
+
+    auto *d = new look::Dialog(tr("Heptane Features"), 430);
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    d->head(tr("Turn Heptane features on or off"));
+    d->say(tr("To turn a feature on, select its check box. To turn a feature off, clear its check box."))->setWordWrap(true);
+    auto *text = new QLabel;
+    auto *t = features::tree(on, text);
+    t->setFixedHeight(270), text->setFixedHeight(48);
+    auto *bar = new QProgressBar;
+    bar->setRange(0, 0), bar->setTextVisible(false), bar->hide();
+    d->body->addWidget(t), d->body->addWidget(text), d->body->addWidget(bar);
+    d->foot->addStretch(1);
+    auto *ok = d->button(tr("OK")), *no = d->button(tr("Cancel"), [d] { d->reject(); });
+    ok->setIcon(look::icon(QStringLiteral("security-high"))), ok->setDefault(true);
+    QObject::connect(ok, &QPushButton::clicked, d, [=] {
+        QStringList args{QStringLiteral("features")};
+        const auto now = features::ticked(t);
+        for (const auto &x : features::all()) if (now.contains(x.id) != on.contains(x.id)) args << (now.contains(x.id) ? u'+' : u'-') + x.id;
+        if (args.size() == 1) return d->accept();
+        for (QWidget *w : std::initializer_list<QWidget *>{t, ok, no}) w->setEnabled(false);
+        text->setText(tr("Please wait while Heptane makes changes to features. This might take several minutes.")), bar->show();
+        QPointer<QDialog> q = d;
+        admin(args, nullptr, [=](int code, const QString &why) {
+            if (code == 126 && q) {
+                for (QWidget *w : std::initializer_list<QWidget *>{t, ok, no}) w->setEnabled(true);
+                return bar->hide(), text->clear();
+            }
+            if (code) QMessageBox::critical(q, tr("Heptane Features"), tr("Some features could not be changed. Check that the computer is online, and then try again.") + QStringLiteral("\n\n") + why.right(600).trimmed());
+            else if (!q) Notes::self()->Notify({}, 0, QStringLiteral("applications-other"), tr("Heptane has finished changing features"), {}, {}, {}, 0);
+            if (q) q->accept();
+        });
+    });
+    return d;
 }
 
 static QWidget *defaultsPage(Explorer *w) {

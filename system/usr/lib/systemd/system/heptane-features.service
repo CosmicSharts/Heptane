@@ -1,0 +1,11 @@
+[Unit]
+Description=Heptane optional features
+ConditionPathExists=/etc/heptane/features
+ConditionPathExists=!/etc/heptane/first-run
+After=NetworkManager.service heptane-drivers.service
+
+[Service]
+ExecStart=/usr/lib/heptane/features
+
+[Install]
+WantedBy=multi-user.target

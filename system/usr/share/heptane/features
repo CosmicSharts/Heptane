@@ -1,0 +1,15 @@
+ssh|Network|SSH Server|openssh-server|22/tcp|Sign in to this computer from another one, and copy files, over an encrypted connection.
+web|Network|Web Server|nginx|80/tcp|Publish web pages from this computer with nginx.
+vpn|Network|OpenVPN Connections|network-manager-openvpn-gnome|-|Connect to a private network that uses OpenVPN.
+telnet|Network|Telnet Client|telnet|-|Connect to old devices and servers by typing commands.
+dev|Programming|Development Tools|build-essential git cmake gdb|-|C and C++ compilers, Git, CMake and a debugger.
+python|Programming|Python Tools|python3-pip python3-venv pipx|-|Install Python packages, and keep projects apart from each other.
+node|Programming|Node.js|nodejs npm|-|Run JavaScript outside the browser, with the npm package manager.
+virt|Virtual computers|Virtual Machine Manager|virt-manager|-|Run other systems in a window. The processor needs virtualization, switched on in its firmware settings.
+docker|Virtual computers|Docker|docker.io docker-compose-v2|-|Run containers from the command line.
+vlc|Programs|VLC Media Player|vlc|-|Play nearly any film or song, and DVDs without copy protection.
+gimp|Programs|GIMP|gimp|-|Edit photos and paint with layers.
+inkscape|Programs|Inkscape|inkscape|-|Draw logos, diagrams and illustrations.
+audacity|Programs|Audacity|audacity|-|Record and edit sound.
+keepass|Programs|KeePassXC|keepassxc|-|Keep passwords in one locked file.
+timeshift|Programs|Timeshift|timeshift|-|Save restore points of the system, and go back to one.

@@ -16,7 +16,7 @@ case ${1:-} in
     nmcli -g UUID,TYPE connection | sed -n 's/:802-11-wireless$//p' | xargs -r nmcli connection delete > /dev/null
     exit 1;;
 esac
-IFS= read -r name; IFS= read -r host; IFS= read -r zone; IFS= read -r secret || true; IFS= read -r hint || true
+IFS= read -r name; IFS= read -r host; IFS= read -r zone; IFS= read -r secret || true; IFS= read -r hint || true; IFS= read -r extras || true
 name=${name//[:,=]/}
 [[ $host =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,62}$ && $zone =~ ^[A-Za-z0-9_+/-]+$ && -f /usr/share/zoneinfo/$zone ]]
 login=$(iconv -f UTF-8 -t ASCII//TRANSLIT <<< "${name%% *}" 2> /dev/null | tr A-Z a-z | tr -cd a-z0-9 | sed 's/^[0-9]*//' | cut -c1-30)
@@ -31,6 +31,7 @@ if [ -n "$secret" ]; then chpasswd <<< "$login:$secret"; else passwd -dq "$login
 hostnamectl set-hostname "$host"
 printf '127.0.0.1 localhost\n127.0.1.1 %s\n::1 localhost ip6-localhost ip6-loopback\n' "$host" > /etc/hosts
 timedatectl set-timezone "$zone"
-systemctl start --no-block heptane-drivers.service
+[[ ! $extras =~ ^[a-z]+(\ [a-z]+)*$ ]] || tr ' ' '\n' <<< "$extras" > /etc/heptane/features
+systemctl start --no-block heptane-drivers.service heptane-features.service
 rm -f /etc/sudoers.d/heptane-first-run /usr/bin/heptane-setup /usr/lib/heptane/first-run
 echo "$login"

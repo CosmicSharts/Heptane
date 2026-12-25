@@ -1,0 +1,36 @@
+#!/bin/bash
+# features            install what Setup was asked for
+# features +ID -ID    turn features on and off
+set -eo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+want=/etc/heptane/features
+get() { apt-get -yq -o DPkg::Lock::Timeout=900 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@" > /dev/null; }
+row() { local r; r=$(grep -m1 "^$1|" /usr/share/heptane/features) && IFS='|' read -r _ _ name packages port _ <<< "$r"; }
+on() { get install $packages && { [[ $port == - ]] || ufw allow "$port" comment "$name" > /dev/null; }; }
+off() { get remove $packages && get autoremove && { [[ $port == - ]] || ufw delete allow "$port" > /dev/null; }; }
+forget() { [[ ! -e $want ]] || { sed -i "/^$1$/d" $want; [[ -s $want ]] || rm $want; }; }
+say() { mkdir -p /run/heptane; echo "$1" > /run/heptane/features.new; mv /run/heptane/features.new /run/heptane/features; }
+if (($#)); then
+  for a; do [[ $a =~ ^[+-][a-z]+$ ]] && row "${a:1}"; done
+  exec 9> /run/heptane-features.lock; flock 9
+  [[ " $*" != *' +'* ]] || get update
+  for a; do
+    row "${a:1}"; forget "${a:1}"
+    if [[ $a == +* ]]; then on; else off; fi
+  done
+  exit
+fi
+until curl -sfm 10 -o /dev/null http://archive.ubuntu.com/ubuntu/dists/resolute/Release.gpg; do sleep 20; done
+while systemctl -q is-active heptane-drivers.service; do sleep 5; done
+exec 9> /run/heptane-features.lock; flock 9
+[[ -e $want ]] || exit 0
+say busy
+dpkg --configure -a > /dev/null || :
+get update || :
+bad=
+for id in $(< $want); do
+  row "$id" || { forget "$id"; continue; }
+  on || bad+=${bad:+, }$name
+  forget "$id"
+done
+if [[ $bad ]]; then say "failed $bad"; else say done; fi

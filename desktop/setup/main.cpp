@@ -1,3 +1,4 @@
+#include "../lib/features.h"
 #include "../lib/greetd.h"
 #include "../lib/look.h"
 #include "../lib/world.h"
@@ -378,7 +379,7 @@ struct Restart : Page {
     int at = 0;
 };
 
-static struct { QString name, host, zone, secret, hint; } person;
+static struct { QString name, host, zone, secret, hint, extras; } person;
 
 static struct { bool here = false; QList<QStringList> spots; } air;
 
@@ -399,7 +400,7 @@ static void scan(QObject *on, const QString &how, std::function<void()> then) {
 static void finish(QWidget *on) {
     on->window()->hide(), Backdrop::say(tr("Preparing your desktop..."));
     auto *login = new QString;
-    const QByteArray in = (QStringList{person.name, person.host, person.zone, person.secret, person.hint}.join(u'\n') + u'\n').toUtf8();
+    const QByteArray in = (QStringList{person.name, person.host, person.zone, person.secret, person.hint, person.extras}.join(u'\n') + u'\n').toUtf8();
     run(on, {QStringLiteral("/usr/lib/heptane/first-run")}, [login](const QString &l) { *login = l; }, [login](int) {
         if (login->isEmpty()) return QCoreApplication::exit(1);
         QSettings(QStringLiteral("/var/lib/heptane/logon.conf"), QSettings::IniFormat).setValue(QStringLiteral("last"), *login);
@@ -485,7 +486,7 @@ struct Time : Form {
     void go() override {
         person.zone = zone->currentData().toString();
         beat.stop();
-        air.here ? done() : finish(this);
+        done();
     }
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
@@ -498,6 +499,21 @@ struct Time : Form {
     }
     QTimer beat;
     QComboBox *zone;
+};
+
+struct Extras : Form {
+    Extras() {
+        head = tr("Choose optional features"), other = tr("Skip");
+        auto *text = new QLabel;
+        list = features::tree({}, text), list->setFixedHeight(214), text->setFixedHeight(34);
+        l->addWidget(new QLabel(tr("To add a feature, select its check box. You can change this later in Control Panel."))), l->addSpacing(4);
+        l->addWidget(list), l->addSpacing(4), l->addWidget(text), l->addStretch();
+        l->addWidget(new QLabel(tr("Features are downloaded when the computer is online.")));
+    }
+    void enter() override { list->setFocus(); }
+    void go() override { person.extras = QStringList(features::ticked(list).values()).join(u' '), air.here ? done() : finish(this); }
+    void pass() override { person.extras.clear(), air.here ? done() : finish(this); }
+    QTreeWidget *list;
 };
 
 struct Signal : QStyledItemDelegate {
@@ -657,7 +673,7 @@ int main(int argc, char **argv) {
         cover();
         for (auto sig : {&QGuiApplication::screenAdded, &QGuiApplication::screenRemoved}) QObject::connect(&app, sig, &app, [&] { QTimer::singleShot(0, &app, cover); });
     }
-    Wizard w(first ? tr("Set Up Heptane") : tr("Install Heptane"), first ? QList<Page *>{new Name, new Secret, new Time, new Air} : QList<Page *>{new Language, new Start, new Disks, new Work, new Restart});
+    Wizard w(first ? tr("Set Up Heptane") : tr("Install Heptane"), first ? QList<Page *>{new Name, new Secret, new Time, new Extras, new Air} : QList<Page *>{new Language, new Start, new Disks, new Work, new Restart});
     app.setQuitOnLastWindowClosed(Backdrop::all.isEmpty());
     if (first) scan(&app, QStringLiteral("auto"), [] {});
     w.show();

@@ -28,6 +28,7 @@ case "$verb $what" in
   'files file') [[ ! -e $4 ]]; install -m644 -- "$3" "$4";;
   upgrade*) get update; get full-upgrade; get autoremove --purge;;
   'firewall enable' | 'firewall disable') ufw --force "$what" > /dev/null;;
+  features*) /usr/lib/heptane/features "${@:2}";;
   remove*) [[ $what =~ ^[a-z0-9][a-z0-9.+-]+$ ]]; get remove -- "$what"; get autoremove;;
   install*) d=$(mktemp -d); chmod 755 "$d"; trap 'rm -r "$d"' EXIT; cp -- "$what" "$d/package.deb"; get install "$d/package.deb";;
   locale*)

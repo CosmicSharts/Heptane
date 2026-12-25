@@ -128,12 +128,18 @@ Notes::Notes() {
     bus.registerObject(QStringLiteral("/org/freedesktop/Notifications"), this, QDBusConnection::ExportAllSlots | QDBusConnection::ExportNonScriptableSignals);
     bus.registerService(QStringLiteral("org.freedesktop.Notifications"));
     auto *w = new QFileSystemWatcher({QStringLiteral("/run/heptane")}, this);
+    static auto news = [](const char *file, QString &was) {
+        QFile f(QLatin1String(file));
+        const QString now = f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).trimmed() : QString();
+        return now == std::exchange(was, now) ? QString() : now;
+    };
     auto look = [this] {
-        static QString was;
-        QFile f(QStringLiteral("/run/heptane/drivers"));
-        const QString now = f.open(QIODevice::ReadOnly) ? QString::fromLatin1(f.readAll()).trimmed() : QString();
-        if (now.isEmpty() || now == std::exchange(was, now)) return;
-        static uint id = 0;
+        static QString drivers, features;
+        static uint id = 0, extra = 0;
+        const QString now = news("/run/heptane/drivers", drivers), more = news("/run/heptane/features", features), pic = QStringLiteral("applications-other");
+        if (more == u"busy") extra = Notify({}, extra, pic, Bar::tr("Installing optional features"), {}, {}, {}, 0);
+        if (more == u"done") extra = Notify({}, extra, pic, Bar::tr("Optional features were installed successfully"), {}, {}, {}, 0);
+        if (more.startsWith(u"failed ")) extra = Notify({}, extra, pic, Bar::tr("Some optional features could not be installed"), more.mid(7), {}, {}, 0);
         if (now == u"busy") id = Notify({}, id, QStringLiteral("video-display"), Bar::tr("Installing device driver software"), {}, {}, {}, 0);
         if (now == u"done") id = Notify({}, id, QStringLiteral("video-display"), Bar::tr("Device driver software installed successfully"), Bar::tr("Restart your computer to finish."), {QStringLiteral("restart"), Bar::tr("Restart now")}, {}, 0);
     };

@@ -695,13 +695,13 @@ bool controlDialog(const QString &id) {
         for (auto *w : std::as_const(Windows::self()->all)) if (w->appId() == u"heptane-saver") return w->requestActivate(), true;
         return QProcess::startDetached(QStringLiteral("heptane-saver"), {});
     }
-    static const QHash<QString, QDialog *(*)()> all{{"taskbar", taskbar}, {"folders", folders}, {"icons", icons}, {"bin", bin}, {"sound", sound}, {"mouse", mouse}, {"keyboard", keyboard}, {"date", date}, {"region", region}, {"startup", startup}, {"mobility", mobility}, {"cleanup", cleanup}, {"defrag", defrag}};
+    static const QHash<QString, QDialog *(*)()> all{{"taskbar", taskbar}, {"folders", folders}, {"icons", icons}, {"bin", bin}, {"sound", sound}, {"mouse", mouse}, {"keyboard", keyboard}, {"date", date}, {"region", region}, {"startup", startup}, {"mobility", mobility}, {"cleanup", cleanup}, {"defrag", defrag}, {"features", optional}};
     const auto f = all.value(id.section(u':', 0, 0));
     if (!f) return false;
     static QHash<QString, QPointer<QDialog>> open;
     auto &d = open[id.section(u':', 0, 0)];
     if (!d) {
-        static const QHash<QString, QString> pics{{"taskbar", "preferences-system"}, {"folders", "folder"}, {"icons", "user-desktop"}, {"bin", "user-trash"}, {"sound", "audio-volume-high"}, {"mouse", "input-mouse"}, {"keyboard", "input-keyboard"}, {"date", "preferences-system-time"}, {"region", "preferences-desktop-locale"}, {"startup", "preferences-system"}, {"mobility", "computer-laptop"}, {"cleanup", "heptane-cleanup"}, {"defrag", "heptane-cleanup"}};
+        static const QHash<QString, QString> pics{{"taskbar", "preferences-system"}, {"folders", "folder"}, {"icons", "user-desktop"}, {"bin", "user-trash"}, {"sound", "audio-volume-high"}, {"mouse", "input-mouse"}, {"keyboard", "input-keyboard"}, {"date", "preferences-system-time"}, {"region", "preferences-desktop-locale"}, {"startup", "preferences-system"}, {"mobility", "computer-laptop"}, {"cleanup", "heptane-cleanup"}, {"defrag", "heptane-cleanup"}, {"features", "applications-other"}};
         d = f();
         d->setWindowIcon(look::icon(pics[id.section(u':', 0, 0)]));
     }

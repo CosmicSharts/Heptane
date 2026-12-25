@@ -23,6 +23,7 @@ QWidget *easePage(const QString &id, Explorer *w);
 QWidget *welcomePage(Explorer *w);
 QDialog *cleanup();
 QDialog *defrag();
+QDialog *optional();
 
 
 struct Property : QDialog {
