@@ -45,24 +45,29 @@ struct Page : Sheet {
     void go(const QString &t, std::function<void()> f) { body->addWidget(link(t, f)); }
 };
 
+const QList<QPair<const char *, int>> &pointerSizes() {
+    static const QList<QPair<const char *, int>> l{{QT_TRANSLATE_NOOP("Control", "Regular"), 32}, {QT_TRANSLATE_NOOP("Control", "Large"), 48}, {QT_TRANSLATE_NOOP("Control", "Extra Large"), 64}};
+    return l;
+}
+int pointerSize() { return group("kcminputrc", "Mouse").readEntry("cursorSize", 32); }
+void setPointerSize(int n) {
+    if (n <= 0 || n == pointerSize()) return;
+    auto g = group("kcminputrc", "Mouse");
+    g.writeEntry("cursorSize", n, KConfig::Notify), g.sync(), changed(5);
+}
+
 static void pointer(Page *s) {
     s->part(tr("Mouse pointers"));
     s->body->addWidget(new QLabel(tr("Change the size of mouse pointers:")));
     auto *h = new QHBoxLayout;
-    auto g = group("kcminputrc", "Mouse");
-    const int now = g.readEntry("cursorSize", 32);
+    const int now = pointerSize();
     auto *set = new QButtonGroup(s);
-    const std::pair<const char *, int> all[]{{"Regular", 32}, {"Large", 48}, {"Extra Large", 64}};
-    for (const auto &[name, size] : all) {
+    for (const auto &[name, size] : pointerSizes()) {
         auto *b = new QRadioButton(tr(name));
         b->setIconSize({size, size}), b->setIcon(QIcon(look::pixmap(QIcon(QStringLiteral("/usr/share/heptane/arrow.png")), size, s))), b->setChecked(now == size), set->addButton(b, size), h->addWidget(b), h->addSpacing(18);
     }
     h->addStretch(), s->body->addLayout(h);
-    s->all << [=]() mutable {
-        const int n = set->checkedId();
-        if (n < 0 || n == g.readEntry("cursorSize", 32)) return;
-        g.writeEntry("cursorSize", n, KConfig::Notify), g.sync(), changed(5);
-    };
+    s->all << [=] { setPointerSize(set->checkedId()); };
 }
 
 static QWidget *center(Explorer *w) {

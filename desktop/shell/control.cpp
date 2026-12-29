@@ -40,14 +40,14 @@ const QList<ControlPage> &controlPages() {
         {"personalize", QT_TRANSLATE_NOOP("Control", "Personalization"), "preferences-desktop-theme", "appearance", "theme look wallpaper glass aero"},
         {"background", QT_TRANSLATE_NOOP("Control", "Desktop Background"), "preferences-desktop-wallpaper", "appearance", "wallpaper picture"},
         {"color", QT_TRANSLATE_NOOP("Control", "Window Color and Appearance"), "preferences-desktop-color", "appearance", "glass transparency aero colour dark mode night theme"},
-        {"display", QT_TRANSLATE_NOOP("Control", "Screen Resolution"), "video-display", "appearance", "monitor display scale orientation refresh"},
+        {"display", QT_TRANSLATE_NOOP("Control", "Screen Resolution"), "video-display", "appearance", "monitor display scale scaling orientation refresh dpi zoom size of text and other items larger smaller bigger make mouse pointer size cursor size"},
         {"taskbar", QT_TRANSLATE_NOOP("Control", "Taskbar and Start Menu"), "user-desktop", "appearance", "taskbar start small icons"},
         {"notifications", QT_TRANSLATE_NOOP("Control", "Notification Area Icons"), "preferences-desktop-notification", "appearance", "tray icons hidden"},
         {"folders", QT_TRANSLATE_NOOP("Control", "Folder Options"), "folder", "appearance", "hidden files extensions explorer"},
         {"fonts", QT_TRANSLATE_NOOP("Control", "Fonts"), "preferences-desktop-font", "appearance", "typeface"},
         {"date", QT_TRANSLATE_NOOP("Control", "Date and Time"), "preferences-system-time", "clock", "clock time zone"},
         {"region", QT_TRANSLATE_NOOP("Control", "Region and Language"), "preferences-desktop-locale", "clock", "keyboard layout language format"},
-        {"ease", QT_TRANSLATE_NOOP("Control", "Ease of Access Center"), "preferences-desktop-accessibility", "ease", "magnifier accessibility sticky keys"},
+        {"ease", QT_TRANSLATE_NOOP("Control", "Ease of Access Center"), "preferences-desktop-accessibility", "ease", "magnifier narrator accessibility sticky keys mouse pointer size cursor size larger bigger text size"},
         {"welcome", QT_TRANSLATE_NOOP("Control", "Getting Started"), "heptane-welcome", "security", "welcome new learn first"},
         {"troubleshoot", QT_TRANSLATE_NOOP("Control", "Troubleshooting"), "help-browser", "security", "fix problems repair network audio"},
     };
@@ -62,7 +62,7 @@ static const QList<Category> &categories() {
         {"hardware", "Hardware and Sound", "printer", {{"View devices and printers", "devices"}, {"Adjust system volume", "mixer"}}},
         {"programs", "Programs", "applications-other", {{"Uninstall a program", "programs"}, {"Turn Heptane features on or off", "features"}, {"Set your default programs", "defaults"}}},
         {"users", "User Accounts", "system-users", {{"Add or remove user accounts", "users"}}},
-        {"appearance", "Appearance and Personalization", "preferences-desktop-theme", {{"Change the theme", "personalize"}, {"Change desktop background", "background"}, {"Adjust screen resolution", "display"}}},
+        {"appearance", "Appearance and Personalization", "preferences-desktop-theme", {{"Change the theme", "personalize"}, {"Change desktop background", "background"}, {"Make text and other items larger or smaller", "display"}, {"Adjust screen resolution", "display"}}},
         {"clock", "Clock, Language, and Region", "preferences-system-time", {{"Change keyboards or other input methods", "region"}, {"Set the time and date", "date"}}},
         {"ease", "Ease of Access", "preferences-desktop-accessibility", {{"Let Heptane suggest settings", "ease"}, {"Optimize visual display", "ease-see"}}},
     };
@@ -1345,14 +1345,19 @@ static QWidget *displayPage(Explorer *w) {
         s->body->addWidget(plan);
         auto *f = new QFormLayout;
         f->setVerticalSpacing(10);
-        auto *which = new QComboBox, *res = new QComboBox, *rate = new QComboBox, *turn = new QComboBox, *scale = new QComboBox, *multi = new QComboBox;
+        auto *which = new QComboBox, *res = new QComboBox, *rate = new QComboBox, *turn = new QComboBox, *scale = new QComboBox, *multi = new QComboBox, *arrow = new QComboBox;
         for (int i = 0; i < outs.size(); ++i) which->addItem(QStringLiteral("%1. %2").arg(i + 1).arg(outs[i]->model().isEmpty() ? outs[i]->name() : outs[i]->model()));
         for (auto [n, r] : {std::pair{"Landscape", KScreen::Output::None}, {"Portrait", KScreen::Output::Left}, {"Landscape (flipped)", KScreen::Output::Inverted}, {"Portrait (flipped)", KScreen::Output::Right}}) turn->addItem(tr(n), int(r));
         for (int p : {100, 125, 150, 175, 200, 250, 300}) scale->addItem(p == 100 ? tr("Smaller - 100% (default)") : p == 125 ? tr("Medium - 125%") : p == 150 ? tr("Larger - 150%") : QStringLiteral("%1%").arg(p), p / 100.0);
         multi->addItems({tr("Extend these displays"), tr("Duplicate these displays")});
-        f->addRow(tr("Display:"), which), f->addRow(tr("Resolution:"), res), f->addRow(tr("Refresh rate:"), rate), f->addRow(tr("Orientation:"), turn), f->addRow(tr("Text size:"), scale);
+        f->addRow(tr("Display:"), which), f->addRow(tr("Resolution:"), res), f->addRow(tr("Refresh rate:"), rate), f->addRow(tr("Orientation:"), turn), f->addRow(tr("Size of text and other items:"), scale);
         if (outs.size() > 1) f->addRow(tr("Multiple displays:"), multi);
         else multi->deleteLater();
+        for (const auto &[n, size] : pointerSizes()) arrow->addItem(tr(n), size);
+        arrow->setCurrentIndex(arrow->findData(pointerSize()));
+        f->addRow(tr("Mouse pointer size:"), arrow);
+        auto touched = std::make_shared<bool>(false);
+        for (auto *c : {res, rate, turn, scale, multi}) QObject::connect(c, &QComboBox::activated, s, [=] { *touched = true; });
         s->body->addLayout(f);
         s->body->addStretch();
         auto rates = [=] {
@@ -1382,6 +1387,8 @@ static QWidget *displayPage(Explorer *w) {
         QObject::connect(res, &QComboBox::currentIndexChanged, s, rates);
         load(0);
         s->button(tr("Apply"), [=] {
+            setPointerSize(arrow->currentData().toInt());
+            if (!*touched) return;
             const KScreen::ConfigPtr old = conf->clone();
             const auto o = outs[which->currentIndex()];
             if (!rate->currentData().toString().isEmpty()) o->setCurrentModeId(rate->currentData().toString());
@@ -1402,8 +1409,8 @@ static QWidget *displayPage(Explorer *w) {
                 b.setInformativeText(tr("Reverting to previous display settings in %1 seconds.").arg(left));
                 tick.start(1000);
                 b.exec();
-                if (b.clickedButton() == no) new KScreen::SetConfigOperation(old);
-                w->reload();
+                if (b.clickedButton() != no) return w->reload();
+                QObject::connect(new KScreen::SetConfigOperation(old), &KScreen::ConfigOperation::finished, w, [w] { w->reload(); });
             });
         });
         s->button(tr("Cancel"), [w] { w->go(QUrl(QStringLiteral("control:/category-appearance"))); });

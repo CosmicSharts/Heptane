@@ -2478,8 +2478,9 @@ void Explorer::search(const QString &text, bool deep) {
     if (url.scheme() == u"control") {
         if (text.isEmpty()) return place(url);
         QList<Tiles::Tile> l;
+        const auto words = text.split(u' ', Qt::SkipEmptyParts);
         for (const auto &c : controlPages())
-            if ((tr(c.name) + u' ' + tr(c.words)).contains(text, Qt::CaseInsensitive)) l << Tiles::Tile{.title = tr(c.name), .icon = look::icon(QLatin1String(c.icon)), .open = [id = QString::fromLatin1(c.id)] { ::control(id); }};
+            if (const QString all = tr(c.name) + u' ' + tr(c.words); std::ranges::all_of(words, [&](const QString &x) { return all.contains(x, Qt::CaseInsensitive); })) l << Tiles::Tile{.title = tr(c.name), .icon = look::icon(QLatin1String(c.icon)), .open = [id = QString::fromLatin1(c.id)] { ::control(id); }};
         auto *t = new Tiles;
         t->singleClick = true;
         t->set({{QString(), l}});
