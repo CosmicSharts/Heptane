@@ -329,6 +329,7 @@ struct Work : Page {
             reboot();
         });
     }
+    void go() override {}   // Enter must not leave this page while files are being copied
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
@@ -608,7 +609,10 @@ public:
             p->changed = [this] { fit(); };
             p->done = [this, i] { if (i + 1 < pages.size()) show(i + 1); };
         }
-        for (auto k : {Qt::Key_Return, Qt::Key_Enter}) connect(new QShortcut(k, this), &QShortcut::activated, next, &QPushButton::click);
+        for (auto k : {Qt::Key_Return, Qt::Key_Enter}) {
+            auto *key = new QShortcut(k, this);
+            key->setAutoRepeat(false), connect(key, &QShortcut::activated, next, &QPushButton::click);
+        }
         connect(new QShortcut(Qt::SHIFT | Qt::Key_F10, this), &QShortcut::activated, this, [] { QProcess::startDetached(QStringLiteral("heptane-cmd")); });
         show(0);
     }
